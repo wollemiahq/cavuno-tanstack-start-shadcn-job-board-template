@@ -1,9 +1,16 @@
 @import './theme.css';
 @import './typeset.css';
 
-/* Isolated tooling and checkouts must not contribute product utilities. */
+/* Isolated tooling, docs, scripts, and tests must not contribute product utilities. */
 @source not '../.deepsec';
 @source not '../.worktrees';
+@source not '../docs';
+@source not '../scripts';
+@source not '../.agents';
+@source not '../tools';
+@source not '../*.md';
+@source not '../**/*.test.*';
+@source not '../**/*.spec.*';
 
 html,
 body {

@@ -182,7 +182,7 @@ export function SalaryRail({ vm }: { vm: SalaryRailVM }) {
           <Link
             key={item.href}
             to={item.href}
-            className="group focus-visible:ring-ring/30 rounded-[min(var(--radius-4xl),24px)] outline-none focus-visible:ring-3"
+            className="group focus-visible:ring-ring/30 rounded-[min(var(--radius-4xl),24px)] outline-none [contain-intrinsic-size:auto_7rem] [content-visibility:auto] focus-visible:ring-3"
           >
             <Card
               size="sm"

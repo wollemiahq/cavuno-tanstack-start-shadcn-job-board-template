@@ -13,6 +13,13 @@ import { initialsOf } from '@/lib/initials';
  * (size-6/8/10/12). `className` is a layout-only passthrough (margins,
  * responsive display); it must never carry shape/size/fit overrides.
  */
+const AVATAR_SIZE_PX = {
+  sm: 24,
+  default: 32,
+  lg: 40,
+  xl: 48,
+} as const;
+
 export function CompanyAvatar({
   name,
   logoUrl,
@@ -24,9 +31,17 @@ export function CompanyAvatar({
   size?: 'sm' | 'default' | 'lg' | 'xl';
   className?: string;
 }) {
+  const dimension = AVATAR_SIZE_PX[size];
   return (
     <Avatar size={size} className={className}>
-      {logoUrl ? <AvatarImage src={logoUrl} alt={name} /> : null}
+      {logoUrl ? (
+        <AvatarImage
+          src={logoUrl}
+          alt={name}
+          width={dimension}
+          height={dimension}
+        />
+      ) : null}
       <AvatarFallback>{initialsOf(name)}</AvatarFallback>
     </Avatar>
   );

@@ -7,6 +7,7 @@ import {
   fireEvent,
   render as renderUI,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,52 +95,63 @@ afterEach(() => {
   });
 });
 describe('public AdSense loader', () => {
-  it('loads AdSense without forcing anchors or rendering a unit', () => {
+  it('loads AdSense after idle without forcing anchors or rendering a unit', async () => {
     const view = setup();
-    expect(loader()).toHaveAttribute('src', expect.stringContaining(CLIENT_ID));
+    await waitFor(() =>
+      expect(loader()).toHaveAttribute(
+        'src',
+        expect.stringContaining(CLIENT_ID),
+      ),
+    );
     expect(loader()).not.toHaveAttribute('data-overlays');
     expect(view.container.querySelector('ins')).toBeNull();
     expect(
       view.container.querySelector('[data-slot="board-ad-footer"]'),
     ).toBeNull();
   });
-  it('does not load when advertising is off', () => {
+  it('does not load when advertising is off', async () => {
     setup({ ...ads, enabled: false });
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(loader()).toBeNull();
   });
-  it('waits for required consent', () => {
+  it('waits for required consent', async () => {
     state.required = true;
     setup();
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(loader()).toBeNull();
   });
-  it('does not load or render a footer in placement preview', () => {
+  it('does not load or render a footer in placement preview', async () => {
     state.previewAds = true;
     const view = setup();
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(loader()).toBeNull();
     expect(view.container).toBeEmptyDOMElement();
   });
-  it('does not request or preview over the initial mobile Apply bar', () => {
+  it('does not request or preview over the initial mobile Apply bar', async () => {
     state.width = 390;
     const view = setup(ads, true);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(loader()).toBeNull();
     expect(view.container).toBeEmptyDOMElement();
   });
-  it('does not load on routes without ads', () => {
+  it('does not load on routes without ads', async () => {
     setup(ads, false, false);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(loader()).toBeNull();
   });
-  it('withdraws on decline once AdSense has loaded', () => {
+  it('withdraws on decline once AdSense has loaded', async () => {
     state.required = true;
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'accept' }));
-    expect(loader()).not.toBeNull();
+    await waitFor(() => expect(loader()).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'decline' }));
     expect(withdraw).toHaveBeenCalledOnce();
   });
-  it('has nothing to withdraw when AdSense never loaded', () => {
+  it('has nothing to withdraw when AdSense never loaded', async () => {
     state.required = true;
     setup({ ...ads, enabled: false });
     fireEvent.click(screen.getByRole('button', { name: 'accept' }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
     fireEvent.click(screen.getByRole('button', { name: 'decline' }));
     expect(loader()).toBeNull();
     expect(withdraw).not.toHaveBeenCalled();
@@ -149,26 +161,27 @@ describe('public AdSense loader', () => {
 describe('with Google’s consent message', () => {
   const googleAds = { ...ads, googleConsentMessage: true };
 
-  it('loads on page load without waiting for the board’s banner', () => {
+  it('loads on page load without waiting for the board’s banner', async () => {
     state.required = true;
     setup(googleAds);
-    expect(loader()).not.toBeNull();
+    await waitFor(() => expect(loader()).not.toBeNull());
   });
 
-  it('loads on mobile job pages so Google’s CMP can ask there too', () => {
+  it('loads on mobile job pages so Google’s CMP can ask there too', async () => {
     state.width = 390;
     setup(googleAds, true);
-    expect(loader()).not.toBeNull();
+    await waitFor(() => expect(loader()).not.toBeNull());
   });
 
-  it('loads on routes without ads so Google’s CMP can ask there too', () => {
+  it('loads on routes without ads so Google’s CMP can ask there too', async () => {
     setup(googleAds, false, false);
-    expect(loader()).not.toBeNull();
+    await waitFor(() => expect(loader()).not.toBeNull());
   });
 
-  it('is not withdrawn by a decline on the board’s banner', () => {
+  it('is not withdrawn by a decline on the board’s banner', async () => {
     state.required = true;
     setup(googleAds);
+    await waitFor(() => expect(loader()).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'decline' }));
     expect(loader()).not.toBeNull();
     expect(withdraw).not.toHaveBeenCalled();
