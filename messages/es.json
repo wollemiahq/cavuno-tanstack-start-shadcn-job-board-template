@@ -3603,6 +3603,9 @@
   "newsletter_submitLabel": "Suscribirme",
   "newsletter_subscribingLabel": "Suscribiendo…",
   "newsletter_confirmTitle": "Revisa tu bandeja de entrada",
-  "newsletter_confirmText": "Hemos enviado un enlace a {email} para confirmar tu suscripción.",
+  "newsletter_confirmText": "Hemos enviado un enlace de confirmación a",
+  "newsletter_indexConsentText": "Suscripción desde el blog de {boardName}. Confirmada por correo.",
+  "newsletter_indexConfirmText": "Revisa tu bandeja de entrada para confirmar. Hemos enviado un enlace a {email}.",
+  "newsletter_resetLabel": "Usar otro correo",
   "newsletter_error": "Se ha producido un error. Inténtalo de nuevo."
 }

@@ -3,37 +3,41 @@
 /**
  * Newsletter sign-up for the board's own email (`board.subscribe`), with
  * double opt-in: a pill-shaped email field with the Subscribe button inside
- * it, and one muted line under it saying what the person agrees to.
- * Pressing Subscribe is the consent; that line is sent as `consentText`, so
- * it names the board.
+ * it. Pressing Subscribe is the consent.
  *
- * Each placement passes its own `source` (such as `blog-index`), which shows
- * as the person's Source in the board's dashboard. The form also sends the
- * browser's time zone, the page language and URL, and a hidden `website`
- * honeypot people leave empty. The surrounding container belongs to the
- * placement; it passes its heading as `heading`, so the confirmation can
- * replace it.
+ * Two layouts:
+ * - `stacked` (article sidebar card, footer): the placement's heading, one
+ *   muted line saying what the person gets (sent as `consentText`, so it
+ *   names the board), then the field. After a sign-up the whole block,
+ *   heading included, becomes the confirmation, with the address on its own
+ *   line.
+ * - `inline` (blog index hero): just the field; the page introduces it, so
+ *   `consentText` is a plain record of what happened that still names the
+ *   board. After a sign-up a one-line confirmation takes the field's place
+ *   at about the same height, so the content under it doesn't jump.
+ *
+ * Both confirmations offer "Use a different email", which brings the empty
+ * form back. Each placement passes its own `source` (such as `blog-index`),
+ * which shows as the person's Source in the board's dashboard. The form also
+ * sends the browser's time zone, the page language and URL, and a hidden
+ * `website` honeypot people leave empty.
  *
  * Wiring: `onSubscribe` forwards the input to `board.subscribe` (the
- * `subscribeNewsletter` server function) and resolves with `submitted` and
- * `sendingPaused`, or with `email_domain_undeliverable` and the API's
- * correction. After a sign-up the whole block, heading included, becomes the
- * confirmation naming the address; it reads the same whatever the
- * address's state. `sendingPaused` is the board's operational state and is
- * not shown to visitors.
+ * `subscribeNewsletter` server function) and resolves with `submitted`, or
+ * with `email_domain_undeliverable` and the API's correction. The
+ * confirmation reads the same whatever the address's state; `sendingPaused`
+ * is the board's operational state and is not shown to visitors.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { CircleCheckIcon } from 'lucide-react';
 
 import {
   EmailSuggestionHint,
   useEmailSuggestion,
 } from '@/components/email-suggestion-hint';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@/components/ui/field';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import {
   InputGroup,
   InputGroupAddon,
@@ -51,6 +55,8 @@ export type NewsletterSubscribeResult =
   | { status: 'submitted'; sendingPaused: boolean }
   | { status: 'email_domain_undeliverable'; suggestion?: string | null };
 
+const EMAIL_SLOT = '\u0000';
+
 function browserTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
@@ -64,11 +70,11 @@ export function NewsletterSignupForm({
   source,
   locale,
   onSubscribe,
-  align = 'center',
+  variant = 'stacked',
   heading,
   className,
 }: {
-  /** The board's name from `board.context()`; the consent line names it. */
+  /** The board's name from `board.context()`; the consent text names it. */
   boardName: string;
   /** Form label, lowercase letters, digits and hyphens (e.g. `blog-index`). */
   source: string;
@@ -77,12 +83,12 @@ export function NewsletterSignupForm({
   onSubscribe: (
     input: BoardSubscribeInput,
   ) => Promise<NewsletterSubscribeResult>;
-  /** `center` under a centred heading; `start` in a card or footer column. */
-  align?: 'center' | 'start';
+  /** `stacked` in a card or footer column; `inline` in a page's top section. */
+  variant?: 'stacked' | 'inline';
   /**
-   * Renders the placement's heading for the given text: the form's title
-   * before a sign-up, "Check your inbox" after. Without it the form has no
-   * heading, and the confirmation uses a plain one.
+   * `stacked` only. Renders the placement's heading for the given text: the
+   * form's title before a sign-up, "Check your inbox" after. Without it a
+   * plain heading is used.
    */
   heading?: (text: string) => ReactNode;
   className?: string;
@@ -94,16 +100,70 @@ export function NewsletterSignupForm({
   const [status, setStatus] = useState<Status>('idle');
   const emailSuggestion = useEmailSuggestion();
   const copy = newsletterCopy(boardName);
+  const inline = variant === 'inline';
   const pending = status === 'pending';
   const emailInvalid = status === 'error' || status === 'undeliverable';
   const done = status === 'submitted';
-  const centered = align === 'center';
-  // The submit button goes away with the form, so focus moves to the
-  // confirmation that replaces it.
+  const renderHeading =
+    heading ??
+    ((text: string) => (
+      <h2 className="text-foreground font-semibold">{text}</h2>
+    ));
+
+  // The form and the confirmation replace each other, so focus follows:
+  // to the confirmation after a sign-up, back to the field after "Use a
+  // different email".
   const confirmationRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const returning = useRef(false);
   useEffect(() => {
     if (done) confirmationRef.current?.focus();
+    else if (returning.current) {
+      returning.current = false;
+      inputRef.current?.focus();
+    }
   }, [done]);
+
+  const reset = (
+    <Button
+      type="button"
+      variant="link"
+      size="inline"
+      onClick={() => {
+        returning.current = true;
+        setEmail('');
+        emailSuggestion.clear();
+        setStatus('idle');
+      }}
+    >
+      {copy.resetLabel}
+    </Button>
+  );
+
+  if (done && inline) {
+    const [before, after] = copy.indexConfirmText(EMAIL_SLOT).split(EMAIL_SLOT);
+    return (
+      <div
+        ref={confirmationRef}
+        role="status"
+        tabIndex={-1}
+        className={cn(
+          'flex min-h-11 w-full max-w-2xl items-center gap-2.5 text-sm outline-none',
+          className,
+        )}
+      >
+        <CircleCheckIcon
+          aria-hidden="true"
+          className="text-primary size-5 shrink-0"
+        />
+        <p className="text-foreground min-w-0 break-words">
+          {before}
+          <strong className="font-semibold">{email}</strong>
+          {after} {reset}
+        </p>
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -112,32 +172,30 @@ export function NewsletterSignupForm({
         role="status"
         tabIndex={-1}
         className={cn(
-          'flex w-full max-w-md flex-col gap-1 outline-none',
-          centered && 'items-center text-center',
+          'flex w-full max-w-md flex-col items-start gap-1 outline-none',
           className,
         )}
       >
-        {heading ? (
-          heading(copy.confirmTitle)
-        ) : (
-          <h2 className="text-foreground font-semibold">{copy.confirmTitle}</h2>
-        )}
-        <p className="text-muted-foreground text-sm break-words">
-          {copy.confirmText(email)}
+        {renderHeading(copy.confirmTitle)}
+        <p className="text-muted-foreground text-sm">{copy.confirmText}</p>
+        <p className="text-foreground w-full text-sm font-medium break-words">
+          {email}
         </p>
+        <div className="-ms-1 pt-1">{reset}</div>
       </div>
     );
   }
 
   return (
-    <div
-      className={cn(
-        'flex w-full max-w-md flex-col gap-3',
-        centered && 'items-center',
-        className,
+    <div className={cn('flex w-full max-w-md flex-col gap-3', className)}>
+      {inline ? null : (
+        <div className="flex flex-col gap-1">
+          {renderHeading(copy.title)}
+          <p id={consentId} className="text-muted-foreground text-sm">
+            {copy.consentText}
+          </p>
+        </div>
       )}
-    >
-      {heading?.(copy.title)}
       <form
         className="flex w-full flex-col text-start"
         onSubmit={async (event) => {
@@ -147,7 +205,7 @@ export function NewsletterSignupForm({
             const result = await onSubscribe({
               email,
               consent: true,
-              consentText: copy.consentText,
+              consentText: inline ? copy.indexConsentText : copy.consentText,
               source,
               website,
               timeZone: browserTimeZone(),
@@ -183,6 +241,7 @@ export function NewsletterSignupForm({
           </FieldLabel>
           <InputGroup className="h-11 rounded-full ps-2">
             <InputGroupInput
+              ref={inputRef}
               id={emailInputId}
               type="email"
               name="email"
@@ -191,7 +250,7 @@ export function NewsletterSignupForm({
               placeholder={copy.emailPlaceholder}
               required
               aria-invalid={emailInvalid}
-              aria-describedby={consentId}
+              aria-describedby={inline ? undefined : consentId}
               value={email}
               disabled={pending}
               onChange={(event) => {
@@ -227,12 +286,6 @@ export function NewsletterSignupForm({
             }}
           />
           {status === 'error' ? <FieldError>{copy.error}</FieldError> : null}
-          <FieldDescription
-            id={consentId}
-            className={cn(centered && 'text-center')}
-          >
-            {copy.consentText}
-          </FieldDescription>
         </Field>
       </form>
     </div>

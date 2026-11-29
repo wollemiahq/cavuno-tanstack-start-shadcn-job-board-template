@@ -3603,6 +3603,9 @@
   "newsletter_submitLabel": "S’abonner",
   "newsletter_subscribingLabel": "Abonnement en cours…",
   "newsletter_confirmTitle": "Vérifiez votre boîte de réception",
-  "newsletter_confirmText": "Nous avons envoyé un lien à {email} pour confirmer votre abonnement.",
+  "newsletter_confirmText": "Nous avons envoyé un lien de confirmation à",
+  "newsletter_indexConsentText": "Inscription depuis le blog de {boardName}. Confirmée par e-mail.",
+  "newsletter_indexConfirmText": "Vérifiez votre boîte de réception pour confirmer. Nous avons envoyé un lien à {email}.",
+  "newsletter_resetLabel": "Utiliser une autre adresse",
   "newsletter_error": "Une erreur est survenue. Veuillez réessayer."
 }

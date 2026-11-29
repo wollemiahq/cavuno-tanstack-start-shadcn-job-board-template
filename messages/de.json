@@ -3603,6 +3603,9 @@
   "newsletter_submitLabel": "Abonnieren",
   "newsletter_subscribingLabel": "Wird abonniert …",
   "newsletter_confirmTitle": "Prüfe deinen Posteingang",
-  "newsletter_confirmText": "Wir haben einen Link an {email} geschickt, um dein Abo zu bestätigen.",
+  "newsletter_confirmText": "Wir haben einen Bestätigungslink geschickt an",
+  "newsletter_indexConsentText": "Über den Blog von {boardName} angemeldet. Bestätigung per E-Mail.",
+  "newsletter_indexConfirmText": "Prüfe deinen Posteingang, um zu bestätigen. Wir haben einen Link an {email} gesendet.",
+  "newsletter_resetLabel": "Andere E-Mail-Adresse verwenden",
   "newsletter_error": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
 }

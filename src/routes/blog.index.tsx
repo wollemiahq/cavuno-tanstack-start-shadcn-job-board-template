@@ -77,7 +77,7 @@ function BlogPage() {
             boardName={board.name}
             source="blog-index"
             locale={getLocale()}
-            align="start"
+            variant="inline"
             onSubscribe={(input) => subscribeNewsletter({ data: input })}
           />
         }

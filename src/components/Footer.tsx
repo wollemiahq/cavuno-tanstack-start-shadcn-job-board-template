@@ -473,7 +473,6 @@ export default function Footer({
                   boardName={boardName}
                   source="footer"
                   locale={getLocale()}
-                  align="start"
                   heading={(text) => (
                     <h2 className="text-foreground text-sm font-semibold">
                       {text}
