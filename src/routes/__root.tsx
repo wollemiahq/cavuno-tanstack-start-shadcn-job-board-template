@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 /**
  * Root: loads the PUBLIC board shell once (identity, features, SEO)
@@ -26,7 +33,7 @@ import Footer from '../components/Footer';
 import Header from '../components/Header';
 import { isCredentialRoute } from '../lib/credential-routes';
 import { localeDirection } from '../lib/locale-direction';
-import { toPreviewBoardConfig } from '../lib/preview';
+import { toPreviewBoardConfig } from '../lib/preview-board-config';
 import { requestOrigin } from '../lib/request-origin';
 import { emitRoutesReport } from '../lib/routes-report';
 import { m } from '../paraglide/messages';
@@ -88,13 +95,14 @@ import {
   jobsFiltersFromHeader,
   resolveJobsSearchTarget,
 } from '@/lib/jobs-search-target';
-import type { UrlSearchInput } from '@/lib/pagination';
+import { searchString, type UrlSearchInput } from '@/lib/pagination';
 import { googleSiteVerificationMeta } from '@/lib/seo-handlers';
 import {
   resolveShellBreadcrumb,
   resolveShellBreadcrumbEntities,
   resolveShellBreadcrumbTrail,
   type ShellBreadcrumbLabels,
+  type ShellBreadcrumbPrivateLabels,
 } from '@/lib/shell-breadcrumb';
 import { staleChunkReloadScript } from '@/lib/stale-chunk-reload';
 import { talentSearchFromHeader } from '@/lib/talent-search';
@@ -138,6 +146,44 @@ const LazyMessagesNavController = lazy(() =>
 
 const PSEUDO_LOCALES = new Set(['en-XA', 'ar-XB']);
 
+const PRIVATE_BREADCRUMB_PREFIXES = [
+  '/auth',
+  '/me',
+  '/account',
+  '/matches',
+  '/saved-jobs',
+  '/authorize',
+  '/settings',
+  '/messages',
+  '/alerts',
+] as const;
+
+function isPrivateBreadcrumbPath(pathname: string): boolean {
+  if (pathname.startsWith('/employers/')) return true;
+  return PRIVATE_BREADCRUMB_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function resolveCrossOriginAssetPreconnect(
+  logoUrl: string | null | undefined,
+  documentOrigin: string | undefined,
+): string | null {
+  if (!logoUrl) return null;
+  try {
+    const assetOrigin = new URL(logoUrl).origin;
+    if (
+      assetOrigin === 'null' ||
+      (documentOrigin && assetOrigin === documentOrigin)
+    ) {
+      return null;
+    }
+    return assetOrigin;
+  } catch {
+    return null;
+  }
+}
+
 const LazyPreviewToolbar = lazy(() =>
   import('@/components/preview/preview-toolbar').then(({ PreviewToolbar }) => ({
     default: PreviewToolbar,
@@ -178,10 +224,10 @@ export const Route = createRootRoute({
   // RootSessionProvider after paint — see getRootSessionShellData.
   // Consent is resolved client-side; this loader stays viewer-anonymous.
   loader: () => getRootShellData(),
-  // Board feature flags are operator-controlled kill switches. Revalidate the
-  // shell on every navigation so account chrome and route loaders cannot use
-  // different generations of those flags after a live settings change.
-  staleTime: 0,
+  // Match the 30s server-side board-context isolate memo so soft navigations
+  // do not fire a redundant root /_serverFn on every click while keeping
+  // feature-flag propagation bounded to 30s.
+  staleTime: 30_000,
   head: ({ loaderData }) => {
     const board = loaderData?.board;
     const seo = loaderData?.seo;
@@ -189,6 +235,10 @@ export const Route = createRootRoute({
     // Brand icons from board.context() (`logoUrl` + `icons`), not board.seo().
     // Empty / not-yet-generated packs fall back to starter public/ assets.
     const iconLinks = boardHeadIconLinks(board);
+    const assetOrigin = resolveCrossOriginAssetPreconnect(
+      board?.logoUrl,
+      loaderData?.origin,
+    );
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -198,6 +248,7 @@ export const Route = createRootRoute({
         ...(gsc ? [gsc] : []),
       ],
       links: [
+        ...(assetOrigin ? [{ rel: 'preconnect', href: assetOrigin }] : []),
         ...(themeMeta.fontsImport
           ? [{ rel: 'stylesheet', href: themeMeta.fontsImport }]
           : []),
@@ -236,6 +287,7 @@ function RootLayout() {
     contactEnabled,
     impressumAvailable,
     mcpServerAvailable,
+    previewAvailable,
   } = Route.useLoaderData();
 
   // Embed widget: no site chrome, no session island, no BoardAnalyticsBoot
@@ -261,7 +313,10 @@ function RootLayout() {
   if (isComingSoonGate) return <Outlet />;
 
   return (
-    <RootSessionProvider candidatePaywall={board.features.candidatePaywall}>
+    <RootSessionProvider
+      candidatePaywall={board.features.candidatePaywall}
+      previewAvailable={previewAvailable}
+    >
       <RootChrome
         board={board}
         offerGate={offerGate}
@@ -332,7 +387,10 @@ function RootChrome({
         .filter((scope) => scope !== undefined)
         .at(-1),
   });
-  const location = useRouterState({ select: (s) => s.location });
+  // Subscribe only to pathname and the three search keys the header search
+  // bar actually displays — query-only selections like `?selectedJob=...` or
+  // filter/page updates must not re-render the entire root chrome.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Sign-in, password and token pages load no analytics or ad scripts (see
   // src/lib/credential-routes.ts). A script loaded on an earlier page stays
   // active after a soft navigation here; token links open with a full load.
@@ -344,20 +402,56 @@ function RootChrome({
   // loader labels) stay on the previous page until its loaders finish; the
   // header search reads this one so a place's slug and its name always come
   // from the same page.
-  const committedLocation = useRouterState({
-    select: (s) => s.resolvedLocation ?? s.location,
+  const committedPathname = useRouterState({
+    select: (s) => (s.resolvedLocation ?? s.location).pathname,
+  });
+  const committedSearchInput = useRouterState({
+    select: (s) => {
+      // SAFETY: TanStack route search values are URL-serializable scalars;
+      // searchString safely decodes only the 3 keys the header reads.
+      const raw = (s.resolvedLocation ?? s.location).search as UrlSearchInput;
+      return {
+        q: searchString(raw.q),
+        query: searchString(raw.query),
+        place: searchString(raw.place),
+      };
+    },
+    structuralSharing: true,
   });
   const resolvedHeaderLabels = useRouterState({
     select: (state) => resolveHeaderRouteLabels(state.matches),
+    structuralSharing: true,
   });
   const breadcrumbEntities = useRouterState({
     select: (state) => resolveShellBreadcrumbEntities(state.matches),
+    structuralSharing: true,
   });
   const breadcrumbOverride = useRouterState({
     select: (state) => resolveShellBreadcrumbTrail(state.matches),
   });
   const navigate = useNavigate();
   const router = useRouter();
+  // Lazy-load the 25 private/auth breadcrumb messages only when visiting a
+  // private or auth pathname so public pages never bundle them in the shell.
+  const needsPrivateBreadcrumbLabels = isPrivateBreadcrumbPath(pathname);
+  const [privateBreadcrumbLabels, setPrivateBreadcrumbLabels] = useState<
+    Partial<ShellBreadcrumbPrivateLabels> | undefined
+  >(undefined);
+  useEffect(() => {
+    if (!needsPrivateBreadcrumbLabels || privateBreadcrumbLabels) return;
+    let cancelled = false;
+    void import('@/lib/shell-breadcrumb-private-labels').then(
+      ({ resolvePrivateBreadcrumbLabels }) => {
+        if (cancelled) return;
+        startTransition(() => {
+          setPrivateBreadcrumbLabels(resolvePrivateBreadcrumbLabels());
+        });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [needsPrivateBreadcrumbLabels, privateBreadcrumbLabels]);
   // What an accept switches on, for the recorded banner version: the same
   // conditions BoardAnalyticsBoot, AnalyticsScripts and BoardAdsBoot load on.
   const consentTrackers = useMemo(
@@ -396,10 +490,8 @@ function RootChrome({
     (membership) => membership.status === 'approved',
   );
   const headerSearch = resolveHeaderSearchState(
-    committedLocation.pathname,
-    // SAFETY: TanStack route search values are URL-serializable scalars here;
-    // resolveHeaderSearchState only reads known string/boolean-style keys.
-    committedLocation.search as UrlSearchInput,
+    committedPathname,
+    committedSearchInput,
     resolvedHeaderLabels.location,
     resolvedHeaderLabels.query,
     isApprovedEmployer && board.talentDirectoryVisibility !== 'off'
@@ -441,37 +533,11 @@ function RootChrome({
     mcp: m.footer_mcpLabel(),
   };
   const shellBreadcrumb = resolveShellBreadcrumb({
-    pathname: location.pathname,
+    pathname,
     labels: breadcrumbLabels,
-    // Authed surfaces get footer trails too — labels from the template
-    // catalogs (the SDK's copy.breadcrumbs only knows public segments).
-    privateLabels: {
-      account: m.accountHome_title(),
-      profile: m.accountShell_profileNav(),
-      savedJobs: m.accountShell_savedJobsNav(),
-      recommendedJobs: m.accountShell_recommendedJobsNav(),
-      jobAlerts: m.accountShell_jobAlertsNav(),
-      applications: m.accountShell_applicationsNav(),
-      applicants: m.employerApplicants_title(),
-      subscription: m.accountShell_subscriptionNav(),
-      settings: m.accountShell_settingsNav(),
-      messages: m.messagesPage_title(),
-      signIn: m.siteHeader_signInLabel(),
-      signUp: m.siteHeader_signUpLabel(),
-      authJoin: m.authJoin_title(),
-      authForgotPassword: m.authForgotPassword_title(),
-      authResetPassword: m.authResetPassword_title(),
-      authMagicLink: m.authMagicLink_title(),
-      authVerifyEmail: m.authVerifyEmail_title(),
-      postJob: m.siteHeader_postJobLabel(),
-      companyProfile: m.accountShell_companyProfileNav(),
-      companyMembers: m.accountShell_membersNav(),
-      employerDashboard: m.employerDashboard_title(),
-      authConfirmEmailChange: m.authConfirmEmailChange_title(),
-      authOauthComplete: m.authOauthComplete_title(),
-      employerInviteAccept: m.employerInviteAccept_title(),
-      mcpConsent: m.mcpConsent_title(),
-    },
+    privateLabels: needsPrivateBreadcrumbLabels
+      ? privateBreadcrumbLabels
+      : undefined,
     entities: {
       ...breadcrumbEntities,
       location: breadcrumbEntities.location ?? resolvedHeaderLabels.location,
@@ -487,6 +553,7 @@ function RootChrome({
     term,
     market,
   }: HeaderSearchSubmission) {
+    const currentLocation = router.state.location;
     if (scope === 'companies') {
       if (market) {
         void navigate({
@@ -499,9 +566,9 @@ function RootChrome({
       void navigate({
         to: '/companies',
         search: companiesSearchFromHeader(
-          location.pathname,
+          currentLocation.pathname,
           // SAFETY: the current route's search is URL-serializable input.
-          location.search as UrlSearchInput,
+          currentLocation.search as UrlSearchInput,
           query,
         ),
       });
@@ -520,10 +587,13 @@ function RootChrome({
 
     if (scope === 'talent') {
       // SAFETY: the current route's search is URL-serializable input.
-      const next = talentSearchFromHeader(location.search as UrlSearchInput, {
-        query,
-        place: selectedLocation?.slug,
-      });
+      const next = talentSearchFromHeader(
+        currentLocation.search as UrlSearchInput,
+        {
+          query,
+          place: selectedLocation?.slug,
+        },
+      );
       publishTalentSearchEdit(next);
       void navigate({
         to: '/talent',
@@ -557,9 +627,9 @@ function RootChrome({
         location: selectedLocation,
         term,
         filters: jobsFiltersFromHeader(
-          location.pathname,
+          currentLocation.pathname,
           // SAFETY: the current route's search is URL-serializable input.
-          location.search as UrlSearchInput,
+          currentLocation.search as UrlSearchInput,
         ),
       }),
     );
@@ -631,6 +701,8 @@ function RootChrome({
     </HeaderRouteActionsProvider>
   );
 
+  const onBoardAdPage = isBoardAdPage(pathname);
+
   return (
     // Outside the consent provider: it reads `ads.googleConsentMessage`.
     <BoardAdsProvider ads={board.ads}>
@@ -666,7 +738,14 @@ function RootChrome({
               </>
             )}
             <BoardAuthConversionTracker />
-            <FloatingStackProvider>
+            <FloatingStackProvider
+              adsEnabled={Boolean(
+                !credentialPage &&
+                board.ads.enabled &&
+                board.ads.clientId &&
+                onBoardAdPage,
+              )}
+            >
               <NavigationProgress />
               {fillsViewport ? (
                 <div className="md:grid md:h-dvh md:grid-rows-[auto_minmax(0,1fr)]">
@@ -714,17 +793,17 @@ function RootChrome({
               <CookieConsentBanner />
               {credentialPage ? null : (
                 <BoardAdsBoot
-                  key={location.pathname}
-                  adPage={isBoardAdPage(location.pathname)}
+                  key={pathname}
+                  adPage={onBoardAdPage}
                   hasMobileBottomBar={/\/companies\/[^/]+\/jobs\/[^/]+\/?$|\/products\/[^/]+\/?$/.test(
-                    location.pathname,
+                    pathname,
                   )}
                 />
               )}
               {user &&
               user.emailVerified &&
               board.features.messaging &&
-              !location.pathname.startsWith('/messages') ? (
+              !pathname.startsWith('/messages') ? (
                 // Keyed by viewer: the dock holds polled inbox + open-thread state
                 // that must unmount wholesale when the signed-in identity changes
                 // (sign-out/in, persona switch) — never survive across viewers. The

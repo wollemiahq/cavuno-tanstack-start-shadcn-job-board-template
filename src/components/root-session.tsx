@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -10,8 +11,12 @@ import {
   type ReactNode,
 } from 'react';
 
+import { parseDataSourceCookie } from '../lib/data-source';
+import { clearSelectedJobCache } from '../lib/selected-job-cache';
+import { hasSignedInHintCookie } from '../lib/signed-in-hint';
 import { listCompanies } from '../server/employers';
 import {
+  getRootSessionBootstrap,
   getRootSessionEntitlements,
   getRootSessionShellData,
   resolveRootHasAccessGrant,
@@ -50,7 +55,7 @@ export type RootSessionValue = {
   preview:
     | typeof EMPTY_ROOT_PREVIEW
     | Awaited<ReturnType<typeof getRootSessionEntitlements>>['preview'];
-  /** True after the first client session fetch settles (success or failure). */
+  /** True after the first client session check settles (success, skip, or failure). */
   ready: boolean;
 };
 
@@ -68,24 +73,38 @@ type RootSessionContextValue = RootSessionValue & {
 };
 
 export interface RootSessionDependencies {
-  getSessionShell: () => Promise<
+  getBootstrap?: () => Promise<
+    Awaited<ReturnType<typeof getRootSessionBootstrap>>
+  >;
+  getSessionShell?: () => Promise<
     Awaited<ReturnType<typeof getRootSessionShellData>>
   >;
-  getEntitlements: () => Promise<
+  getEntitlements?: () => Promise<
     Awaited<ReturnType<typeof getRootSessionEntitlements>>
   >;
-  getCompanies: () => Promise<Awaited<ReturnType<typeof listCompanies>>>;
+  getCompanies?: () => Promise<Awaited<ReturnType<typeof listCompanies>>>;
   resolveHasAccessGrant: (
     candidatePaywall: boolean,
     hasGrant: boolean,
   ) => boolean;
+  shouldBootstrap?: (previewAvailable: boolean) => boolean;
+}
+
+function defaultShouldBootstrap(previewAvailable: boolean): boolean {
+  if (previewAvailable) return true;
+  const cookie = globalThis.document?.cookie ?? '';
+  return (
+    hasSignedInHintCookie(cookie) || parseDataSourceCookie(cookie) === 'demo'
+  );
 }
 
 const rootSessionDependencies: RootSessionDependencies = {
+  getBootstrap: getRootSessionBootstrap,
   getSessionShell: getRootSessionShellData,
   getEntitlements: getRootSessionEntitlements,
   getCompanies: listCompanies,
   resolveHasAccessGrant: resolveRootHasAccessGrant,
+  shouldBootstrap: defaultShouldBootstrap,
 };
 
 const RootSessionContext = createContext<RootSessionContextValue>({
@@ -102,7 +121,7 @@ const RootSessionContext = createContext<RootSessionContextValue>({
 
 /** Validates a company list response; throws on a malformed one. */
 function employerCompaniesFrom(
-  result: Awaited<ReturnType<RootSessionDependencies['getCompanies']>>,
+  result: Awaited<ReturnType<typeof listCompanies>>,
 ): CompanyMembership[] {
   if (!result || !Array.isArray(result.data)) {
     throw new TypeError('Invalid employer companies response');
@@ -111,15 +130,22 @@ function employerCompaniesFrom(
 }
 
 /**
- * Loads signed-in chrome (user, employer memberships, paywall grant, preview
- * toolbar) after first paint. Public SSR never waits on these.
+ * Loads signed-in chrome (user, avatar, employer memberships, paywall grant,
+ * preview toolbar) after first paint. Public SSR never waits on these.
+ *
+ * Anonymous production visitors (no `cavuno_signed_in=1` hint cookie, no demo
+ * data-source cookie, and `!previewAvailable`) settle immediately with zero
+ * `/_serverFn` calls. Signed-in or preview visitors collapse all session reads
+ * into a single `getRootSessionBootstrap` RPC.
  */
 export function RootSessionProvider({
   candidatePaywall,
+  previewAvailable = false,
   children,
   dependencies = rootSessionDependencies,
 }: {
   candidatePaywall: boolean;
+  previewAvailable?: boolean;
   children: ReactNode;
   dependencies?: RootSessionDependencies;
 }) {
@@ -135,8 +161,66 @@ export function RootSessionProvider({
 
   useEffect(() => {
     let cancelled = false;
-    void dependencies
-      .getSessionShell()
+
+    if (dependencies.getBootstrap) {
+      const shouldFetch = (
+        dependencies.shouldBootstrap ?? defaultShouldBootstrap
+      )(previewAvailable);
+      if (!shouldFetch) {
+        startTransition(() => {
+          setSession((current) =>
+            current.ready ? current : { ...current, ready: true },
+          );
+        });
+        return;
+      }
+
+      void dependencies
+        .getBootstrap()
+        .then((data) => {
+          if (cancelled) return;
+          if (!data || !('user' in data)) {
+            throw new TypeError('Invalid root session bootstrap response');
+          }
+          const hasAccessGrant = dependencies.resolveHasAccessGrant(
+            candidatePaywall,
+            Boolean(data.hasGrant),
+          );
+          startTransition(() => {
+            setSession({
+              user: data.user,
+              avatarUrl: data.avatarUrl ?? null,
+              employerCompanies: Array.isArray(data.employerCompanies)
+                ? data.employerCompanies
+                : null,
+              hasAccessGrant,
+              talentAccess: data.talentAccess ?? EMPTY_TALENT_ACCESS,
+              preview: data.preview ?? EMPTY_ROOT_PREVIEW,
+              ready: true,
+            });
+          });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          startTransition(() => {
+            setSession((current) => ({ ...current, ready: true }));
+          });
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const { getSessionShell, getCompanies, getEntitlements } = dependencies;
+    if (!getSessionShell || !getEntitlements || !getCompanies) {
+      startTransition(() => {
+        setSession((current) => ({ ...current, ready: true }));
+      });
+      return;
+    }
+
+    void getSessionShell()
       .then((data) => {
         if (cancelled) return;
         if (!data || !('user' in data)) {
@@ -144,26 +228,29 @@ export function RootSessionProvider({
         }
         const user = data.user;
         const avatarUrl = data.avatarUrl ?? null;
-        setSession((current) => ({
-          ...current,
-          user,
-          avatarUrl,
-          ready: true,
-        }));
+        startTransition(() => {
+          setSession((current) => ({
+            ...current,
+            user,
+            avatarUrl,
+            ready: true,
+          }));
+        });
         if (user?.emailVerified) {
-          void dependencies
-            .getCompanies()
+          void getCompanies()
             .then((result) => {
               if (cancelled) return;
               const employerCompanies = employerCompaniesFrom(result);
-              setSession((current) => ({
-                ...current,
-                employerCompanies,
-              }));
+              startTransition(() => {
+                setSession((current) => ({
+                  ...current,
+                  employerCompanies,
+                }));
+              });
             })
             .catch(() => undefined);
         }
-        return dependencies.getEntitlements();
+        return getEntitlements();
       })
       .then((data) => {
         if (cancelled || !data) return;
@@ -173,23 +260,28 @@ export function RootSessionProvider({
         );
         const talentAccess = data.talentAccess;
         const preview = data.preview;
-        setSession((current) => ({
-          ...current,
-          hasAccessGrant,
-          talentAccess,
-          preview,
-        }));
+        startTransition(() => {
+          setSession((current) => ({
+            ...current,
+            hasAccessGrant,
+            talentAccess,
+            preview,
+          }));
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setSession((current) => ({ ...current, ready: true }));
+        startTransition(() => {
+          setSession((current) => ({ ...current, ready: true }));
+        });
       });
     return () => {
       cancelled = true;
     };
-  }, [candidatePaywall, dependencies]);
+  }, [candidatePaywall, dependencies, previewAvailable]);
 
   const clearSession = useCallback(() => {
+    clearSelectedJobCache();
     setSession((current) => ({
       ...current,
       user: null,
@@ -199,8 +291,37 @@ export function RootSessionProvider({
       talentAccess: EMPTY_TALENT_ACCESS,
     }));
   }, []);
+
   const refreshSession = useCallback(async () => {
-    const data = await dependencies.getSessionShell();
+    if (dependencies.getBootstrap) {
+      const data = await dependencies.getBootstrap();
+      // Only called after a signed-in write succeeded, so a missing user is a
+      // failed read, not a sign-out: keep the current session and report it.
+      if (!data?.user) throw new Error('Session user refresh failed');
+      const hasAccessGrant = dependencies.resolveHasAccessGrant(
+        candidatePaywall,
+        Boolean(data.hasGrant),
+      );
+      setSession((current) => ({
+        ...current,
+        user: data.user,
+        avatarUrl: data.avatarUrl ?? null,
+        employerCompanies: Array.isArray(data.employerCompanies)
+          ? data.employerCompanies
+          : current.employerCompanies,
+        hasAccessGrant,
+        talentAccess: data.talentAccess ?? current.talentAccess,
+        preview: data.preview ?? current.preview,
+        ready: true,
+      }));
+      return;
+    }
+
+    const { getSessionShell, getCompanies, getEntitlements } = dependencies;
+    if (!getSessionShell || !getCompanies || !getEntitlements) {
+      throw new Error('Session user refresh failed');
+    }
+    const data = await getSessionShell();
     // Only called after a signed-in write succeeded, so a missing user is a
     // failed read, not a sign-out: keep the current session and report it.
     if (!data?.user) throw new Error('Session user refresh failed');
@@ -211,9 +332,9 @@ export function RootSessionProvider({
     // email is verified. A failed slice keeps its current value.
     const [companies, entitlements] = await Promise.allSettled([
       user.emailVerified
-        ? dependencies.getCompanies().then(employerCompaniesFrom)
+        ? getCompanies().then(employerCompaniesFrom)
         : Promise.resolve(null),
-      dependencies.getEntitlements().then((result) => {
+      getEntitlements().then((result) => {
         if (!result) throw new TypeError('Invalid entitlements response');
         return result;
       }),
@@ -235,6 +356,7 @@ export function RootSessionProvider({
       throw new Error('Session refresh failed');
     }
   }, [candidatePaywall, dependencies]);
+
   const value = useMemo(
     () => ({ ...session, clearSession, refreshSession }),
     [clearSession, refreshSession, session],

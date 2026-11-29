@@ -1,16 +1,18 @@
+import { lazy, Suspense, useMemo } from 'react';
+
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { JobAlertFloatingPrompt } from '../components/job-alert-floating-prompt';
 import { jobAlertDefaultsFromSearch } from '../lib/job-alert-defaults';
 import { pageSearchValue } from '../lib/pagination';
 import { getLocale } from '../paraglide/runtime';
-import { SelectedJobDetail } from './-selected-job-detail';
 import { useSelectedJob } from './-use-selected-job';
 
 import { toJobCardVM } from '@/board/job-view-model';
 import { JobSearchPage } from '@/components/board/job-search-page';
 import type { ResultsRange } from '@/components/board/jobs-results-bar';
 import { useRootSession } from '@/components/root-session';
+import { useDesktopMedia } from '@/hooks/use-desktop-media';
 import type { JobsSearch } from '@/lib/jobs-search';
 import type { CountedHeading } from '@/lib/listing-description';
 import type { UrlSearchInput } from '@/lib/pagination';
@@ -23,6 +25,12 @@ import {
 } from '@/lib/work-arrangement';
 import type { PublicJobCard, RelatedSearch } from '@cavuno/board';
 import type { DistanceUnit } from '@cavuno/board/format';
+
+const LazySelectedJobDetail = lazy(() =>
+  import('./-selected-job-detail').then(({ SelectedJobDetail }) => ({
+    default: SelectedJobDetail,
+  })),
+);
 
 const rootApi = getRouteApi('__root__');
 
@@ -99,6 +107,8 @@ export function ProgrammaticJobsView({
   const { board } = rootApi.useLoaderData();
   const { user } = useRootSession();
   const routeNavigate = useNavigate();
+  const isDesktop = useDesktopMedia();
+  const locale = getLocale();
   // SAFETY: This component only uses stable search-object updates supported by
   // TanStack navigate; route-specific typing is erased at this shared view seam.
   const navigate = routeNavigate as LooseNavigate;
@@ -108,10 +118,22 @@ export function ProgrammaticJobsView({
   const selectedCard = selectedSlug
     ? jobs.find((job) => job.slug === selectedSlug)
     : undefined;
+  const shouldLoadDetail = isDesktop || Boolean(filters.selectedJob);
   const selectedJob = useSelectedJob(
     selectedSlug,
     Boolean(user?.emailVerified),
     selectedCard?.company?.slug ?? null,
+    undefined,
+    shouldLoadDetail,
+    user?.id ?? null,
+  );
+  const jobVms = useMemo(
+    () => jobs.map((job) => toJobCardVM(job, locale, board, distanceUnit)),
+    [jobs, locale, board, distanceUnit],
+  );
+  const viewer = useMemo(
+    () => (user ? { emailVerified: user.emailVerified } : null),
+    [user],
   );
   const arrangement = isWorkArrangementSlug(location?.slug)
     ? location.slug
@@ -128,9 +150,7 @@ export function ProgrammaticJobsView({
         count={count}
         gatedCount={gatedCount}
         reachableCount={reachableCount}
-        jobs={jobs.map((job) =>
-          toJobCardVM(job, getLocale(), board, distanceUnit),
-        )}
+        jobs={jobVms}
         page={page}
         pageSize={pageSize}
         relatedSearches={relatedSearches}
@@ -138,8 +158,8 @@ export function ProgrammaticJobsView({
         filters={withWorkArrangementFilter(listingRoute.location, filters)}
         jobForm={board}
         distanceSort={distanceUnit !== null}
-        language={getLocale()}
-        viewer={user ? { emailVerified: user.emailVerified } : null}
+        language={locale}
+        viewer={viewer}
         onSaveJob={onSaveJob}
         onFiltersChange={(next) => {
           const target = workArrangementTarget(listingRoute, next);
@@ -187,7 +207,15 @@ export function ProgrammaticJobsView({
           })
         }
         detail={
-          <SelectedJobDetail state={selectedJob} board={board} user={user} />
+          shouldLoadDetail ? (
+            <Suspense fallback={null}>
+              <LazySelectedJobDetail
+                state={selectedJob}
+                board={board}
+                user={user}
+              />
+            </Suspense>
+          ) : null
         }
       />
 

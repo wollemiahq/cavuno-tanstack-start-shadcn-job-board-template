@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createAccessLoader,
   type AccessLoaderDependencies,
-} from './account_.access';
+} from './-access-loader';
 
 const getAccessGrant = vi.fn<AccessLoaderDependencies['getAccessGrant']>();
 const getPaywallOffers = vi.fn<AccessLoaderDependencies['getPaywallOffers']>();

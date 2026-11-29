@@ -4,6 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearSelectedJobCache,
+  invalidateSelectedJobCache,
   useSelectedJob,
   type SelectedJobDependencies,
 } from './-use-selected-job';
@@ -136,6 +138,7 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  clearSelectedJobCache(dependencies);
   getCompany.mockReset();
   getJob.mockReset();
   myApplicationForJob.mockReset();
@@ -284,5 +287,133 @@ describe('useSelectedJob', () => {
 
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.companySummary).toBe('Parallel summary.');
+  });
+
+  it('serves revisited selections from the client LRU cache without re-fetching', async () => {
+    getJob
+      .mockResolvedValueOnce(job('first-job'))
+      .mockResolvedValueOnce(job('second-job'));
+
+    const { result, rerender } = renderHook(
+      ({ slug }: { slug: string | undefined }) =>
+        useSelectedJob(slug, false, undefined, dependencies),
+      { initialProps: { slug: 'first-job' } },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.job?.slug).toBe('first-job');
+
+    rerender({ slug: 'second-job' });
+    await waitFor(() => expect(result.current.job?.slug).toBe('second-job'));
+    expect(getJob).toHaveBeenCalledTimes(2);
+
+    rerender({ slug: 'first-job' });
+    await waitFor(() => expect(result.current.job?.slug).toBe('first-job'));
+    expect(result.current.status).toBe('ready');
+    expect(getJob).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips fetching while disabled', () => {
+    const { result } = renderHook(() =>
+      useSelectedJob('first-job', false, 'acme', dependencies, false),
+    );
+
+    expect(result.current.status).toBe('idle');
+    expect(getJob).not.toHaveBeenCalled();
+    expect(getCompany).not.toHaveBeenCalled();
+  });
+
+  it('scopes cache entries by viewerId so switching users or signing out never leaks cached state', async () => {
+    getJob.mockResolvedValue(job('first-job'));
+    myApplicationForJob
+      .mockResolvedValueOnce(application)
+      .mockResolvedValueOnce(null);
+
+    interface ViewerScopeProps {
+      includeApplicationState: boolean;
+      viewerId: string | null;
+    }
+    const initialProps: ViewerScopeProps = {
+      includeApplicationState: true,
+      viewerId: 'user-a',
+    };
+    const { result, rerender } = renderHook(
+      ({ includeApplicationState, viewerId }: ViewerScopeProps) =>
+        useSelectedJob(
+          'first-job',
+          includeApplicationState,
+          undefined,
+          dependencies,
+          true,
+          viewerId,
+        ),
+      { initialProps },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.applicationState).toBe('applied');
+    expect(getJob).toHaveBeenCalledTimes(1);
+    expect(myApplicationForJob).toHaveBeenCalledTimes(1);
+
+    // Switching to another signed-in user must miss user-a's cached entry.
+    rerender({ includeApplicationState: true, viewerId: 'user-b' });
+    await waitFor(() =>
+      expect(result.current.applicationState).toBe('not-applied'),
+    );
+    expect(getJob).toHaveBeenCalledTimes(2);
+    expect(myApplicationForJob).toHaveBeenCalledTimes(2);
+
+    // Signing out (anonymous) must also miss cached signed-in entries.
+    rerender({ includeApplicationState: false, viewerId: null });
+    await waitFor(() =>
+      expect(result.current.applicationState).toBe('not-requested'),
+    );
+    expect(getJob).toHaveBeenCalledTimes(3);
+  });
+
+  it('clears cached selections on clearSelectedJobCache and invalidates one slug on invalidateSelectedJobCache', async () => {
+    getJob
+      .mockResolvedValueOnce(job('first-job'))
+      .mockResolvedValueOnce(job('second-job'))
+      .mockResolvedValueOnce(job('first-job'))
+      .mockResolvedValueOnce(job('first-job'));
+    myApplicationForJob
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(application)
+      .mockResolvedValueOnce(application);
+
+    const { result, rerender } = renderHook(
+      ({ slug }: { slug: string }) =>
+        useSelectedJob(slug, true, undefined, dependencies, true, 'user-a'),
+      { initialProps: { slug: 'first-job' } },
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.applicationState).toBe('not-applied');
+
+    rerender({ slug: 'second-job' });
+    await waitFor(() => expect(result.current.job?.slug).toBe('second-job'));
+    expect(getJob).toHaveBeenCalledTimes(2);
+
+    // Invalidate only first-job (e.g. after applying to first-job).
+    invalidateSelectedJobCache('first-job', dependencies);
+
+    rerender({ slug: 'first-job' });
+    await waitFor(() =>
+      expect(result.current.applicationState).toBe('applied'),
+    );
+    expect(getJob).toHaveBeenCalledTimes(3);
+
+    // second-job is still cached until clearSelectedJobCache is called.
+    rerender({ slug: 'second-job' });
+    await waitFor(() => expect(result.current.job?.slug).toBe('second-job'));
+    expect(getJob).toHaveBeenCalledTimes(3);
+
+    clearSelectedJobCache(dependencies);
+
+    rerender({ slug: 'first-job' });
+    await waitFor(() => expect(result.current.job?.slug).toBe('first-job'));
+    expect(getJob).toHaveBeenCalledTimes(4);
   });
 });

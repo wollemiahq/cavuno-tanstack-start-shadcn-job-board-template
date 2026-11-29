@@ -1,7 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
@@ -44,24 +46,30 @@ export function BoardAdPreviewProvider({
     }
   }, [enabled]);
 
-  function setPreviewAds(value: boolean) {
-    if (!available) return;
-    setPreviewAdsState(value);
-    try {
-      sessionStorage.setItem(STORAGE_KEY, String(value));
-    } catch {
-      // The toggle still works for the current page when storage is blocked.
-    }
-  }
+  const setPreviewAds = useCallback(
+    (value: boolean) => {
+      if (!available) return;
+      setPreviewAdsState(value);
+      try {
+        sessionStorage.setItem(STORAGE_KEY, String(value));
+      } catch {
+        // The toggle still works for the current page when storage is blocked.
+      }
+    },
+    [available],
+  );
+
+  const contextValue = useMemo(
+    () => ({
+      previewAds: available && previewAds,
+      available,
+      setPreviewAds,
+    }),
+    [available, previewAds, setPreviewAds],
+  );
 
   return (
-    <BoardAdPreviewContext.Provider
-      value={{
-        previewAds: available && previewAds,
-        available,
-        setPreviewAds,
-      }}
-    >
+    <BoardAdPreviewContext.Provider value={contextValue}>
       {children}
     </BoardAdPreviewContext.Provider>
   );

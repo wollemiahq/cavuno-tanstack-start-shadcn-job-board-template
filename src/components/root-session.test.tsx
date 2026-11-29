@@ -4,6 +4,12 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DATA_SOURCE_COOKIE } from '../lib/data-source';
+import {
+  defaultSelectedJobCache,
+  selectedJobCacheKey,
+} from '../lib/selected-job-cache';
+import { SIGNED_IN_HINT_COOKIE } from '../lib/signed-in-hint';
 import { EMPTY_GRANT } from '../server/talent-access';
 import {
   EMPTY_ROOT_PREVIEW,
@@ -69,15 +75,134 @@ function createDependencies(
   };
 }
 
-function renderSession(dependencies: RootSessionDependencies) {
+function createBootstrapDependencies(
+  overrides: Partial<RootSessionDependencies> = {},
+): RootSessionDependencies {
+  return {
+    getBootstrap: vi.fn().mockResolvedValue({
+      user: null,
+      avatarUrl: null,
+      employerCompanies: null,
+      hasGrant: false,
+      talentAccess: EMPTY_GRANT,
+      preview: EMPTY_ROOT_PREVIEW,
+    }),
+    resolveHasAccessGrant: vi.fn((paywall, hasGrant) => paywall && hasGrant),
+    ...overrides,
+  };
+}
+
+function renderSession(
+  dependencies: RootSessionDependencies,
+  previewAvailable = false,
+) {
   return render(
-    <RootSessionProvider candidatePaywall dependencies={dependencies}>
+    <RootSessionProvider
+      candidatePaywall
+      previewAvailable={previewAvailable}
+      dependencies={dependencies}
+    >
       <Observer />
     </RootSessionProvider>,
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  document.cookie = `${SIGNED_IN_HINT_COOKIE}=; Path=/; Max-Age=0`;
+  document.cookie = `${DATA_SOURCE_COOKIE}=; Path=/; Max-Age=0`;
+});
+
+describe('RootSessionProvider (bootstrap fast path)', () => {
+  it('skips session RPCs completely for anonymous production visitors', async () => {
+    const dependencies = createBootstrapDependencies();
+    renderSession(dependencies, false);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('session')).toHaveTextContent(
+        '{"userId":null,"companyIds":null,"ready":true}',
+      ),
+    );
+    expect(dependencies.getBootstrap).not.toHaveBeenCalled();
+  });
+
+  it('calls getBootstrap once when the signed-in hint cookie is present', async () => {
+    document.cookie = `${SIGNED_IN_HINT_COOKIE}=1; Path=/`;
+    const dependencies = createBootstrapDependencies({
+      getBootstrap: vi.fn().mockResolvedValue({
+        user: verifiedUser,
+        avatarUrl: 'https://cdn.example/avatar.png',
+        employerCompanies: [membership],
+        hasGrant: true,
+        talentAccess: EMPTY_GRANT,
+        preview: EMPTY_ROOT_PREVIEW,
+      }),
+    });
+    renderSession(dependencies, false);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('session')).toHaveTextContent(
+        '{"userId":"user-1","companyIds":["membership-acme"],"ready":true}',
+      ),
+    );
+    expect(dependencies.getBootstrap).toHaveBeenCalledOnce();
+  });
+
+  it('calls getBootstrap when previewAvailable is true even without a hint cookie', async () => {
+    const dependencies = createBootstrapDependencies();
+    renderSession(dependencies, true);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('session')).toHaveTextContent(
+        '{"userId":null,"companyIds":null,"ready":true}',
+      ),
+    );
+    expect(dependencies.getBootstrap).toHaveBeenCalledOnce();
+  });
+
+  it('calls getBootstrap when cavuno_data_source=demo cookie is set', async () => {
+    document.cookie = `${DATA_SOURCE_COOKIE}=demo; Path=/`;
+    const dependencies = createBootstrapDependencies();
+    renderSession(dependencies, false);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('session')).toHaveTextContent(
+        '{"userId":null,"companyIds":null,"ready":true}',
+      ),
+    );
+    expect(dependencies.getBootstrap).toHaveBeenCalledOnce();
+  });
+
+  it('clears the selected-job cache when clearSession runs', () => {
+    const cacheKey = selectedJobCacheKey('user-1', 'first-job', true);
+    defaultSelectedJobCache.write(cacheKey, {
+      status: 'ready',
+      companySummary: null,
+      companyMembershipPlanName: null,
+      applicationState: 'applied',
+    });
+    expect(defaultSelectedJobCache.read(cacheKey)).not.toBeNull();
+
+    let triggerClear: (() => void) | undefined;
+    function ClearTrigger() {
+      const { clearSession } = useRootSession();
+      triggerClear = clearSession;
+      return null;
+    }
+
+    render(
+      <RootSessionProvider
+        candidatePaywall
+        dependencies={createBootstrapDependencies()}
+      >
+        <ClearTrigger />
+      </RootSessionProvider>,
+    );
+
+    act(() => triggerClear?.());
+    expect(defaultSelectedJobCache.read(cacheKey)).toBeNull();
+  });
+});
 
 describe('RootSessionProvider', () => {
   it('settles a guest shell without requesting employer companies', async () => {

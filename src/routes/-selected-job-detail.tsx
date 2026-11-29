@@ -19,6 +19,7 @@ import { JobSearchResultDetail } from '@/components/board/job-search-result-deta
 import { SaveJobButton } from '@/components/board/save-job-button';
 import { applicationResumeFormData } from '@/lib/apply-resume';
 import { companyIntro } from '@/lib/company-intro';
+import { invalidateSelectedJobCache } from '@/lib/selected-job-cache';
 
 export type SelectedJobDetailDependencies = {
   applyToJob: (options: {
@@ -97,16 +98,26 @@ export function SelectedJobDetail({
       returnTo={returnTo}
       nativeApplications={board.features.nativeApplications}
       registrationWall={board.features.registrationWall}
-      onGuestApply={(input) => dependencies.applyToJobAsGuest({ data: input })}
+      onGuestApply={async (input) => {
+        const result = await dependencies.applyToJobAsGuest({ data: input });
+        if (result.ok) {
+          invalidateSelectedJobCache(input.jobSlug);
+        }
+        return result;
+      }}
       viewer={user ? { emailVerified: user.emailVerified } : null}
       applicationState={state.applicationState}
       onRetryApplicationState={state.retry}
       onPrepareApply={(jobSlug) =>
         dependencies.prepareApplyToJob({ data: { jobSlug } })
       }
-      onApply={(jobSlug, approvalReceipt, body) =>
-        dependencies.applyToJob({ data: { jobSlug, approvalReceipt, body } })
-      }
+      onApply={async (jobSlug, approvalReceipt, body) => {
+        const result = await dependencies.applyToJob({
+          data: { jobSlug, approvalReceipt, body },
+        });
+        invalidateSelectedJobCache(jobSlug);
+        return result;
+      }}
       onUploadResume={({ jobSlug, file }) =>
         dependencies.uploadApplicationResume({
           data: applicationResumeFormData(jobSlug, file),
