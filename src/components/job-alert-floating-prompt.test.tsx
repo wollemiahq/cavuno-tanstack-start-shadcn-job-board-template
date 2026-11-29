@@ -25,8 +25,16 @@ function renderPrompt() {
 }
 
 describe('JobAlertFloatingPrompt', () => {
-  it('offers job alerts without duplicating the signup form', async () => {
+  it('stays hidden on initial paint until user scroll or interaction', async () => {
     renderPrompt();
+
+    expect(
+      screen.queryByRole('heading', {
+        name: m.jobAlertFloatingPrompt_defaultTitle(),
+      }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.scroll(window);
 
     await screen.findByRole('heading', {
       name: m.jobAlertFloatingPrompt_defaultTitle(),
@@ -36,10 +44,28 @@ describe('JobAlertFloatingPrompt', () => {
     ).toHaveAttribute('type', 'email');
   });
 
+  it('stays suppressed after dismissal even when the user interacts', () => {
+    localStorage.setItem(
+      'cavuno:job-alert-prompt-dismissed-until',
+      String(Date.now() + 60_000),
+    );
+    renderPrompt();
+
+    fireEvent.pointerDown(window);
+
+    expect(
+      screen.queryByRole('heading', {
+        name: m.jobAlertFloatingPrompt_defaultTitle(),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows and dismisses the prompt when the browser has no localStorage', async () => {
     // Android WebViews without DOM storage expose `localStorage` as null.
     vi.stubGlobal('localStorage', null);
     renderPrompt();
+
+    fireEvent.scroll(window);
 
     await screen.findByRole('heading', {
       name: m.jobAlertFloatingPrompt_defaultTitle(),

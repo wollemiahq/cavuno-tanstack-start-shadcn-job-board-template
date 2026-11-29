@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     me: vi.fn(),
     profile: vi.fn(),
     grant: vi.fn(),
+    talentAccess: vi.fn(),
     companies: vi.fn(),
     preview: vi.fn(),
     impressum: vi.fn(() => false),
@@ -44,7 +45,12 @@ vi.mock('../lib/board-access-middleware', () => ({
   boardAccessMiddleware: {},
 }));
 vi.mock('../lib/env', () => ({
-  getServerEnv: () => ({ board: 'pk_fixture' }),
+  getServerEnv: () => ({ board: 'pk_fixture', devTools: false }),
+}));
+vi.mock('../lib/data-source.server', () => ({
+  getDataSource: () => 'board',
+  isDemoBoardConfigured: () => false,
+  isDemoBoardPrivate: () => false,
 }));
 vi.mock('../lib/board', () => ({
   getBoard: () => ({
@@ -52,6 +58,8 @@ vi.mock('../lib/board', () => ({
       retrieve: mocks.me,
       profile: { retrieve: mocks.profile },
       access: { grant: mocks.grant },
+      companies: { list: mocks.companies },
+      talentAccess: { retrieve: mocks.talentAccess },
     },
     companies: { list: mocks.companies },
   }),
@@ -71,7 +79,11 @@ vi.mock('./talent-access', () => ({ EMPTY_GRANT: {} }));
 vi.mock('../content/legal/impressum-availability', () => ({
   impressumHasContent: mocks.impressum,
 }));
-import { getRootShellData, getRootSessionShellData } from './root-shell';
+import {
+  getRootSessionBootstrap,
+  getRootSessionShellData,
+  getRootShellData,
+} from './root-shell';
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.impressum.mockReturnValue(false);
@@ -80,7 +92,10 @@ beforeEach(() => {
     name: 'Fixture board',
     features: { contactPage: true, products: false, tipJar: true },
   });
-  mocks.seo.mockResolvedValue({ canonicalBase: 'https://fixture.example' });
+  mocks.seo.mockResolvedValue({
+    canonicalBase: 'https://fixture.example',
+    googleSiteVerification: 'gsc-token',
+  });
   mocks.offer.mockResolvedValue({ visible: true });
   mocks.productsFallback.mockResolvedValue(true);
   mocks.tipFallback.mockResolvedValue(false);
@@ -89,6 +104,16 @@ beforeEach(() => {
     enabled: true,
     boardName: 'Fixture board',
   });
+  mocks.preview.mockResolvedValue({
+    capability: { canPreview: false, reason: 'not-sandbox' },
+    personas: [],
+    activePersonaId: null,
+    demoConfigured: false,
+    demoBoardPrivate: false,
+    dataSource: 'board',
+    devToolsEnabled: false,
+  });
+  mocks.talentAccess.mockResolvedValue({});
 });
 describe('public and session shells', () => {
   it('public document exposes only public fields without viewer reads', async () => {
@@ -99,11 +124,12 @@ describe('public and session shells', () => {
         name: 'Fixture board',
         features: { contactPage: true, products: false, tipJar: true },
       },
-      seo: { canonicalBase: 'https://fixture.example' },
+      seo: { googleSiteVerification: 'gsc-token' },
       offerGate: { visible: true, hasProductsPage: false, hasTipPage: true },
       contactEnabled: true,
       impressumAvailable: false,
       mcpServerAvailable: false,
+      previewAvailable: false,
     });
     expect(mocks.me).not.toHaveBeenCalled();
     expect(mocks.grant).not.toHaveBeenCalled();
@@ -213,5 +239,32 @@ describe('public and session shells', () => {
       user: null,
       avatarUrl: null,
     });
+  });
+
+  it('combined bootstrap resolves user, avatar, memberships, and entitlements in one RPC', async () => {
+    const headers = { 'x-board-access': 'fixture' };
+    mocks.me.mockResolvedValue({
+      id: 'viewer',
+      email: 'viewer@example.com',
+      emailVerified: true,
+    });
+    mocks.profile.mockResolvedValue({
+      avatarUrl: 'https://cdn.example/me.jpg',
+    });
+    mocks.companies.mockResolvedValue({ data: [{ companyId: 'co_1' }] });
+    mocks.grant.mockResolvedValue({ hasAccess: true });
+    mocks.context = { session: {}, boardAccessHeaders: headers };
+
+    const result = await getRootSessionBootstrap();
+    expect(result).toMatchObject({
+      user: { id: 'viewer', emailVerified: true },
+      avatarUrl: 'https://cdn.example/me.jpg',
+      employerCompanies: [{ companyId: 'co_1' }],
+      hasGrant: true,
+    });
+    expect(mocks.me).toHaveBeenCalledTimes(1);
+    expect(mocks.profile).toHaveBeenCalledWith(undefined, { headers });
+    expect(mocks.companies).toHaveBeenCalledWith({ headers });
+    expect(mocks.grant).toHaveBeenCalledWith({ headers });
   });
 });

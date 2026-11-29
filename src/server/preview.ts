@@ -30,6 +30,7 @@ import { appendResponseHeader, getRequest } from '@tanstack/react-start/server';
 import { getPreviewBoard } from '../lib/board';
 import {
   getDataSource,
+  isCurrentRequestSecure,
   isDemoBoardConfigured,
   isDemoBoardPrivate,
   previewSessionSource,
@@ -56,6 +57,7 @@ import {
   type PreviewSwitchResult,
 } from '../lib/preview';
 import { createSandboxProbe } from '../lib/sandbox-probe';
+import { serializeSignedInHintCookie } from '../lib/signed-in-hint';
 import { signOut } from './auth';
 
 import type { DataSource } from '../lib/data-source';
@@ -136,6 +138,10 @@ function storeSession(session: BoardAuthSession): void {
   appendResponseHeader(
     'Set-Cookie',
     serializeSessionForSource(next, previewSessionSource()),
+  );
+  appendResponseHeader(
+    'Set-Cookie',
+    serializeSignedInHintCookie(isCurrentRequestSecure()),
   );
 }
 

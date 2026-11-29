@@ -45,17 +45,30 @@ const STACK_REGION_CLASS =
  * gaps never trap clicks meant for the page; each item re-enables pointer
  * events.
  */
-export function FloatingStackProvider({ children }: { children: ReactNode }) {
+export function FloatingStackProvider({
+  adsEnabled = false,
+  children,
+}: {
+  adsEnabled?: boolean;
+  children: ReactNode;
+}) {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    if (!window.ResizeObserver) return;
-    return observeAnchorClearance((height) =>
-      document.documentElement.style.setProperty(
-        '--board-ad-live-height',
-        `${height}px`,
-      ),
-    );
-  }, []);
+    if (!adsEnabled || !window.ResizeObserver) return;
+    let lastWritten = 0;
+    return observeAnchorClearance((height) => {
+      if (height === lastWritten) return;
+      lastWritten = height;
+      if (height === 0) {
+        document.documentElement.style.removeProperty('--board-ad-live-height');
+      } else {
+        document.documentElement.style.setProperty(
+          '--board-ad-live-height',
+          `${height}px`,
+        );
+      }
+    });
+  }, [adsEnabled]);
 
   return (
     <FloatingStackContext.Provider value={container}>

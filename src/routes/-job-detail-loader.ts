@@ -6,12 +6,11 @@ import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 import { getSessionUser } from '@/server/account';
 import { myApplicationForJob } from '@/server/applications';
 import { getJobDetailPage } from '@/server/job-detail-page';
-import { getCompany, getSimilarJobs, resolveRedirect } from '@/server/queries';
+import { getSimilarJobs, resolveRedirect } from '@/server/queries';
 
 type SimilarJobsResult = { jobs: PublicJobCard[] };
 
 export type JobDetailLoaderDependencies = {
-  getCompany: typeof getCompany;
   getJobDetailPage: typeof getJobDetailPage;
   getSessionUser: typeof getSessionUser;
   getSimilarJobs: typeof getSimilarJobs;
@@ -20,7 +19,6 @@ export type JobDetailLoaderDependencies = {
 };
 
 const defaultDependencies: JobDetailLoaderDependencies = {
-  getCompany,
   getJobDetailPage,
   getSessionUser,
   getSimilarJobs,
@@ -44,8 +42,10 @@ export function createJobDetailLoader(
         .getSimilarJobs({ data: { jobSlug: params.jobSlug } })
         .then((result) => ({ jobs: result.data }))
         .catch(noSimilarJobs);
-      const [page, session, company] = await Promise.all([
-        dependencies.getJobDetailPage({ data: { jobSlug: params.jobSlug } }),
+      const [page, session] = await Promise.all([
+        dependencies.getJobDetailPage({
+          data: { jobSlug: params.jobSlug, companySlug: params.companySlug },
+        }),
         dependencies.getSessionUser().then(async (user) => ({
           user,
           applicationState: user?.emailVerified
@@ -59,9 +59,6 @@ export function createJobDetailLoader(
                 .catch(() => 'unknown' as const)
             : ('not-requested' as const),
         })),
-        dependencies
-          .getCompany({ data: { companySlug: params.companySlug } })
-          .catch(() => null),
       ]);
       const actualCompanySlug = page.job.company?.slug;
       if (
@@ -81,15 +78,13 @@ export function createJobDetailLoader(
         job: page.job,
         user,
         similar,
-        companySummary: company?.summary ?? null,
-        companyMembershipPlanName: company?.membership?.planName ?? null,
+        companySummary: page.companySummary,
+        companyMembershipPlanName: page.companyMembershipPlanName,
         seo: page.seo,
         head: page.head,
         jsonLd: page.jsonLd,
         breadcrumbTrail: page.breadcrumbTrail,
-        // A company salaries page is indexable whenever it exists, which the
-        // salary sample count already on the company read tells us.
-        companySalariesIndexable: (company?.salarySampleCount ?? 0) > 0,
+        companySalariesIndexable: page.companySalariesIndexable,
         applicationState,
       };
     } catch (error) {

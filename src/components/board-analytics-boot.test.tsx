@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import {
+  WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+  WELL_KNOWN_COLLECT_PATH,
+} from '@cavuno/board/analytics';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BoardAnalyticsBoot } from './board-analytics-boot';
@@ -20,25 +30,34 @@ afterEach(() => {
   delete window.__cavunoAnalyticsOff;
 });
 
+const EXPECTED_INSTALL_OPTIONS = {
+  publishableKey: 'pk_test_board',
+  scriptUrl: WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+  collectUrl: WELL_KNOWN_COLLECT_PATH,
+};
+
 describe('BoardAnalyticsBoot', () => {
-  it('installs Cavuno Analytics for a publishable key', () => {
+  it('installs Cavuno Analytics after idle for a publishable key', async () => {
     const install = vi.fn();
     render(
       <BoardAnalyticsBoot publishableKey="pk_test_board" install={install} />,
     );
-    expect(install).toHaveBeenCalledWith({ publishableKey: 'pk_test_board' });
+    await waitFor(() =>
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
+    );
   });
 
-  it('skips install when the key is not publishable', () => {
+  it('skips install when the key is not publishable', async () => {
     const install = vi.fn();
     render(<BoardAnalyticsBoot publishableKey="not-a-pk" install={install} />);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(install).not.toHaveBeenCalled();
   });
 
   it.each([
     '5173-workspace-token.preview.cavuno.com',
     '5173-workspace-token.preview-dev.cavuno.com',
-  ])('skips install in a WORKING preview on %s', (hostname) => {
+  ])('skips install in a WORKING preview on %s', async (hostname) => {
     const install = vi.fn();
     render(
       <BoardAnalyticsBoot
@@ -47,6 +66,7 @@ describe('BoardAnalyticsBoot', () => {
         hostname={hostname}
       />,
     );
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(install).not.toHaveBeenCalled();
   });
 });
@@ -75,33 +95,39 @@ describe('Cavuno Analytics consent', () => {
     return { install, withdraw, screen };
   }
 
-  it('installs when the board does not require consent', () => {
+  it('installs when the board does not require consent', async () => {
     const { install } = renderWithConsent(false);
-    expect(install).toHaveBeenCalledWith({ publishableKey: 'pk_test_board' });
+    await waitFor(() =>
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
+    );
   });
 
-  it('does not install while the visitor is undecided', () => {
+  it('does not install while the visitor is undecided', async () => {
     const { install } = renderWithConsent(true);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(install).not.toHaveBeenCalled();
   });
 
-  it('does not install after a saved denial', () => {
+  it('does not install after a saved denial', async () => {
     document.cookie = 'cavuno_cookie_consent=denied; Path=/';
     const { install } = renderWithConsent(true);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(install).not.toHaveBeenCalled();
   });
 
-  it('installs after a saved acceptance', () => {
+  it('installs after a saved acceptance', async () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
     const { install } = renderWithConsent(true);
-    expect(install).toHaveBeenCalledWith({ publishableKey: 'pk_test_board' });
+    await waitFor(() =>
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
+    );
   });
 
-  it('installs when the visitor accepts later, and withdraws on deny', () => {
+  it('installs when the visitor accepts later, and withdraws on deny', async () => {
     const { install, withdraw, screen } = renderWithConsent(true);
     fireEvent.click(screen.getByText('Accept'));
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     document.cookie = 'session-id=abc; Path=/';
-    expect(install).toHaveBeenCalledTimes(1);
     expect(withdraw).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Deny'));
     expect(withdraw).toHaveBeenCalledTimes(1);
@@ -116,17 +142,19 @@ describe('Cavuno Analytics consent', () => {
     expect(withdraw).not.toHaveBeenCalled();
   });
 
-  it('keeps running when the banner is reopened after acceptance', () => {
+  it('keeps running when the banner is reopened after acceptance', async () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
-    const { withdraw, screen } = renderWithConsent(true);
+    const { install, withdraw, screen } = renderWithConsent(true);
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByText('Reopen'));
     fireEvent.click(screen.getByText('Accept'));
     expect(withdraw).not.toHaveBeenCalled();
   });
 
-  it('withdraws once on a decline after reopening', () => {
+  it('withdraws once on a decline after reopening', async () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
-    const { withdraw, screen } = renderWithConsent(true);
+    const { install, withdraw, screen } = renderWithConsent(true);
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByText('Reopen'));
     fireEvent.click(screen.getByText('Deny'));
     fireEvent.click(screen.getByText('Deny'));
@@ -141,10 +169,10 @@ describe('Cavuno Analytics consent', () => {
     });
   }
 
-  it('stops, but does not reload, when another tab declines', () => {
+  it('stops, but does not reload, when another tab declines', async () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
     const { install, withdraw } = renderWithConsent(true);
-    expect(install).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     document.cookie = 'session-id=abc; Path=/';
     otherTab('denied');
     expect(withdraw).not.toHaveBeenCalled();
@@ -152,9 +180,10 @@ describe('Cavuno Analytics consent', () => {
     expect(document.cookie).not.toContain('session-id');
   });
 
-  it('ignores a reopen in another tab', () => {
+  it('ignores a reopen in another tab', async () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
-    const { withdraw } = renderWithConsent(true);
+    const { install, withdraw } = renderWithConsent(true);
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(1));
     document.cookie = 'session-id=abc; Path=/';
     otherTab(null);
     expect(withdraw).not.toHaveBeenCalled();

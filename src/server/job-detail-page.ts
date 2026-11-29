@@ -17,6 +17,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { APPLY_GATEWAY_QUERY, getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import {
+  compactJobPostingJsonLd,
+  type JsonObject,
+} from '../lib/job-posting-jsonld-compact';
 import { headTitle, jobTitleAtCompany } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { boardLanguageUrl } from '../lib/self-url';
@@ -32,10 +36,6 @@ import { jobLandingConsolidation } from '@/lib/job-landing';
  * serializer rejects `Record<string, unknown>` (`unknown` is not serializable),
  * so we reify the builders' output as a plain JSON value tree.
  */
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
-
 function asJsonObjects<T>(value: T): JsonObject[] {
   // SAFETY: Structured data is composed from literal schema.org objects and
   // SDK SEO builders, then JSON round-tripped to erase readonly helper types.
@@ -43,15 +43,20 @@ function asJsonObjects<T>(value: T): JsonObject[] {
 }
 
 export const getJobDetailPage = createServerFn({ method: 'GET' })
-  .validator((input: { jobSlug: string }) => input)
+  .validator((input: { jobSlug: string; companySlug?: string }) => input)
   .middleware([boardAccessMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      const [job, boardContext, origin] = await Promise.all([
+      const [job, boardContext, origin, company] = await Promise.all([
         board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
         readBoardContext(),
         readPublicOrigin(),
+        data.companySlug
+          ? board.companies
+              .retrieve(data.companySlug, undefined, { headers })
+              .catch(() => null)
+          : Promise.resolve(null),
       ]);
       const seo = {
         boardName: boardContext.name,
@@ -128,29 +133,43 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
 
       const consolidation = jobLandingConsolidation(boardContext);
       const breadcrumbTrail = jobBreadcrumbItems(job, consolidation);
-      const jsonLd = asJsonObjects(
-        [
-          // links.public is null when the job lacks a company slug — then
-          // there is no canonical URL, and a JobPosting without a real url
-          // is a structured-data error. Omit the block, like canonical and
-          // og:url above.
-          job.links.public
-            ? createJobPostingJsonLd({
-                job,
-                board: {
-                  name: boardContext.name,
-                  logoUrl: boardContext.logoUrl,
-                },
-                shareUrl: canonical ?? job.links.public,
-              })
-            : null,
-          ...listingJsonLd({
-            origin,
-            breadcrumbs: jobBreadcrumbJsonLd(job, consolidation),
-          }),
-        ].filter((entry) => entry !== null),
+      const jsonLd = compactJobPostingJsonLd(
+        asJsonObjects(
+          [
+            // links.public is null when the job lacks a company slug — then
+            // there is no canonical URL, and a JobPosting without a real url
+            // is a structured-data error. Omit the block, like canonical and
+            // og:url above.
+            job.links.public
+              ? createJobPostingJsonLd({
+                  job,
+                  board: {
+                    name: boardContext.name,
+                    logoUrl: boardContext.logoUrl,
+                  },
+                  shareUrl: canonical ?? job.links.public,
+                })
+              : null,
+            ...listingJsonLd({
+              origin,
+              breadcrumbs: jobBreadcrumbJsonLd(job, consolidation),
+            }),
+          ].filter((entry) => entry !== null),
+        ),
+        job.description,
       );
 
-      return { job, seo, head, jsonLd, breadcrumbTrail };
+      return {
+        job,
+        companySummary: company?.summary ?? null,
+        companyMembershipPlanName: company?.membership?.planName ?? null,
+        // A company salaries page is indexable whenever it exists, which the
+        // salary sample count already on the company read tells us.
+        companySalariesIndexable: (company?.salarySampleCount ?? 0) > 0,
+        seo,
+        head,
+        jsonLd,
+        breadcrumbTrail,
+      };
     }),
   );

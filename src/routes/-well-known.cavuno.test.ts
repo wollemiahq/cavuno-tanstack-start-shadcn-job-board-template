@@ -70,6 +70,9 @@ describe('/.well-known/cavuno.json mount', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/json');
     expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(res.headers.get('cloudflare-cdn-cache-control')).toBe(
+      'public, max-age=300, stale-while-revalidate=86400',
+    );
 
     const parsed = validateManifest(await res.json());
     if (!parsed.ok) {

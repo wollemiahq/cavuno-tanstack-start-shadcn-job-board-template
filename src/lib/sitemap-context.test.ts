@@ -11,7 +11,9 @@ import { boardGlobalReadCache } from './read-cache';
 import {
   buildSitemapContext,
   findSitemapChunk,
+  loadSitemapBucketChunk,
   loadSitemapContext,
+  loadSitemapIndexEntries,
   resetSitemapContextCacheForTest,
   sitemapIndexEntries,
 } from './sitemap-context';
@@ -600,6 +602,85 @@ describe('hosted-shaped sitemap context', () => {
         entry.url.endsWith('/jobs-details.xml'),
       )?.lastModified,
     ).toBe('2026-09-05T18:00:37.956Z');
+  });
+
+  it('serves /sitemap.xml lazily from board.sitemap() without walking any bucket entries', async () => {
+    const entries = vi.fn(async () => ({
+      data: [],
+      hasMore: false,
+      nextCursor: null,
+    }));
+    const sitemapIndex = vi.fn(async () => ({
+      object: 'board_sitemap',
+      buckets: [
+        {
+          bucket: 'jobs-details',
+          count: SITEMAP_CHUNK_SIZE + 5,
+          lastModified: '2026-09-05T18:00:37.956Z',
+        },
+        { bucket: 'marketing', count: 0 },
+      ],
+    }));
+    // SAFETY: mirror-path fake — only `sitemap` is consulted by the lazy index loader.
+    const mirrorBoard: BoardSdk = Object.assign({} as BoardSdk, {
+      sitemap: Object.assign(sitemapIndex, { entries }),
+    });
+
+    const index = await loadSitemapIndexEntries(mirrorBoard, ORIGIN);
+
+    expect(sitemapIndex).toHaveBeenCalledOnce();
+    expect(entries).not.toHaveBeenCalled();
+    expect(index).toEqual([
+      { url: `${ORIGIN}/sitemap/marketing.xml` },
+      {
+        url: `${ORIGIN}/sitemap/jobs-details.xml`,
+        lastModified: '2026-09-05T18:00:37.956Z',
+      },
+      {
+        url: `${ORIGIN}/sitemap/jobs-details-2.xml`,
+        lastModified: '2026-09-05T18:00:37.956Z',
+      },
+    ]);
+  });
+
+  it('serves a single /sitemap/$file bucket lazily without walking sibling buckets', async () => {
+    const entries = vi.fn(async (bucket: string) => ({
+      data:
+        bucket === 'jobs-details'
+          ? [{ path: '/companies/acme/jobs/job-1' }]
+          : [],
+      hasMore: false,
+      nextCursor: null,
+    }));
+    // SAFETY: mirror-path fake — only `sitemap` is consulted when loading a single bucket.
+    const mirrorBoard: BoardSdk = Object.assign({} as BoardSdk, {
+      sitemap: Object.assign(
+        async () => ({
+          object: 'board_sitemap',
+          buckets: [
+            { bucket: 'marketing', count: 2 },
+            { bucket: 'jobs-details', count: 1 },
+          ],
+        }),
+        { entries },
+      ),
+    });
+
+    const chunkEntries = await loadSitemapBucketChunk(
+      mirrorBoard,
+      ORIGIN,
+      'jobs-details',
+      0,
+    );
+
+    expect(chunkEntries).toEqual([
+      { url: `${ORIGIN}/companies/acme/jobs/job-1` },
+    ]);
+    expect(entries).toHaveBeenCalledTimes(1);
+    expect(entries.mock.calls[0]?.[0]).toBe('jobs-details');
+    await expect(
+      loadSitemapBucketChunk(mirrorBoard, ORIGIN, 'blog', 0),
+    ).resolves.toBeUndefined();
   });
 });
 

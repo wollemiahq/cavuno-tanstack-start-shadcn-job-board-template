@@ -7,6 +7,7 @@ import { useBoardAdPreview } from './board-ad-preview';
 import { useBoardAds } from './board-ads-provider';
 
 import { useCookieConsent } from '@/components/cookie-consent';
+import { scheduleAfterLoad } from '@/components/schedule-after-load';
 
 /**
  * Load AdSense on public ad pages (`adPage`) without requesting or
@@ -49,9 +50,12 @@ export function BoardAdsBoot({
       !ads.clientId
     )
       return;
-    if (ensureAdSenseScript(ads.clientId) && !googleMode) {
-      markAnalyticsLoaded();
-    }
+    const clientId = ads.clientId;
+    return scheduleAfterLoad(() => {
+      if (ensureAdSenseScript(clientId) && !googleMode) {
+        markAnalyticsLoaded();
+      }
+    });
   }, [
     adPage,
     eligibleViewport,

@@ -34,10 +34,16 @@ import {
 import {
   clearSessionForSource,
   getDataSource,
+  isCurrentRequestSecure,
   parseSessionForSource,
   serializeSessionForSource,
 } from './data-source.server';
 import { guardRequiredSession } from './require-session-guard';
+import {
+  clearSignedInHintCookie,
+  hasSignedInHintCookie,
+  serializeSignedInHintCookie,
+} from './signed-in-hint';
 
 import type { DataSource } from './data-source';
 import type { BoardSession } from '@cavuno/board/server';
@@ -82,13 +88,22 @@ async function resolveSession(): Promise<SessionContext> {
     getSessionRefresher(),
   );
 
+  const secure = isCurrentRequestSecure();
+  const hasHint = hasSignedInHintCookie(cookieHeader);
+
   if (setCookie === 'clear') {
     appendResponseHeader('Set-Cookie', clearSessionForSource(dataSource));
+    appendResponseHeader('Set-Cookie', clearSignedInHintCookie(secure));
   } else if (setCookie === 'rotate' && session) {
     appendResponseHeader(
       'Set-Cookie',
       serializeSessionForSource(session, dataSource),
     );
+    appendResponseHeader('Set-Cookie', serializeSignedInHintCookie(secure));
+  } else if (session && !hasHint) {
+    appendResponseHeader('Set-Cookie', serializeSignedInHintCookie(secure));
+  } else if (!session && hasHint) {
+    appendResponseHeader('Set-Cookie', clearSignedInHintCookie(secure));
   }
 
   return {

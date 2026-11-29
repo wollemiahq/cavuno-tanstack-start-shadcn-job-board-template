@@ -311,4 +311,42 @@ describe('employer offer gate memo', () => {
     expect(demo).toEqual({ hasEmployerOfferPage: true });
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('coalesces concurrent cold reads within the same Request without sharing across different Requests', async () => {
+    let activeRequest: Request | undefined = new Request('https://board.test/');
+    const spy = vi.fn<() => Promise<{ name: string }>>();
+    const scoped = createBoardContextCache(
+      {
+        getBoardContext: spy,
+        getFreshBoardContext: spy,
+        getDataSource: () => 'board',
+        now: () => Date.now(),
+        getRequestScope: () => activeRequest,
+      },
+      30_000,
+    );
+
+    let resolveReq1!: (value: { name: string }) => void;
+    spy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReq1 = resolve;
+        }),
+    );
+    const sameReqA = scoped.readBoardContext();
+    const sameReqB = scoped.readBoardContext();
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    // Different request must NOT wait on Request 1's in-flight promise.
+    activeRequest = new Request('https://board.test/jobs');
+    spy.mockResolvedValueOnce({ name: 'Req2' });
+    await expect(scoped.readBoardContext()).resolves.toEqual({ name: 'Req2' });
+    expect(spy).toHaveBeenCalledTimes(2);
+
+    resolveReq1({ name: 'Req1' });
+    await expect(Promise.all([sameReqA, sameReqB])).resolves.toEqual([
+      { name: 'Req1' },
+      { name: 'Req1' },
+    ]);
+  });
 });

@@ -2,6 +2,8 @@ import {
   parseBucketFilename,
   renderSitemapIndex,
   renderUrlset,
+  type SitemapBucket,
+  type SitemapIndexEntry,
 } from '@cavuno/board/sitemap';
 
 import { getPrimaryBoard } from '../lib/board';
@@ -13,12 +15,15 @@ import {
 } from '../lib/sitemap-alternates';
 import {
   findSitemapChunk,
+  loadSitemapBucketChunk,
   loadSitemapContext,
+  loadSitemapIndexEntries,
   sitemapIndexEntries,
   sitemapXmlResponse,
+  type SitemapContext,
+  type SitemapEntry,
 } from '../lib/sitemap-context';
 
-import type { SitemapContext } from '../lib/sitemap-context';
 import type { BoardSdk } from '@cavuno/board';
 
 // `throw notFound()` inside a server handler serializes as a 200 JSON
@@ -38,12 +43,24 @@ export type SitemapHandlerDependencies = {
     board: BoardSdk,
     origin: string,
   ) => Promise<SitemapContext>;
+  loadSitemapIndexEntries?: (
+    board: BoardSdk,
+    origin: string,
+  ) => Promise<SitemapIndexEntry[]>;
+  loadSitemapBucketChunk?: (
+    board: BoardSdk,
+    origin: string,
+    bucket: SitemapBucket,
+    chunkIndex: number,
+  ) => Promise<readonly SitemapEntry[] | undefined>;
 };
 
 const defaultDependencies: SitemapHandlerDependencies = {
   getPrimaryBoard,
   readPublicOrigin: readPrimaryPublicOrigin,
   loadSitemapContext,
+  loadSitemapIndexEntries,
+  loadSitemapBucketChunk,
 };
 
 export function createSitemapIndexHandler(
@@ -54,10 +71,13 @@ export function createSitemapIndexHandler(
     // Public discovery is deployment truth, never the preview data-source
     // cookie a signed-in operator may carry.
     const board = dependencies.getPrimaryBoard();
-    const context = await dependencies.loadSitemapContext(board, origin);
-    return sitemapXmlResponse(
-      renderSitemapIndex(sitemapIndexEntries(origin, context)),
-    );
+    const entries = dependencies.loadSitemapIndexEntries
+      ? await dependencies.loadSitemapIndexEntries(board, origin)
+      : sitemapIndexEntries(
+          origin,
+          await dependencies.loadSitemapContext(board, origin),
+        );
+    return sitemapXmlResponse(renderSitemapIndex(entries));
   };
 }
 
@@ -69,11 +89,19 @@ export function createSitemapFileHandler(
     if (!parsed) return notFoundResponse();
 
     const origin = await dependencies.readPublicOrigin();
-    const context = await dependencies.loadSitemapContext(
-      dependencies.getPrimaryBoard(),
-      origin,
-    );
-    const slice = findSitemapChunk(context, parsed.bucket, parsed.chunkIndex);
+    const board = dependencies.getPrimaryBoard();
+    const slice = dependencies.loadSitemapBucketChunk
+      ? await dependencies.loadSitemapBucketChunk(
+          board,
+          origin,
+          parsed.bucket,
+          parsed.chunkIndex,
+        )
+      : findSitemapChunk(
+          await dependencies.loadSitemapContext(board, origin),
+          parsed.bucket,
+          parsed.chunkIndex,
+        );
     if (!slice) return notFoundResponse();
 
     // Self-canonical buckets carry xhtml:link locale alternates so

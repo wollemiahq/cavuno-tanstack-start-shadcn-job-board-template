@@ -16,8 +16,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { lcpImagePreloadLinks } from '../lib/image-preload-links';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import { backgroundImageUrl } from '../lib/site-branding';
 import { gatedRead } from './board-access';
 import { resolveHomeCopy } from './home-copy';
 import { readTalentDirectory } from './talent-directory-read';
@@ -150,7 +152,10 @@ export const getHomePage = createServerFn({ method: 'GET' })
           { property: 'og:type', content: 'website' },
           { property: 'og:url', content: canonical },
         ],
-        links: [{ rel: 'canonical', href: canonical }],
+        links: [
+          { rel: 'canonical', href: canonical },
+          ...lcpImagePreloadLinks(backgroundImageUrl(), seo.origin),
+        ],
       };
 
       // WebSite + Organization for the board itself, then the same ItemList

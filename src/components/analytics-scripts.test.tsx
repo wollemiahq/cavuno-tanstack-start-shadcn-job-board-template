@@ -7,7 +7,13 @@ import '@testing-library/jest-dom/vitest';
  * never while undecided or denied. Tracker IDs reach the script text only
  * through JSON.stringify/encodeURIComponent.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AnalyticsScripts } from './analytics-scripts';
@@ -117,7 +123,7 @@ function DenyButton() {
 }
 
 describe('AnalyticsScripts', () => {
-  it('injects every configured tracker when consent is not required', () => {
+  it('injects every configured tracker after idle when consent is not required', async () => {
     render(
       <AnalyticsScripts
         analytics={analytics}
@@ -125,7 +131,7 @@ describe('AnalyticsScripts', () => {
       />,
     );
 
-    expect(injectedKeys()).toEqual([...VENDOR_KEYS]);
+    await waitFor(() => expect(injectedKeys()).toEqual([...VENDOR_KEYS]));
     expect(startWebVitalsReporting).toHaveBeenCalledOnce();
     expect(
       document.getElementById('cavuno-analytics-ga4-loader'),
@@ -141,7 +147,7 @@ describe('AnalyticsScripts', () => {
   it.each([
     '5173-workspace-token.preview.cavuno.com',
     '5173-workspace-token.preview-dev.cavuno.com',
-  ])('loads no analytics in a WORKING preview on %s', (hostname) => {
+  ])('loads no analytics in a WORKING preview on %s', async (hostname) => {
     render(
       <AnalyticsScripts
         analytics={analytics}
@@ -150,11 +156,12 @@ describe('AnalyticsScripts', () => {
       />,
     );
 
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(injectedKeys()).toEqual([]);
     expect(startWebVitalsReporting).not.toHaveBeenCalled();
   });
 
-  it('bootstraps each vendor runtime, not just the script tags', () => {
+  it('bootstraps each vendor runtime, not just the script tags', async () => {
     // This jsdom setup does not auto-execute appended inline scripts, so
     // run the EXACT injected text by hand and assert its side effects —
     // the queues each vendor's external loader drains in a real browser.
@@ -164,6 +171,8 @@ describe('AnalyticsScripts', () => {
         reportWebVitals={startWebVitalsReporting}
       />,
     );
+
+    await waitFor(() => expect(injectedKeys()).toEqual([...VENDOR_KEYS]));
 
     for (const key of VENDOR_KEYS) {
       const text = document.getElementById(
@@ -191,7 +200,7 @@ describe('AnalyticsScripts', () => {
     expect(w._linkedin_data_partner_ids).toContain('54321');
   });
 
-  it('injects only the configured trackers', () => {
+  it('injects only the configured trackers', async () => {
     render(
       <AnalyticsScripts
         analytics={{
@@ -204,10 +213,10 @@ describe('AnalyticsScripts', () => {
       />,
     );
 
-    expect(injectedKeys()).toEqual(['ga4']);
+    await waitFor(() => expect(injectedKeys()).toEqual(['ga4']));
   });
 
-  it('waits for an explicit accept on a consent-required board', () => {
+  it('waits for an explicit accept on a consent-required board', async () => {
     render(
       <CookieConsentProvider required>
         <AnalyticsScripts
@@ -220,14 +229,15 @@ describe('AnalyticsScripts', () => {
 
     // Effects have flushed (the accept button is interactive) and the
     // undecided visitor still has zero trackers.
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(injectedKeys()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'grant consent' }));
 
-    expect(injectedKeys()).toEqual([...VENDOR_KEYS]);
+    await waitFor(() => expect(injectedKeys()).toEqual([...VENDOR_KEYS]));
   });
 
-  it('injects on load for a returning visitor who accepted', () => {
+  it('injects on load for a returning visitor who accepted', async () => {
     localStorage.setItem(STORAGE_KEY, 'accepted');
     render(
       <CookieConsentProvider required>
@@ -238,10 +248,10 @@ describe('AnalyticsScripts', () => {
       </CookieConsentProvider>,
     );
 
-    expect(injectedKeys()).toEqual([...VENDOR_KEYS]);
+    await waitFor(() => expect(injectedKeys()).toEqual([...VENDOR_KEYS]));
   });
 
-  it('loads nothing for a visitor who denied', () => {
+  it('loads nothing for a visitor who denied', async () => {
     localStorage.setItem(STORAGE_KEY, 'denied');
     render(
       <CookieConsentProvider required>
@@ -252,11 +262,12 @@ describe('AnalyticsScripts', () => {
       </CookieConsentProvider>,
     );
 
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(injectedKeys()).toEqual([]);
     expect(startWebVitalsReporting).not.toHaveBeenCalled();
   });
 
-  it('withdraws loaded trackers once when the visitor declines', () => {
+  it('withdraws loaded trackers once when the visitor declines', async () => {
     const withdraw = vi.fn();
     render(
       <CookieConsentProvider required withdrawAnalytics={withdraw}>
@@ -270,13 +281,14 @@ describe('AnalyticsScripts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'grant consent' }));
+    await waitFor(() => expect(injectedKeys()).toEqual([...VENDOR_KEYS]));
     expect(withdraw).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'decline consent' }));
     fireEvent.click(screen.getByRole('button', { name: 'decline consent' }));
     expect(withdraw).toHaveBeenCalledOnce();
   });
 
-  it('has nothing to withdraw when no tracker is configured', () => {
+  it('has nothing to withdraw when no tracker is configured', async () => {
     const withdraw = vi.fn();
     render(
       <CookieConsentProvider required withdrawAnalytics={withdraw}>
@@ -295,6 +307,7 @@ describe('AnalyticsScripts', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'grant consent' }));
+    await waitFor(() => expect(startWebVitalsReporting).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', { name: 'decline consent' }));
     expect(withdraw).not.toHaveBeenCalled();
   });

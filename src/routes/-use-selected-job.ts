@@ -1,29 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import {
+  createSelectedJobCache,
+  defaultSelectedJobCache,
+  selectedJobCacheKey,
+  type CachedSelectedJobState,
+  type SelectedJobCache,
+} from '../lib/selected-job-cache';
 import { myApplicationForJob } from '../server/applications';
 import { getCompany, getJob } from '../server/queries';
 
-import type { PublicJob } from '@cavuno/board';
-
-export type SelectedJobState = {
-  status: 'idle' | 'loading' | 'ready' | 'error';
-  job?: PublicJob;
-  /** Platform company `summary` for the about-card intro (never HTML body). */
-  companySummary: string | null;
-  /** The company's membership plan name — public identity on the about card. */
-  companyMembershipPlanName: string | null;
-  /**
-   * The company has salary data, so its (always indexable) salaries page
-   * exists; read from the company's `salarySampleCount`.
-   */
-  companyHasSalaries?: boolean;
-  /**
-   * The private candidate read is independent from the public job. `unknown`
-   * keeps the detail readable without turning a failed lookup into permission
-   * to submit another application.
-   */
-  applicationState: 'not-requested' | 'applied' | 'not-applied' | 'unknown';
-  error?: Error;
+export type SelectedJobState = CachedSelectedJobState & {
   retry: () => void;
 };
 
@@ -39,22 +26,55 @@ const selectedJobDependencies: SelectedJobDependencies = {
   myApplicationForJob,
 };
 
+const scopedCaches = new WeakMap<SelectedJobDependencies, SelectedJobCache>();
+
+function cacheFor(dependencies: SelectedJobDependencies): SelectedJobCache {
+  if (dependencies === selectedJobDependencies) {
+    return defaultSelectedJobCache;
+  }
+  let cache = scopedCaches.get(dependencies);
+  if (!cache) {
+    cache = createSelectedJobCache();
+    scopedCaches.set(dependencies, cache);
+  }
+  return cache;
+}
+
+/** Clear the selected-job LRU cache (e.g. on sign-out or in tests). */
+export function clearSelectedJobCache(
+  dependencies: SelectedJobDependencies = selectedJobDependencies,
+): void {
+  cacheFor(dependencies).clear();
+}
+
+/** Invalidate cached entries for one job slug (e.g. after applying). */
+export function invalidateSelectedJobCache(
+  jobSlug: string,
+  dependencies: SelectedJobDependencies = selectedJobDependencies,
+): void {
+  cacheFor(dependencies).invalidate(jobSlug);
+}
+
 /**
  * Load the master–detail job pane for a URL-selected slug.
  *
  * When the listing already knows `companySlug`, job + company + optional
- * application state fan out in one parallel wave. Company is fetched only
- * for `summary` (about intro); chrome uses `job.company`. Without a known
- * slug, company is chained off the job payload.
+ * application state fan out in one parallel wave. Recent selections are cached
+ * in a bounded 30-entry / 60s viewer-scoped client LRU cache so revisiting a
+ * job resolves immediately without re-fetching.
  */
 export function useSelectedJob(
   jobSlug?: string,
   includeApplicationState = false,
   companySlug?: string | null,
   dependencies: SelectedJobDependencies = selectedJobDependencies,
+  enabled = true,
+  viewerId?: string | null,
 ): SelectedJobState {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<Omit<SelectedJobState, 'retry'>>({
+  const lastAttemptRef = useRef(0);
+  const lastViewerRef = useRef(viewerId ?? null);
+  const [state, setState] = useState<CachedSelectedJobState>({
     status: 'idle',
     companySummary: null,
     companyMembershipPlanName: null,
@@ -62,7 +82,13 @@ export function useSelectedJob(
   });
 
   useEffect(() => {
-    if (!jobSlug) {
+    const isRetry = attempt !== lastAttemptRef.current;
+    lastAttemptRef.current = attempt;
+    const normalizedViewer = viewerId ?? null;
+    const viewerChanged = normalizedViewer !== lastViewerRef.current;
+    lastViewerRef.current = normalizedViewer;
+
+    if (!enabled || !jobSlug) {
       setState({
         status: 'idle',
         companySummary: null,
@@ -72,12 +98,31 @@ export function useSelectedJob(
       return;
     }
 
+    const cache = cacheFor(dependencies);
+    const cacheKey = selectedJobCacheKey(
+      normalizedViewer,
+      jobSlug,
+      includeApplicationState,
+    );
+    if (!isRetry) {
+      const cached = cache.read(cacheKey);
+      if (cached) {
+        setState(cached);
+        return;
+      }
+    }
+
     let cancelled = false;
     setState((previous) => ({
       status: 'loading',
-      job: previous.job,
-      companySummary: previous.companySummary,
-      companyMembershipPlanName: previous.companyMembershipPlanName,
+      job: viewerChanged ? undefined : previous.job,
+      companySummary: viewerChanged ? null : previous.companySummary,
+      companyMembershipPlanName: viewerChanged
+        ? null
+        : previous.companyMembershipPlanName,
+      companyHasSalaries: viewerChanged
+        ? undefined
+        : previous.companyHasSalaries,
       applicationState: includeApplicationState ? 'unknown' : 'not-requested',
     }));
 
@@ -105,14 +150,18 @@ export function useSelectedJob(
             applicationP,
           ]);
           if (cancelled) return;
-          setState({
+          const nextState: CachedSelectedJobState = {
             status: 'ready',
             job,
             companySummary: company?.summary ?? null,
             companyMembershipPlanName: company?.membership?.planName ?? null,
             companyHasSalaries: (company?.salarySampleCount ?? 0) > 0,
             applicationState: application.status,
-          });
+          };
+          if (application.status !== 'unknown') {
+            cache.write(cacheKey, nextState);
+          }
+          setState(nextState);
           return;
         }
 
@@ -129,14 +178,18 @@ export function useSelectedJob(
               .catch(() => null)
           : null;
         if (cancelled) return;
-        setState({
+        const nextState: CachedSelectedJobState = {
           status: 'ready',
           job,
           companySummary: company?.summary ?? null,
           companyMembershipPlanName: company?.membership?.planName ?? null,
           companyHasSalaries: (company?.salarySampleCount ?? 0) > 0,
           applicationState: application.status,
-        });
+        };
+        if (application.status !== 'unknown') {
+          cache.write(cacheKey, nextState);
+        }
+        setState(nextState);
       } catch (cause: unknown) {
         if (cancelled) return;
         setState((previous) => ({
@@ -144,6 +197,7 @@ export function useSelectedJob(
           job: previous.job,
           companySummary: previous.companySummary,
           companyMembershipPlanName: previous.companyMembershipPlanName,
+          companyHasSalaries: previous.companyHasSalaries,
           applicationState: previous.applicationState,
           error: cause instanceof Error ? cause : new Error(String(cause)),
         }));
@@ -153,7 +207,15 @@ export function useSelectedJob(
     return () => {
       cancelled = true;
     };
-  }, [attempt, companySlug, dependencies, includeApplicationState, jobSlug]);
+  }, [
+    attempt,
+    companySlug,
+    dependencies,
+    enabled,
+    includeApplicationState,
+    jobSlug,
+    viewerId,
+  ]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 

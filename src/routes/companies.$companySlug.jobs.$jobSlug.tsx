@@ -52,13 +52,22 @@ import {
 } from '@/components/ui/empty';
 import { applicationResumeFormData } from '@/lib/apply-resume';
 import { companyIntro } from '@/lib/company-intro';
+import { hydrateJobPostingJsonLd } from '@/lib/job-posting-jsonld-compact';
 
 export const Route = createFileRoute('/companies/$companySlug/jobs/$jobSlug')({
   staticData: { fullBleed: true, ownsMain: true },
   loader: createJobDetailLoader(),
   head: ({ loaderData }) =>
     loaderData
-      ? { ...loaderData.head, scripts: jsonLdHeadScripts(loaderData.jsonLd) }
+      ? {
+          ...loaderData.head,
+          scripts: jsonLdHeadScripts(
+            hydrateJobPostingJsonLd(
+              loaderData.jsonLd,
+              loaderData.job.description,
+            ),
+          ),
+        }
       : {},
   component: JobDetailPage,
   notFoundComponent: () => (

@@ -65,11 +65,7 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
         // seo() 503s when the pk_ has no registered public origin (local
         // unpublished API). Ads.txt / IndexNow / GSC must not 500 the shell.
         getBoardSeo().catch(() => ({
-          adsTxt: null,
-          indexNowKey: null,
           googleSiteVerification: null,
-          canonicalBase: '',
-          manifest: { name: '' },
         })),
         getEmployerOfferGate(),
         // The footer Contact link rides the board context. Only a context from
@@ -92,20 +88,24 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
         ),
       ]);
 
+    const env = getServerEnv();
     return {
       // This deployment's own origin — hreflang alternates and localized
       // self-canonicals reference THIS site, not the hosted board.
       origin: new URL(getRequest().url).origin,
       // Public publishable key (pk_…) — same credential Board API + analytics.
-      publishableKey: getServerEnv().board,
+      publishableKey: env.board,
       board,
-      seo,
+      seo: {
+        googleSiteVerification: seo.googleSiteVerification ?? null,
+      },
       offerGate: { ...planGate, hasProductsPage, hasTipPage },
       contactEnabled,
       mcpServerAvailable: readMcpServerFlag(board.features),
       // Decided here so no client chunk imports legal content: the rule reads
       // every translation file.
       impressumAvailable: impressumHasContent(),
+      previewAvailable: env.devTools === true || isDemoBoardConfigured(),
     };
   },
 );
@@ -200,6 +200,83 @@ export const getRootSessionEntitlements = createServerFn({
     ]);
 
     return { preview, hasGrant, talentAccess };
+  });
+
+/**
+ * Combined post-hydration session bootstrap — collapses the 3-RPC chain
+ * (`getRootSessionShellData` -> `listCompanies` + `getRootSessionEntitlements`)
+ * into a single server function with a single `me.retrieve` call while
+ * preserving `avatarUrl` for the account button.
+ */
+export const getRootSessionBootstrap = createServerFn({
+  method: 'GET',
+})
+  .middleware([boardAccessMiddleware])
+  .handler(async ({ context }) => {
+    const headers = context.boardAccessHeaders;
+    if (!context.session) {
+      return {
+        user: null,
+        avatarUrl: null,
+        employerCompanies: null,
+        hasGrant: false,
+        talentAccess: EMPTY_GRANT,
+        preview:
+          await resolvePreviewStateForViewer(null).catch(previewFallback),
+      };
+    }
+
+    const board = getBoard();
+    const avatarUrlP = board.me.profile
+      .retrieve(undefined, { headers })
+      .then((profile) => profile.avatarUrl ?? null)
+      .catch(() => null);
+    const talentAccessP = board.me.talentAccess
+      .retrieve({ headers })
+      .catch(() => EMPTY_GRANT);
+
+    let user: Awaited<ReturnType<typeof board.me.retrieve>>;
+    try {
+      user = await board.me.retrieve(undefined, { headers });
+    } catch {
+      return {
+        user: null,
+        avatarUrl: null,
+        employerCompanies: null,
+        hasGrant: false,
+        talentAccess: EMPTY_GRANT,
+        preview:
+          await resolvePreviewStateForViewer(null).catch(previewFallback),
+      };
+    }
+
+    const [avatarUrl, employerCompanies, preview, hasGrant, talentAccess] =
+      await Promise.all([
+        avatarUrlP,
+        user.emailVerified
+          ? board.me.companies
+              .list({ headers })
+              .then((result) => result.data)
+              .catch(() => null)
+          : Promise.resolve(null),
+        resolvePreviewStateForViewer(user.email ?? null).catch(previewFallback),
+        user.emailVerified
+          ? board.me.access
+              .grant({ headers })
+              .then((grant) => grant.hasAccess)
+              .catch(() => false)
+          : Promise.resolve(false),
+        talentAccessP,
+      ]);
+
+    return {
+      user,
+      avatarUrl,
+      employerCompanies,
+      hasGrant,
+      talentAccess,
+      preview,
+    };
   });
 
 /** Combine public board flags with the session grant bit. */

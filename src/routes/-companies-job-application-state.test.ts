@@ -5,15 +5,10 @@ import {
   createJobDetailLoader,
   type JobDetailLoaderDependencies,
 } from './-job-detail-loader';
-import {
-  applicationFixture,
-  publicCompanyFixture,
-  publicJobFixture,
-} from './-route-test-fixtures';
+import { applicationFixture, publicJobFixture } from './-route-test-fixtures';
 
 import type { PublicJobCard } from '@cavuno/board';
 
-const getCompany = vi.fn<JobDetailLoaderDependencies['getCompany']>();
 const getJobDetailPage =
   vi.fn<JobDetailLoaderDependencies['getJobDetailPage']>();
 const getSessionUser = vi.fn<JobDetailLoaderDependencies['getSessionUser']>();
@@ -22,7 +17,6 @@ const myApplicationForJob =
   vi.fn<JobDetailLoaderDependencies['myApplicationForJob']>();
 const resolveRedirect = vi.fn<JobDetailLoaderDependencies['resolveRedirect']>();
 const dependencies: JobDetailLoaderDependencies = {
-  getCompany,
   getJobDetailPage,
   getSessionUser,
   getSimilarJobs,
@@ -38,16 +32,16 @@ function jobDetailLoaderInput() {
   };
 }
 
-beforeEach(() => {
-  const similarJobs: PublicJobCard[] = [];
-  getJobDetailPage.mockReset();
-  getSessionUser.mockReset();
-  getSimilarJobs.mockReset();
-  getCompany.mockReset();
-  myApplicationForJob.mockReset();
-  resolveRedirect.mockReset();
-  getJobDetailPage.mockResolvedValue({
+function jobDetailPageFixture(
+  overrides: Partial<
+    Awaited<ReturnType<JobDetailLoaderDependencies['getJobDetailPage']>>
+  > = {},
+) {
+  return {
     job: publicJobFixture('platform-engineer'),
+    companySummary: null,
+    companyMembershipPlanName: null,
+    companySalariesIndexable: false,
     seo: {
       origin: 'https://board.example',
       boardName: 'Board',
@@ -61,7 +55,18 @@ beforeEach(() => {
       { name: 'Acme', href: '/companies/acme' },
       { name: 'Platform Engineer' },
     ],
-  });
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  const similarJobs: PublicJobCard[] = [];
+  getJobDetailPage.mockReset();
+  getSessionUser.mockReset();
+  getSimilarJobs.mockReset();
+  myApplicationForJob.mockReset();
+  resolveRedirect.mockReset();
+  getJobDetailPage.mockResolvedValue(jobDetailPageFixture());
   getSessionUser.mockResolvedValue({
     id: 'user-1',
     object: 'board_user',
@@ -78,7 +83,6 @@ beforeEach(() => {
     hasMore: false,
     nextCursor: null,
   });
-  getCompany.mockResolvedValue(publicCompanyFixture('acme'));
   myApplicationForJob.mockResolvedValue(applicationFixture());
 });
 
@@ -139,18 +143,15 @@ describe('company salaries link verdict', () => {
     expect(await loadJobDetail(jobDetailLoaderInput())).toMatchObject({
       companySalariesIndexable: false,
     });
-
-    getCompany.mockResolvedValue({
-      ...publicCompanyFixture('acme'),
-      salarySampleCount: 4,
+    expect(getJobDetailPage).toHaveBeenCalledWith({
+      data: { jobSlug: 'platform-engineer', companySlug: 'acme' },
     });
+
+    getJobDetailPage.mockResolvedValue(
+      jobDetailPageFixture({ companySalariesIndexable: true }),
+    );
     expect(await loadJobDetail(jobDetailLoaderInput())).toMatchObject({
       companySalariesIndexable: true,
-    });
-
-    getCompany.mockRejectedValue(new Error('Company unavailable'));
-    expect(await loadJobDetail(jobDetailLoaderInput())).toMatchObject({
-      companySalariesIndexable: false,
     });
   });
 });

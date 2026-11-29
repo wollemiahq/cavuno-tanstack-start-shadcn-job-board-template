@@ -96,6 +96,9 @@ describe('/jobs/rss.xml', () => {
     expect(response.headers.get('cache-control')).toBe(
       'public, max-age=60, stale-while-revalidate=300',
     );
+    expect(response.headers.get('cloudflare-cdn-cache-control')).toBe(
+      'public, max-age=300, stale-while-revalidate=3600',
+    );
     expect(listJobs).toHaveBeenCalledWith({
       fields: '+description',
       limit: 50,

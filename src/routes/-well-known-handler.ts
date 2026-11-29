@@ -56,6 +56,8 @@ export function createWellKnownRouteHandler(
           headers: {
             'content-type': WELL_KNOWN_CONTENT_TYPE,
             'cache-control': WELL_KNOWN_CACHE_CONTROL,
+            'cloudflare-cdn-cache-control':
+              'public, max-age=300, stale-while-revalidate=86400',
           },
         },
       );
