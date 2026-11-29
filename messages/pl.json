@@ -3778,5 +3778,6 @@
   "newsletter_submitLabel": "Zapisz się",
   "newsletter_subscribingLabel": "Zapisywanie…",
   "newsletter_submittedToast": "Sprawdź skrzynkę odbiorczą, aby potwierdzić subskrypcję.",
+  "newsletter_submittedToastDescription": "Wysłaliśmy link na adres {email}.",
   "newsletter_indexConsentText": "Zapis przez blog {boardName}. Potwierdzenie e-mailem."
 }

@@ -140,7 +140,9 @@ export function NewsletterSignupForm({
             setEmail('');
             emailSuggestion.clear();
             setStatus('idle');
-            void toastActionSuccess(copy.submittedToast);
+            void toastActionSuccess(copy.submittedToast, {
+              description: copy.submittedToastDescription(email),
+            });
           } catch {
             setStatus('idle');
             void toastActionError();

@@ -118,8 +118,11 @@ describe('NewsletterSignupForm', () => {
     submit();
 
     await waitFor(() =>
-      expect(toastActionSuccess).toHaveBeenCalledWith(copy.submittedToast),
+      expect(toastActionSuccess).toHaveBeenCalledWith(copy.submittedToast, {
+        description: copy.submittedToastDescription(address),
+      }),
     );
+    expect(copy.submittedToastDescription(address)).toContain(address);
     expect(input).toBeInTheDocument();
     expect(input).toHaveValue('');
     expect(input).toBeEnabled();

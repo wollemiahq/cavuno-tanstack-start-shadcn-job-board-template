@@ -15,7 +15,9 @@ export function newsletterCopy(boardName: string) {
     emailPlaceholder: m.newsletter_emailPlaceholder(),
     submitLabel: m.newsletter_submitLabel(),
     subscribingLabel: m.newsletter_subscribingLabel(),
-    /** The success toast. */
+    /** The success toast's title and description. */
     submittedToast: m.newsletter_submittedToast(),
+    submittedToastDescription: (email: string) =>
+      m.newsletter_submittedToastDescription({ email }),
   };
 }
