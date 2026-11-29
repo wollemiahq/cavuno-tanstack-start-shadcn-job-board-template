@@ -46,3 +46,32 @@ it('does not duplicate the inline placement when its media query does not match'
   expect(container.querySelector('[data-ad-preview]')).toBeNull();
   expect(container.querySelectorAll('article')).toHaveLength(4);
 });
+it('places a secondary inline unit after the tenth result on longer lists', () => {
+  sessionStorage.setItem('cavuno:preview-ad-placements', 'true');
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  const { container } = render(
+    <BoardAdPreviewProvider enabled>
+      <ListingAdResults ads={ADS_OFF}>
+        {Array.from({ length: 12 }, (_, i) => (
+          <article key={i + 1} data-result-id={i + 1}>
+            {i + 1}
+          </article>
+        ))}
+      </ListingAdResults>
+    </BoardAdPreviewProvider>,
+  );
+  const secondary = container.querySelector(
+    '[data-ad-preview="search:inline.secondary"]',
+  );
+  expect(secondary).toBeInTheDocument();
+  expect(secondary?.previousElementSibling).toHaveAttribute(
+    'data-result-id',
+    '10',
+  );
+  expect(secondary?.nextElementSibling).toHaveAttribute('data-result-id', '11');
+  expect(container.querySelectorAll('[data-ad-preview]')).toHaveLength(2);
+});

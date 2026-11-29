@@ -281,7 +281,16 @@ function CompanyPage() {
             placement="company:detail.sidebar"
             layout="rectangle"
             media="(min-width: 1024px)"
+            reserveClassName="hidden lg:block"
             className="mx-auto"
+          />
+          <BoardAdSlot
+            placement="company:detail.mobile"
+            layout="rectangle"
+            media="(min-width: 332px) and (max-width: 1023px)"
+            reserveClassName="hidden min-[332px]:block lg:hidden"
+            className="mx-auto"
+            lazy
           />
 
           {/* Similar companies follow the key facts and advertising, the same

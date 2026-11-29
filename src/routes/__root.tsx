@@ -52,10 +52,14 @@ import { AppRouteErrorPage } from '@/components/app-route-error';
 import { BoardAnalyticsBoot } from '@/components/board-analytics-boot';
 import { BoardAuthConversionTracker } from '@/components/board-auth-conversion-tracker';
 import { BoardConversionAnalyticsProvider } from '@/components/board-conversion-analytics';
+import { toAdNavigationKey } from '@/components/board/board-ad-navigation';
 import { isBoardAdPage } from '@/components/board/board-ad-pages';
 import { BoardAdPreviewProvider } from '@/components/board/board-ad-preview';
 import { BoardAdsBoot } from '@/components/board/board-ads-boot';
-import { BoardAdsProvider } from '@/components/board/board-ads-provider';
+import {
+  BoardAdNavigationProvider,
+  BoardAdsProvider,
+} from '@/components/board/board-ads-provider';
 import { ShellBreadcrumb } from '@/components/board/breadcrumb';
 import { themeModeScript } from '@/components/cavuno/board-theme';
 import { ClientErrorReportingBoot } from '@/components/client-error-reporting-boot';
@@ -706,145 +710,165 @@ function RootChrome({
   return (
     // Outside the consent provider: it reads `ads.googleConsentMessage`.
     <BoardAdsProvider ads={board.ads}>
-      <CookieConsentProvider
-        required={board.analytics.cookieConsentRequired}
-        publishableKey={publishableKey}
-        trackers={consentTrackers}
-      >
-        <BoardAdPreviewProvider
-          enabled={Boolean(
-            preview.devToolsEnabled ||
-            preview.capability.canPreview ||
-            preview.demoConfigured,
-          )}
+      <BoardAdNavigationBridge>
+        <CookieConsentProvider
+          required={board.analytics.cookieConsentRequired}
+          publishableKey={publishableKey}
+          trackers={consentTrackers}
         >
-          <BoardConversionAnalyticsProvider
-            boardSlug={board.slug}
-            analytics={conversionAnalytics}
+          <BoardAdPreviewProvider
+            enabled={Boolean(
+              preview.devToolsEnabled ||
+              preview.capability.canPreview ||
+              preview.demoConfigured,
+            )}
           >
-            {/* Consent state wraps the whole chrome: the banner (floating stack),
+            <BoardConversionAnalyticsProvider
+              boardSlug={board.slug}
+              analytics={conversionAnalytics}
+            >
+              {/* Consent state wraps the whole chrome: the banner (floating stack),
           the footer's "Cookie preferences" reopener, the job-alert prompt's
           yield, and the analytics gate all read the same choice. The embed
           iframe path above deliberately gets neither trackers nor banner. */}
-            {/* Analytics + footer are below-the-fold / post-consent — keep them out
+              {/* Analytics + footer are below-the-fold / post-consent — keep them out
           of the initial public JS budget (PageSpeed unused-JS on index). */}
 
-            {credentialPage ? null : (
-              <>
-                <Suspense fallback={null}>
-                  <LazyAnalyticsScripts analytics={board.analytics} />
-                </Suspense>
-                <BoardAnalyticsBoot publishableKey={publishableKey} />
-              </>
-            )}
-            <BoardAuthConversionTracker />
-            <FloatingStackProvider
-              adsEnabled={Boolean(
-                !credentialPage &&
-                board.ads.enabled &&
-                board.ads.clientId &&
-                onBoardAdPage,
-              )}
-            >
-              <NavigationProgress />
-              {fillsViewport ? (
-                <div className="md:grid md:h-dvh md:grid-rows-[auto_minmax(0,1fr)]">
-                  {header}
-                  {routeContent}
-                </div>
-              ) : (
+              {credentialPage ? null : (
                 <>
-                  {header}
-                  {routeContent}
+                  <Suspense fallback={null}>
+                    <LazyAnalyticsScripts analytics={board.analytics} />
+                  </Suspense>
+                  <BoardAnalyticsBoot publishableKey={publishableKey} />
                 </>
               )}
-              <Suspense fallback={null}>
-                <LazyFooter
-                  breadcrumb={
-                    shellBreadcrumb ? (
-                      <ShellBreadcrumb
-                        items={shellBreadcrumb.items}
-                        ariaLabel={breadcrumbAriaLabel}
-                      />
-                    ) : undefined
-                  }
-                  connected={shellBreadcrumb !== null}
-                  flush={fillsViewport}
-                  boardName={board.name}
-                  logoUrl={board.logoUrl}
-                  language={board.language}
-                  showCavunoBranding={board.showCavunoBranding}
-                  primaryDomain={board.primaryDomain}
-                  slug={board.slug}
-                  features={board.features}
-                  footer={board.footer}
-                  contactEnabled={contactEnabled}
-                  impressumAvailable={impressumAvailable}
-                  mcpServerAvailable={mcpServerAvailable}
-                  talentDirectoryVisibility={board.talentDirectoryVisibility}
-                  hasEmployerOfferPage={offerGate.hasEmployerOfferPage}
-                  hasMembershipPage={offerGate.hasMembershipPage}
-                  viewerRole={user?.role ?? null}
-                  hasCandidatePricingPage={offerGate.hasCandidatePricingPage}
-                  hasTipPage={offerGate.hasTipPage}
-                  cookiePreferencesAction={<CookiePreferencesFooterAction />}
-                />
-              </Suspense>
-              <CookieConsentBanner />
-              {credentialPage ? null : (
-                <BoardAdsBoot
-                  key={pathname}
-                  adPage={onBoardAdPage}
-                  hasMobileBottomBar={/\/companies\/[^/]+\/jobs\/[^/]+\/?$|\/products\/[^/]+\/?$/.test(
-                    pathname,
-                  )}
-                />
-              )}
-              {user &&
-              user.emailVerified &&
-              board.features.messaging &&
-              !pathname.startsWith('/messages') ? (
-                // Keyed by viewer: the dock holds polled inbox + open-thread state
-                // that must unmount wholesale when the signed-in identity changes
-                // (sign-out/in, persona switch) — never survive across viewers. The
-                // whole messaging surface is hidden when the board flag is off.
+              <BoardAuthConversionTracker />
+              <FloatingStackProvider
+                adsEnabled={Boolean(
+                  !credentialPage &&
+                  board.ads.enabled &&
+                  board.ads.clientId &&
+                  onBoardAdPage,
+                )}
+              >
+                <NavigationProgress />
+                {fillsViewport ? (
+                  <div className="md:grid md:h-dvh md:grid-rows-[auto_minmax(0,1fr)]">
+                    {header}
+                    {routeContent}
+                  </div>
+                ) : (
+                  <>
+                    {header}
+                    {routeContent}
+                  </>
+                )}
                 <Suspense fallback={null}>
-                  <LazyMessagesDockController
-                    key={user.id}
-                    unreadCount={messagingUnreadCount}
-                  />
-                </Suspense>
-              ) : null}
-              {!import.meta.env.CAVUNO_HOSTED_PREVIEW &&
-              (preview.devToolsEnabled ||
-                preview.capability.canPreview ||
-                preview.demoConfigured) ? (
-                <Suspense fallback={null}>
-                  <LazyPreviewToolbar
-                    capability={preview.capability}
-                    personas={preview.personas}
-                    activePersonaId={preview.activePersonaId}
-                    viewer={
-                      user
-                        ? {
-                            displayName: user.displayName,
-                            email: user.email,
-                            role: user.role,
-                          }
-                        : null
+                  <LazyFooter
+                    breadcrumb={
+                      shellBreadcrumb ? (
+                        <ShellBreadcrumb
+                          items={shellBreadcrumb.items}
+                          ariaLabel={breadcrumbAriaLabel}
+                        />
+                      ) : undefined
                     }
-                    config={toPreviewBoardConfig(board)}
-                    demoConfigured={preview.demoConfigured}
-                    demoBoardPrivate={preview.demoBoardPrivate}
-                    dataSource={preview.dataSource}
+                    connected={shellBreadcrumb !== null}
+                    flush={fillsViewport}
+                    boardName={board.name}
+                    logoUrl={board.logoUrl}
+                    language={board.language}
+                    showCavunoBranding={board.showCavunoBranding}
+                    primaryDomain={board.primaryDomain}
+                    slug={board.slug}
+                    features={board.features}
+                    footer={board.footer}
+                    contactEnabled={contactEnabled}
+                    impressumAvailable={impressumAvailable}
+                    mcpServerAvailable={mcpServerAvailable}
+                    talentDirectoryVisibility={board.talentDirectoryVisibility}
+                    hasEmployerOfferPage={offerGate.hasEmployerOfferPage}
+                    hasMembershipPage={offerGate.hasMembershipPage}
+                    viewerRole={user?.role ?? null}
+                    hasCandidatePricingPage={offerGate.hasCandidatePricingPage}
+                    hasTipPage={offerGate.hasTipPage}
+                    cookiePreferencesAction={<CookiePreferencesFooterAction />}
                   />
                 </Suspense>
-              ) : null}
-            </FloatingStackProvider>
-          </BoardConversionAnalyticsProvider>
-        </BoardAdPreviewProvider>
-      </CookieConsentProvider>
+                <CookieConsentBanner />
+                {credentialPage ? null : (
+                  <BoardAdsBoot
+                    key={pathname}
+                    adPage={onBoardAdPage}
+                    hasMobileBottomBar={/\/companies\/[^/]+\/jobs\/[^/]+\/?$|\/products\/[^/]+\/?$/.test(
+                      pathname,
+                    )}
+                  />
+                )}
+                {user &&
+                user.emailVerified &&
+                board.features.messaging &&
+                !pathname.startsWith('/messages') ? (
+                  // Keyed by viewer: the dock holds polled inbox + open-thread state
+                  // that must unmount wholesale when the signed-in identity changes
+                  // (sign-out/in, persona switch) — never survive across viewers. The
+                  // whole messaging surface is hidden when the board flag is off.
+                  <Suspense fallback={null}>
+                    <LazyMessagesDockController
+                      key={user.id}
+                      unreadCount={messagingUnreadCount}
+                    />
+                  </Suspense>
+                ) : null}
+                {!import.meta.env.CAVUNO_HOSTED_PREVIEW &&
+                (preview.devToolsEnabled ||
+                  preview.capability.canPreview ||
+                  preview.demoConfigured) ? (
+                  <Suspense fallback={null}>
+                    <LazyPreviewToolbar
+                      capability={preview.capability}
+                      personas={preview.personas}
+                      activePersonaId={preview.activePersonaId}
+                      viewer={
+                        user
+                          ? {
+                              displayName: user.displayName,
+                              email: user.email,
+                              role: user.role,
+                            }
+                          : null
+                      }
+                      config={toPreviewBoardConfig(board)}
+                      demoConfigured={preview.demoConfigured}
+                      demoBoardPrivate={preview.demoBoardPrivate}
+                      dataSource={preview.dataSource}
+                    />
+                  </Suspense>
+                ) : null}
+              </FloatingStackProvider>
+            </BoardConversionAnalyticsProvider>
+          </BoardAdPreviewProvider>
+        </CookieConsentProvider>
+      </BoardAdNavigationBridge>
     </BoardAdsProvider>
+  );
+}
+
+/**
+ * Isolated router-state subscriber for SPA ad remounting so pagination and
+ * filter changes update `BoardAdSlot` keys without re-rendering `RootChrome`.
+ */
+function BoardAdNavigationBridge({ children }: { children: React.ReactNode }) {
+  const navigationKey = useRouterState({
+    select: (state) => {
+      const loc = state.resolvedLocation ?? state.location;
+      return toAdNavigationKey(loc.pathname, loc.searchStr ?? '');
+    },
+  });
+  return (
+    <BoardAdNavigationProvider navigationKey={navigationKey}>
+      {children}
+    </BoardAdNavigationProvider>
   );
 }
 

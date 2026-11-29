@@ -319,6 +319,16 @@ export function BlogArticleContent({
                 </div>
               ) : null}
 
+              <BoardAdSlot
+                placement="blog:post.bottom"
+                ads={ads}
+                layout="rectangle"
+                media="(min-width: 332px)"
+                reserveClassName="hidden min-[332px]:block"
+                className="mx-auto"
+                lazy
+              />
+
               {adjacent.previous || adjacent.next ? (
                 <nav
                   aria-label={m.blogPost_adjacentPostsLabel()}
@@ -357,6 +367,7 @@ export function BlogArticleContent({
                 ads={ads}
                 layout="rectangle"
                 media="(min-width: 1024px)"
+                reserveClassName="hidden lg:block"
               />
             </aside>
           </div>

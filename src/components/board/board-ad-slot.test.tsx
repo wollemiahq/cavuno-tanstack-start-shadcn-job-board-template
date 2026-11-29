@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 
 import {
+  act,
   cleanup,
   render as renderUI,
   fireEvent,
@@ -201,5 +202,80 @@ describe('BoardAdSlot', () => {
     );
     expect(container.querySelector('[data-ad-placement]')).not.toBeVisible();
     expect(adsWindow.adsbygoogle).toHaveLength(1);
+  });
+
+  it('renders a CSS-gated height reserve before media matches without requesting an ad', () => {
+    const { container } = render(
+      <BoardAdSlot
+        ads={ads}
+        placement="search:inline"
+        layout="rectangle"
+        media="(min-width: 1024px)"
+        reserveClassName="hidden lg:block"
+      />,
+    );
+    const reserve = container.querySelector(
+      '[data-ad-reserve="search:inline"]',
+    );
+    expect(reserve).toBeInTheDocument();
+    expect(reserve).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('ins')).toBeNull();
+    expectNoRequest();
+  });
+
+  it('remounts and requests a fresh ad when navigationKey changes, not when it stays the same', () => {
+    const { rerender } = render(
+      <BoardAdsProvider ads={ads} navigationKey="/companies/a/jobs/1">
+        <BoardAdSlot placement="job:detail.sidebar" layout="rectangle" />
+      </BoardAdsProvider>,
+    );
+    expect(adsWindow.adsbygoogle).toHaveLength(1);
+
+    // Same navigationKey (e.g. ?selectedJob= change stripped) must not refresh.
+    rerender(
+      <BoardAdsProvider ads={ads} navigationKey="/companies/a/jobs/1">
+        <BoardAdSlot placement="job:detail.sidebar" layout="rectangle" />
+      </BoardAdsProvider>,
+    );
+    expect(adsWindow.adsbygoogle).toHaveLength(1);
+
+    // Genuine route navigation mounts a fresh unit.
+    rerender(
+      <BoardAdsProvider ads={ads} navigationKey="/companies/b/jobs/2">
+        <BoardAdSlot placement="job:detail.sidebar" layout="rectangle" />
+      </BoardAdsProvider>,
+    );
+    expect(adsWindow.adsbygoogle).toHaveLength(2);
+  });
+
+  it('defers adsbygoogle.push until intersecting when lazy is true', () => {
+    let trigger:
+      | ((entries: Partial<IntersectionObserverEntry>[]) => void)
+      | undefined;
+    const disconnect = vi.fn();
+    class FakeIntersectionObserver {
+      constructor(cb: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        trigger = cb;
+      }
+      observe() {}
+      disconnect() {
+        disconnect();
+      }
+    }
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+
+    render(<BoardAdSlot ads={ads} placement="blog:post.bottom" lazy />);
+    expectNoRequest();
+
+    act(() => {
+      trigger?.([{ isIntersecting: false }]);
+    });
+    expectNoRequest();
+
+    act(() => {
+      trigger?.([{ isIntersecting: true }]);
+    });
+    expect(adsWindow.adsbygoogle).toHaveLength(1);
+    expect(disconnect).toHaveBeenCalled();
   });
 });
