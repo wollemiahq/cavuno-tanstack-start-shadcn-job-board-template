@@ -69,6 +69,9 @@ const Toaster = ({ position = 'top-right', ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: 'cn-toast',
+          // A long unbroken value, such as an email address, wraps inside
+          // the toast instead of running past its edge.
+          description: 'wrap-anywhere',
         },
       }}
       {...props}

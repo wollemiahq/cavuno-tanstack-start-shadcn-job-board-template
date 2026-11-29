@@ -3608,5 +3608,14 @@
   "settingsAssistants_disconnectLabel": "Disconnect",
   "settingsAssistants_disconnectAriaLabel": "Disconnect {name}",
   "settingsAssistants_disconnectedText": "{name} is disconnected.",
-  "settingsAssistants_scopesLabel": "Allowed access"
+  "settingsAssistants_scopesLabel": "Allowed access",
+  "newsletter_title": "Subscribe to our newsletter",
+  "newsletter_consentText": "{boardName} will email you new articles and news. Unsubscribe anytime.",
+  "newsletter_emailLabel": "Email address",
+  "newsletter_emailPlaceholder": "you@example.com",
+  "newsletter_submitLabel": "Subscribe",
+  "newsletter_subscribingLabel": "Subscribing…",
+  "newsletter_submittedToast": "Check your inbox to confirm your subscription.",
+  "newsletter_submittedToastDescription": "We sent a link to {email}.",
+  "newsletter_indexConsentText": "Signed up on the {boardName} blog. Confirmed by email."
 }

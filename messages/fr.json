@@ -3608,5 +3608,14 @@
   "settingsAssistants_disconnectLabel": "Déconnecter",
   "settingsAssistants_disconnectAriaLabel": "Déconnecter {name}",
   "settingsAssistants_disconnectedText": "{name} est déconnecté.",
-  "settingsAssistants_scopesLabel": "Accès autorisé"
+  "settingsAssistants_scopesLabel": "Accès autorisé",
+  "newsletter_title": "Abonnez-vous à notre newsletter",
+  "newsletter_consentText": "{boardName} vous enverra ses nouveaux articles et actualités par e-mail. Désabonnement à tout moment.",
+  "newsletter_emailLabel": "Adresse e-mail",
+  "newsletter_emailPlaceholder": "vous@exemple.fr",
+  "newsletter_submitLabel": "S’abonner",
+  "newsletter_subscribingLabel": "Abonnement en cours…",
+  "newsletter_submittedToast": "Vérifiez votre boîte de réception pour confirmer votre abonnement.",
+  "newsletter_submittedToastDescription": "Nous avons envoyé un lien à {email}.",
+  "newsletter_indexConsentText": "Inscription depuis le blog de {boardName}. Confirmée par e-mail."
 }

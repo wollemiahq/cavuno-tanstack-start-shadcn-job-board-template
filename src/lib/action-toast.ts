@@ -19,9 +19,12 @@ async function loadToast() {
   return toast;
 }
 
-export async function toastActionSuccess(message?: string): Promise<void> {
+export async function toastActionSuccess(
+  message?: string,
+  options?: { description?: string },
+): Promise<void> {
   const toast = await loadToast();
-  toast.success(message ?? m.candidateAction_successText());
+  toast.success(message ?? m.candidateAction_successText(), options);
 }
 
 export async function toastActionError(message?: string): Promise<void> {
