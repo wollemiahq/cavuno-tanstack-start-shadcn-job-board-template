@@ -37,6 +37,7 @@
  * built-in `@tanstack/react-start/server-entry` is not used because it
  * converts the error itself, before this entry could log it.
  */
+import { matchAnalyticsWellKnown } from '@cavuno/board/analytics';
 import {
   createServerEntry,
   createStartHandler,
@@ -121,13 +122,24 @@ async function serve(
   const authFlow = captureAuthFlow(request);
   if (authFlow) return withBaselineSecurityHeaders(authFlow, request);
   const pathname = new URL(request.url).pathname;
-  if (pathname === CLIENT_ERROR_PATH || pathname === `${CLIENT_ERROR_PATH}/`) {
-    const clientError = await matchClientErrorIngest(
-      request,
-      getServerEnv(),
-      executionContext?.waitUntil.bind(executionContext),
-    );
-    if (clientError) return withBaselineSecurityHeaders(clientError, request);
+  if (pathname.startsWith('/.well-known/cavuno/')) {
+    if (
+      pathname === CLIENT_ERROR_PATH ||
+      pathname === `${CLIENT_ERROR_PATH}/`
+    ) {
+      const clientError = await matchClientErrorIngest(
+        request,
+        getServerEnv(),
+        executionContext?.waitUntil.bind(executionContext),
+      );
+      if (clientError) return withBaselineSecurityHeaders(clientError, request);
+    }
+    // Standalone / preview fallback for first-party analytics script & collect;
+    // hosted boards behind builder-live-gateway intercept these at the edge first.
+    const analyticsWellKnown = await matchAnalyticsWellKnown(request);
+    if (analyticsWellKnown) {
+      return withBaselineSecurityHeaders(analyticsWellKnown, request);
+    }
   }
 
   // Before the router can re-serialize the assistant's OAuth query, and
