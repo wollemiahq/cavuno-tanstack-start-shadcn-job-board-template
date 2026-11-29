@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 
 import {
+  WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+  WELL_KNOWN_COLLECT_PATH,
+} from '@cavuno/board/analytics';
+import {
   act,
   cleanup,
   fireEvent,
@@ -26,6 +30,12 @@ afterEach(() => {
   delete window.__cavunoAnalyticsOff;
 });
 
+const EXPECTED_INSTALL_OPTIONS = {
+  publishableKey: 'pk_test_board',
+  scriptUrl: WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+  collectUrl: WELL_KNOWN_COLLECT_PATH,
+};
+
 describe('BoardAnalyticsBoot', () => {
   it('installs Cavuno Analytics after idle for a publishable key', async () => {
     const install = vi.fn();
@@ -33,9 +43,7 @@ describe('BoardAnalyticsBoot', () => {
       <BoardAnalyticsBoot publishableKey="pk_test_board" install={install} />,
     );
     await waitFor(() =>
-      expect(install).toHaveBeenCalledWith({
-        publishableKey: 'pk_test_board',
-      }),
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
     );
   });
 
@@ -90,7 +98,7 @@ describe('Cavuno Analytics consent', () => {
   it('installs when the board does not require consent', async () => {
     const { install } = renderWithConsent(false);
     await waitFor(() =>
-      expect(install).toHaveBeenCalledWith({ publishableKey: 'pk_test_board' }),
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
     );
   });
 
@@ -111,7 +119,7 @@ describe('Cavuno Analytics consent', () => {
     document.cookie = 'cavuno_cookie_consent=accepted; Path=/';
     const { install } = renderWithConsent(true);
     await waitFor(() =>
-      expect(install).toHaveBeenCalledWith({ publishableKey: 'pk_test_board' }),
+      expect(install).toHaveBeenCalledWith(EXPECTED_INSTALL_OPTIONS),
     );
   });
 

@@ -2,7 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 
-import { analytics } from '@cavuno/board/analytics';
+import {
+  WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+  WELL_KNOWN_COLLECT_PATH,
+  analytics,
+  type AnalyticsInstallOptions,
+} from '@cavuno/board/analytics';
 
 import { isWorkingPreviewHostname } from './analytics-preview';
 import { useCookieConsent } from './cookie-consent';
@@ -13,9 +18,9 @@ import {
   clearBrowserAudienceAttribution,
 } from '@/lib/audience-attribution';
 
-type InstallAnalytics = (options: { publishableKey: string }) => void;
+type InstallAnalytics = (options: AnalyticsInstallOptions) => void;
 
-function installBoardAnalytics(options: { publishableKey: string }) {
+function installBoardAnalytics(options: AnalyticsInstallOptions) {
   analytics.install(options);
 }
 
@@ -66,7 +71,11 @@ export function BoardAnalyticsBoot({
     if (!publishableKey.startsWith('pk_')) return;
     if (!allowed) return;
     return scheduleAfterLoad(() => {
-      install({ publishableKey });
+      install({
+        publishableKey,
+        scriptUrl: WELL_KNOWN_ANALYTICS_SCRIPT_PATH,
+        collectUrl: WELL_KNOWN_COLLECT_PATH,
+      });
       markAnalyticsLoaded();
     });
   }, [publishableKey, install, markAnalyticsLoaded, hostname, allowed]);
