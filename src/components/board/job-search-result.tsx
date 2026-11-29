@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 
 import { Link } from '@tanstack/react-router';
 
@@ -11,7 +11,7 @@ import { jobDestination } from '@/lib/master-detail-destination';
 import { textLinkClass } from '@/lib/text-link';
 import { cn } from '@/lib/utils';
 
-export function JobSearchResult({
+export const JobSearchResult = memo(function JobSearchResult({
   vm,
   selected = false,
   saveSlot,
@@ -112,4 +112,4 @@ export function JobSearchResult({
       </div>
     </SearchResultCard>
   );
-}
+});

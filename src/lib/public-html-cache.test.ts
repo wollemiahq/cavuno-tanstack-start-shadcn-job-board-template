@@ -25,8 +25,10 @@ vi.mock('virtual:url-words', async () => {
 
 import {
   DOC_VARY_COOKIE_PREFIXES,
+  EDGE_CACHE_CONTROL,
   isAnonymousPublicDocumentRequest,
   isPublicDocumentPath,
+  publicHtmlCacheKey,
   readPublicHtmlCache,
   resetEdgeCacheRefusalForTest,
   withPublicHtmlCacheHeaders,
@@ -49,9 +51,75 @@ describe('public HTML cache policy', () => {
     expect(isPublicDocumentPath('/companies/acme')).toBe(true);
     expect(isPublicDocumentPath('/employers')).toBe(true);
     expect(isPublicDocumentPath('/job-seekers')).toBe(true);
+    expect(isPublicDocumentPath('/memberships')).toBe(true);
+    expect(isPublicDocumentPath('/de/memberships')).toBe(true);
     expect(isPublicDocumentPath('/pricing')).toBe(true);
     expect(isPublicDocumentPath('/employers/dashboard')).toBe(false);
     expect(isPublicDocumentPath('/account')).toBe(false);
+  });
+
+  it('caches /memberships anonymously but bypasses post-checkout ?session_id= returns', () => {
+    expect(
+      isAnonymousPublicDocumentRequest(
+        new Request('https://board.test/memberships'),
+      ),
+    ).toBe(true);
+    expect(
+      isAnonymousPublicDocumentRequest(
+        new Request('https://board.test/memberships?session_id=cs_test_123'),
+      ),
+    ).toBe(false);
+  });
+
+  it('normalizes cache keys by stripping tracking params and request cookies, and stores EDGE_CACHE_CONTROL without Vary: Cookie', async () => {
+    const stored = new Map<string, Response>();
+    const match = vi.fn(async (req: Request) => stored.get(req.url)?.clone());
+    const put = vi.fn(async (req: Request, res: Response) => {
+      stored.set(req.url, res.clone());
+    });
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: { default: { match, put } },
+    });
+
+    const reqWithTracking = new Request(
+      'https://board.test/jobs?q=engineer&utm_source=x&utm_medium=social&fbclid=1&gclid=2&msclkid=3&li_fat_id=4&ref=hn',
+      { headers: { cookie: 'cavuno_cookie_consent=accepted; _ga=123' } },
+    );
+    const key = publicHtmlCacheKey(reqWithTracking);
+    expect(key.url).toBe('https://board.test/jobs?q=engineer');
+    expect(key.headers.get('cookie')).toBeNull();
+
+    const fresh = withPublicHtmlCacheHeaders(
+      reqWithTracking,
+      new Response('<h1>Jobs</h1>', {
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      }),
+    );
+    await writePublicHtmlCache(reqWithTracking, fresh);
+
+    const storedResponse = stored.get('https://board.test/jobs?q=engineer');
+    expect(storedResponse?.headers.get('cache-control')).toBe(
+      EDGE_CACHE_CONTROL,
+    );
+    expect(storedResponse?.headers.get('vary')).toBeNull();
+
+    const hit = await readPublicHtmlCache(
+      new Request('https://board.test/jobs?q=engineer', {
+        headers: { cookie: '_ga=999' },
+      }),
+    );
+    expect(await hit?.text()).toBe('<h1>Jobs</h1>');
+    expect(hit?.headers.get('cache-control')).toBe(
+      'public, max-age=0, must-revalidate',
+    );
+    expect(hit?.headers.get('cloudflare-cdn-cache-control')).toBe(
+      EDGE_CACHE_CONTROL,
+    );
+    expect(hit?.headers.get('vary')).toBe('Cookie');
+    expect(hit?.headers.get('x-cavuno-doc-vary')).toBe(
+      DOC_VARY_COOKIE_PREFIXES.join(', '),
+    );
   });
 
   it('bypasses every request that carries a doc-vary cookie', () => {

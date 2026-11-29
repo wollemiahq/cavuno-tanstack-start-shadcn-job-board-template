@@ -23,6 +23,7 @@ import { getBoard, getSessionRefresher } from '../lib/board';
 import {
   clearSessionForSource,
   getDataSource,
+  isCurrentRequestSecure,
   persistAuthSession,
   parseSessionForSource,
   serializeSessionForSource,
@@ -47,6 +48,10 @@ import {
 } from '../lib/oauth-browser-binding';
 import { safeRedirectPath } from '../lib/safe-redirect-path';
 import { sessionMiddleware } from '../lib/session-middleware';
+import {
+  clearSignedInHintCookie,
+  serializeSignedInHintCookie,
+} from '../lib/signed-in-hint';
 import { getLocale } from '../paraglide/runtime';
 
 /** Presence only: credentials stay in their httpOnly flow cookies. */
@@ -235,14 +240,17 @@ export const refreshSession = createServerFn({ method: 'POST' }).handler(
     if (!session) return { ok: false as const };
     try {
       const next = await getSessionRefresher()(session);
+      const secure = isCurrentRequestSecure();
       if (!next) {
         appendResponseHeader('Set-Cookie', clearSessionForSource(dataSource));
+        appendResponseHeader('Set-Cookie', clearSignedInHintCookie(secure));
         return { ok: false as const };
       }
       appendResponseHeader(
         'Set-Cookie',
         serializeSessionForSource(next, dataSource),
       );
+      appendResponseHeader('Set-Cookie', serializeSignedInHintCookie(secure));
       return { ok: true as const };
     } catch {
       return { ok: false as const };
@@ -263,6 +271,10 @@ export const signOut = createServerFn({ method: 'POST' })
     appendResponseHeader(
       'Set-Cookie',
       clearSessionForSource(context.dataSource ?? getDataSource()),
+    );
+    appendResponseHeader(
+      'Set-Cookie',
+      clearSignedInHintCookie(isCurrentRequestSecure()),
     );
     return { ok: true as const };
   });

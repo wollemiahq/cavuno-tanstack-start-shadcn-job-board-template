@@ -76,4 +76,43 @@ describe('createBoardSeoReader', () => {
     });
     expect(seo).toHaveBeenCalledTimes(2);
   });
+
+  it('coalesces concurrent cold reads within the same Request without blocking another Request', async () => {
+    let activeRequest: Request | undefined = new Request('https://board.test/');
+    let resolveFirst!: (value: { canonicalBase: string }) => void;
+    const seo = vi
+      .fn<() => Promise<{ canonicalBase: string }>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({ canonicalBase: 'https://second.example' });
+    const scoped = createBoardSeoReader(
+      {
+        getBoardSeo: seo,
+        getDataSource: () => 'board',
+        now: () => 0,
+        getRequestScope: () => activeRequest,
+      },
+      SEO_TTL_MS,
+    );
+
+    const a = scoped.readBoardSeo();
+    const b = scoped.readBoardSeo();
+    expect(seo).toHaveBeenCalledTimes(1);
+
+    activeRequest = new Request('https://board.test/other');
+    await expect(scoped.readBoardSeo()).resolves.toEqual({
+      canonicalBase: 'https://second.example',
+    });
+    expect(seo).toHaveBeenCalledTimes(2);
+
+    resolveFirst({ canonicalBase: 'https://first.example' });
+    await expect(Promise.all([a, b])).resolves.toEqual([
+      { canonicalBase: 'https://first.example' },
+      { canonicalBase: 'https://first.example' },
+    ]);
+  });
 });

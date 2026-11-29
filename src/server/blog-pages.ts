@@ -21,6 +21,7 @@ import { BLOG_PAGE_SIZE } from '../lib/blog';
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { lcpImagePreloadLinks } from '../lib/image-preload-links';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { selectRelatedPosts } from '../lib/related-posts';
@@ -132,6 +133,7 @@ export const getBlogIndexPage = createServerFn({ method: 'GET' })
         ],
         links: [
           { rel: 'canonical', href: selfUrl(seo.origin, BOARD_PATHS.blog) },
+          ...lcpImagePreloadLinks(page.data[0]?.coverUrl, seo.origin),
         ],
       };
       const c = breadcrumbsCopy();
@@ -252,7 +254,10 @@ export const getBlogPostPage = createServerFn({ method: 'GET' })
           { name: 'twitter:title', content: shareTitle },
           { name: 'twitter:image', content: ogImage },
         ],
-        links: [{ rel: 'canonical', href: canonical }],
+        links: [
+          { rel: 'canonical', href: canonical },
+          ...lcpImagePreloadLinks(post.coverUrl, seo.origin),
+        ],
       };
       const permalink =
         post.canonicalUrl ?? selfUrl(seo.origin, blogPostPath(post.slug));

@@ -283,9 +283,12 @@ describe('HomeLanding — hero backgrounds', () => {
       backgroundImageUrl: 'https://assets.cavuno.com/hero.png',
     });
     await screen.findByRole('heading', { name: m.home_heroHeadline() });
-    expect(
-      document.querySelector('img[src="https://assets.cavuno.com/hero.png"]'),
-    ).not.toBeNull();
+    const heroImg = document.querySelector(
+      'img[src="https://assets.cavuno.com/hero.png"]',
+    );
+    expect(heroImg).not.toBeNull();
+    expect(heroImg).toHaveAttribute('fetchpriority', 'high');
+    expect(heroImg).toHaveAttribute('decoding', 'sync');
   });
 
   it('removes a failed background image', async () => {

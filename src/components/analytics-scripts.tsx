@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 
 import { isWorkingPreviewHostname } from './analytics-preview';
+import { scheduleAfterLoad } from './schedule-after-load';
 
 import { useCookieConsent } from '@/components/cookie-consent';
 import { flushBoardPixelQueue } from '@/lib/board-pixel-conversions';
@@ -160,8 +161,10 @@ export function AnalyticsScripts({
   useEffect(() => {
     if (isWorkingPreviewHostname(hostname ?? window.location.hostname)) return;
     if (!allowed) return;
-    if (injectVendorScripts(analytics)) markAnalyticsLoaded();
-    void reportWebVitals();
+    return scheduleAfterLoad(() => {
+      if (injectVendorScripts(analytics)) markAnalyticsLoaded();
+      void reportWebVitals();
+    });
   }, [allowed, analytics, hostname, reportWebVitals, markAnalyticsLoaded]);
 
   return null;

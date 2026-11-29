@@ -14,6 +14,12 @@ import { Button } from '@/components/ui/button';
 
 const SUPPRESS_KEY = 'cavuno:job-alert-prompt-dismissed-until';
 const SUPPRESS_MS = 30 * 24 * 60 * 60 * 1000;
+const INTERACTION_EVENTS = [
+  'scroll',
+  'pointerdown',
+  'keydown',
+  'click',
+] as const;
 
 // `localStorage` is null in an Android WebView without DOM storage and
 // throws when site data is blocked. The dismissal is a nicety: without
@@ -48,7 +54,23 @@ export function JobAlertFloatingPromptView({
   const { bannerOpen } = useCookieConsent();
 
   useEffect(() => {
-    if (!isSuppressed()) setVisible(true);
+    if (isSuppressed()) return;
+
+    // Defer reveal until first user scroll/interaction so the floating card
+    // never mounts post-hydration before input and hijacks mobile LCP.
+    const reveal = () => {
+      cleanupListeners();
+      setVisible(true);
+    };
+    const cleanupListeners = () => {
+      for (const event of INTERACTION_EVENTS) {
+        window.removeEventListener(event, reveal);
+      }
+    };
+    for (const event of INTERACTION_EVENTS) {
+      window.addEventListener(event, reveal, { once: true, passive: true });
+    }
+    return cleanupListeners;
   }, []);
 
   if (!visible || bannerOpen) return null;

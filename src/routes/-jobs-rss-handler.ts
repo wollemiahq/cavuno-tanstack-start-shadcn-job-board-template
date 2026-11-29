@@ -65,9 +65,9 @@ export function createJobsRssHandler(
       const requestOrigin = new URL(dependencies.getRequest().url).origin;
       return Response.redirect(`${requestOrigin}/jobs/rss.xml`, 308);
     }
-    const origin = await dependencies.readPublicOrigin();
     const board = dependencies.getPrimaryBoard();
-    const [context, list] = await Promise.all([
+    const [origin, context, list] = await Promise.all([
+      dependencies.readPublicOrigin(),
       board.context(),
       board.jobs.list({ fields: '+description', limit: 50 }),
     ]);
@@ -119,6 +119,8 @@ export function createJobsRssHandler(
       headers: {
         'Content-Type': 'application/rss+xml; charset=utf-8',
         'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+        'Cloudflare-CDN-Cache-Control':
+          'public, max-age=300, stale-while-revalidate=3600',
       },
     });
   };

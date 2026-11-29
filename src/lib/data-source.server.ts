@@ -7,11 +7,21 @@
 
 import {
   appendResponseHeader,
+  getRequest,
   getRequestHeader,
 } from '@tanstack/react-start/server';
 
 import { createDataSourceRuntime } from './data-source-runtime';
 import { getServerEnv } from './env';
+import { isSecureRequestUrl } from './signed-in-hint';
+
+export function isCurrentRequestSecure(): boolean {
+  try {
+    return isSecureRequestUrl(getRequest().url);
+  } catch {
+    return true;
+  }
+}
 
 // Thunks, not references: this module can evaluate while
 // `@tanstack/react-start/server` is still mid-initialisation under the Vite
@@ -23,6 +33,7 @@ const runtime = createDataSourceRuntime({
   getServerEnv,
   getRequestHeader: (name) => getRequestHeader(name),
   appendResponseHeader: (name, value) => appendResponseHeader(name, value),
+  isSecureRequest: isCurrentRequestSecure,
 });
 
 /** True when the builder (or operator) injected a demo tenant key. */

@@ -38,6 +38,7 @@ import {
   jobLandingConsolidation,
 } from '../lib/job-landing';
 import { localizePath } from '../lib/localized-path';
+import { readPlacesTree } from '../lib/places-tree-cache';
 import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
@@ -700,9 +701,8 @@ export const getJobsLocationsIndexPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
-      const board = getBoard();
       const [places, { seo, consolidation }] = await Promise.all([
-        board.taxonomy.places.list(undefined, { headers }),
+        readPlacesTree(headers),
         placeSeoBase(),
       ]);
       const head = listingHead({
@@ -772,7 +772,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
       // arrangement has no ancestors.
       const placeTreeRead = arrangement
         ? Promise.resolve(null)
-        : board.taxonomy.places.list(undefined, { headers }).catch(() => null);
+        : readPlacesTree(headers).catch(() => null);
       filters.sort = await placeListingSort(
         filters.sort,
         data.locationSlug,
@@ -985,7 +985,7 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         : null;
       const placeTreeRead = arrangement
         ? Promise.resolve(null)
-        : board.taxonomy.places.list(undefined, { headers }).catch(() => null);
+        : readPlacesTree(headers).catch(() => null);
       // The in-place count needs the kilometres (whether the place widens
       // at all); the job list does not wait for them (see jobsRadiusParams).
       const radiusKmRead = listingRadiusKm(
@@ -1188,7 +1188,7 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         : null;
       const placeTreeRead = arrangement
         ? Promise.resolve(null)
-        : board.taxonomy.places.list(undefined, { headers }).catch(() => null);
+        : readPlacesTree(headers).catch(() => null);
       // The in-place count needs the kilometres (whether the place widens
       // at all); the job list does not wait for them (see jobsRadiusParams).
       const radiusKmRead = listingRadiusKm(

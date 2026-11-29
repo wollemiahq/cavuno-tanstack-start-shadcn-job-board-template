@@ -6,7 +6,7 @@ import {
   EmbedJobsView,
   embedJobsViewDependencies,
   type EmbedJobsViewDependencies,
-} from './embed.jobs';
+} from './-embed-jobs-view';
 
 import { m } from '@/paraglide/messages';
 import type { PublicJobCard } from '@cavuno/board';

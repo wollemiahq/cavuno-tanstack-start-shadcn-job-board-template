@@ -56,6 +56,7 @@ vi.mock('../lib/board', () => ({
   }),
 }));
 
+import { placesTreeCache } from '../lib/places-tree-cache';
 import {
   getJobsLocationCategoryPage,
   getJobsLocationPage,
@@ -126,6 +127,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   placeRadiusGeoCache.clear();
   combinationInPlaceCountCache.clear();
+  placesTreeCache.clear();
   // The place directory: the fixture place has jobs of its own.
   mocks.tree.mockResolvedValue({
     data: [{ slug: 'fixture-place', jobCount: 3 }],

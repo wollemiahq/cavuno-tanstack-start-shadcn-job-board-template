@@ -25,11 +25,41 @@ const PUBLIC_DOCUMENT_PATHS = new Set([
   '/cookie-policy',
   '/employers',
   '/job-seekers',
+  '/memberships',
   '/pricing',
   '/impressum',
   '/privacy-policy',
   '/terms-of-service',
 ]);
+
+const TRACKING_QUERY_PARAMS = new Set([
+  'fbclid',
+  'gclid',
+  'msclkid',
+  'li_fat_id',
+  'ref',
+]);
+
+function isTrackingQueryParam(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(lower);
+}
+
+/**
+ * Canonical headerless cache key for `caches.default`. Strips only attribution
+ * tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, `li_fat_id`,
+ * `ref`) and omits request headers (such as analytics/consent cookies) so
+ * anonymous visitors share one cached HTML entry.
+ */
+export function publicHtmlCacheKey(request: Request): Request {
+  const url = new URL(request.url);
+  for (const key of Array.from(url.searchParams.keys())) {
+    if (isTrackingQueryParam(key)) {
+      url.searchParams.delete(key);
+    }
+  }
+  return new Request(url.toString(), { method: 'GET' });
+}
 
 /**
  * Cookie prefixes that still influence public-document SSR.
@@ -85,7 +115,7 @@ export function isPublicDocumentPath(pathname: string): boolean {
   );
 }
 
-function carriesDocVaryCookie(cookieHeader: string | null): boolean {
+export function carriesDocVaryCookie(cookieHeader: string | null): boolean {
   if (!cookieHeader) return false;
   const names = cookieHeader
     .split(';')
@@ -98,7 +128,14 @@ function carriesDocVaryCookie(cookieHeader: string | null): boolean {
 /** True only for GET documents whose SSR output is anonymous and public. */
 export function isAnonymousPublicDocumentRequest(request: Request): boolean {
   if (request.method !== 'GET') return false;
-  if (!isPublicDocumentPath(new URL(request.url).pathname)) return false;
+  const url = new URL(request.url);
+  if (!isPublicDocumentPath(url.pathname)) return false;
+  if (
+    pathnameWithoutLocale(url.pathname) === '/memberships' &&
+    url.searchParams.has('session_id')
+  ) {
+    return false;
+  }
   if (request.headers.has('authorization')) return false;
   return !carriesDocVaryCookie(request.headers.get('cookie'));
 }
@@ -172,7 +209,18 @@ export async function readPublicHtmlCache(
 ): Promise<Response | undefined> {
   if (!isAnonymousPublicDocumentRequest(request)) return undefined;
   try {
-    return (await defaultEdgeCache()?.match(request)) ?? undefined;
+    const cached = await defaultEdgeCache()?.match(publicHtmlCacheKey(request));
+    if (!cached) return undefined;
+    const headers = new Headers(cached.headers);
+    headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
+    headers.set('Cloudflare-CDN-Cache-Control', EDGE_CACHE_CONTROL);
+    headers.set('Vary', 'Cookie');
+    headers.set('X-Cavuno-Doc-Vary', DOC_VARY_COOKIE_PREFIXES.join(', '));
+    return new Response(cached.body, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers,
+    });
   } catch {
     edgeCacheRefused = true;
     return undefined;
@@ -190,7 +238,19 @@ export async function writePublicHtmlCache(
     return;
   }
   try {
-    await defaultEdgeCache()?.put(request, response.clone());
+    // Store in caches.default with EDGE_CACHE_CONTROL (so caches.default keeps
+    // it for 60s instead of max-age=0) and without Vary: Cookie (which
+    // prevents cookie-header mismatches against the headerless cache key).
+    // Browser Cache-Control and Vary: Cookie are restored on read.
+    const cacheHeaders = new Headers(response.headers);
+    cacheHeaders.set('Cache-Control', EDGE_CACHE_CONTROL);
+    cacheHeaders.delete('vary');
+    const cacheResponse = new Response(response.clone().body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: cacheHeaders,
+    });
+    await defaultEdgeCache()?.put(publicHtmlCacheKey(request), cacheResponse);
   } catch {
     // Same posture as the read: a refused or failing cache must never
     // turn a rendered page into an error.

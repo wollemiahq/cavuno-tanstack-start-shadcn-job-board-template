@@ -1,37 +1,140 @@
+/**
+ * Owned Avatar primitive — intentional divergence from `shadcn add avatar --overwrite`:
+ * renders a native SSR `<img loading="lazy" decoding="async">` layered over
+ * `AvatarFallback` instead of Base UI's JS-only `new window.Image()` loader,
+ * enabling HTML preload-scanner discovery and native lazy-loading while keeping
+ * the exact public Avatar API intact.
+ */
 import * as React from 'react';
 
-import { Avatar as AvatarPrimitive } from '@base-ui/react/avatar';
-
 import { cn } from '@/lib/utils';
+
+type AvatarImageStatus = 'idle' | 'loading' | 'loaded' | 'error';
+
+interface AvatarStatusContextValue {
+  status: AvatarImageStatus;
+  setStatus: (status: AvatarImageStatus) => void;
+}
+
+const AvatarStatusContext =
+  React.createContext<AvatarStatusContextValue | null>(null);
 
 function Avatar({
   className,
   size = 'default',
   ...props
-}: AvatarPrimitive.Root.Props & {
+}: React.ComponentProps<'span'> & {
   size?: 'default' | 'sm' | 'lg' | 'xl';
 }) {
+  const [status, setStatus] = React.useState<AvatarImageStatus>('idle');
+  const contextValue = React.useMemo(() => ({ status, setStatus }), [status]);
+
   return (
-    <AvatarPrimitive.Root
-      data-slot="avatar"
-      data-size={size}
-      className={cn(
-        'group/avatar after:border-border relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 data-[size=xl]:size-12 dark:after:mix-blend-lighten',
-        className,
-      )}
-      {...props}
-    />
+    <AvatarStatusContext.Provider value={contextValue}>
+      <span
+        data-slot="avatar"
+        data-size={size}
+        className={cn(
+          'group/avatar after:border-border relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 data-[size=xl]:size-12 dark:after:mix-blend-lighten',
+          className,
+        )}
+        {...props}
+      />
+    </AvatarStatusContext.Provider>
   );
 }
 
-function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
+function AvatarImage({
+  className,
+  src,
+  alt = '',
+  loading = 'lazy',
+  decoding = 'async',
+  onLoad,
+  onError,
+  onLoadingStatusChange,
+  ref,
+  ...props
+}: React.ComponentProps<'img'> & {
+  onLoadingStatusChange?: (status: AvatarImageStatus) => void;
+}) {
+  const statusContext = React.useContext(AvatarStatusContext);
+  const setStatus = statusContext?.setStatus;
+  const [prevSrc, setPrevSrc] = React.useState(src);
+  const [failed, setFailed] = React.useState(false);
+  const imgRef = React.useRef<HTMLImageElement | null>(null);
+  const onStatusChangeRef = React.useRef(onLoadingStatusChange);
+  onStatusChangeRef.current = onLoadingStatusChange;
+
+  if (prevSrc !== src) {
+    setPrevSrc(src);
+    setFailed(false);
+  }
+
+  const updateStatus = React.useCallback(
+    (next: AvatarImageStatus) => {
+      setStatus?.(next);
+      onStatusChangeRef.current?.(next);
+    },
+    [setStatus],
+  );
+
+  React.useEffect(() => {
+    if (!src) {
+      updateStatus('error');
+      return () => setStatus?.('idle');
+    }
+    const img = imgRef.current;
+    if (img?.complete) {
+      if (img.naturalWidth > 0) {
+        updateStatus('loaded');
+      } else {
+        setFailed(true);
+        updateStatus('error');
+      }
+    } else {
+      updateStatus('loading');
+    }
+    return () => {
+      setStatus?.('idle');
+    };
+  }, [src, setStatus, updateStatus]);
+
+  const setMergedRef = React.useCallback(
+    (node: HTMLImageElement | null) => {
+      imgRef.current = node;
+      if (ref instanceof Function) {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref],
+  );
+
+  if (!src || failed) return null;
+
   return (
-    <AvatarPrimitive.Image
+    <img
+      ref={setMergedRef}
       data-slot="avatar-image"
+      src={src}
+      alt={alt}
+      loading={loading}
+      decoding={decoding}
       className={cn(
-        'aspect-square size-full rounded-full object-cover',
+        'absolute inset-0 aspect-square size-full rounded-full object-cover',
         className,
       )}
+      onLoad={(event) => {
+        updateStatus('loaded');
+        onLoad?.(event);
+      }}
+      onError={(event) => {
+        setFailed(true);
+        updateStatus('error');
+        onError?.(event);
+      }}
       {...props}
     />
   );
@@ -40,13 +143,19 @@ function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
 function AvatarFallback({
   className,
   variant = 'muted',
+  delay: _delay,
   ...props
-}: AvatarPrimitive.Fallback.Props & {
+}: React.ComponentProps<'span'> & {
   /** `inverse`: foreground-coloured disc with background-coloured initials. */
   variant?: 'muted' | 'inverse';
+  delay?: number;
 }) {
+  const statusContext = React.useContext(AvatarStatusContext);
+
+  if (statusContext?.status === 'loaded') return null;
+
   return (
-    <AvatarPrimitive.Fallback
+    <span
       data-slot="avatar-fallback"
       data-variant={variant}
       className={cn(

@@ -6,19 +6,19 @@ import type { TocEntry } from '@/lib/article-toc';
 import { cn } from '@/lib/utils';
 
 /**
- * The "In this article" rail of a long-form page: one link per `<h2>`, with
- * the section in view marked current. Blog posts and help articles share it.
+ * Observe the document's `<h2>` sections once and track whichever heading is
+ * topmost in the upper viewport band. Pages that render both a desktop rail
+ * and a mobile panel can call this hook once and pass `activeId` to both
+ * `ArticleToc` instances instead of mounting two duplicate observers.
  */
-export function ArticleToc({
-  headings,
-  className,
-}: {
-  headings: TocEntry[];
-  className?: string;
-}) {
+export function useActiveTocHeading(
+  headings: readonly TocEntry[],
+  enabled = true,
+): string | undefined {
   const [activeId, setActiveId] = useState<string>();
 
   useEffect(() => {
+    if (!enabled || headings.length === 0) return;
     const targets = headings
       .map((heading) => document.getElementById(heading.id))
       .filter((element): element is HTMLElement => element !== null);
@@ -40,7 +40,30 @@ export function ArticleToc({
 
     targets.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [headings]);
+  }, [enabled, headings]);
+
+  return activeId;
+}
+
+/**
+ * The "In this article" rail of a long-form page: one link per `<h2>`, with
+ * the section in view marked current. Blog posts and help articles share it.
+ */
+export function ArticleToc({
+  headings,
+  activeId: controlledActiveId,
+  className,
+}: {
+  headings: TocEntry[];
+  /** Pass a shared value from `useActiveTocHeading` to avoid duplicate observers. */
+  activeId?: string | null;
+  className?: string;
+}) {
+  const isControlled = controlledActiveId !== undefined;
+  const observedActiveId = useActiveTocHeading(headings, !isControlled);
+  const activeId = isControlled
+    ? (controlledActiveId ?? undefined)
+    : observedActiveId;
 
   return (
     <nav aria-label={m.blogPost_inThisArticleHeading()} className={className}>

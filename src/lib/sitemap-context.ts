@@ -1,3 +1,4 @@
+import { isNotFound } from '@cavuno/board';
 import {
   BOARD_PATHS,
   companyPath,
@@ -5,6 +6,7 @@ import {
 } from '@cavuno/board/paths';
 import {
   MIN_JOBS_PER_INDEXED_PAGE,
+  SITEMAP_BUCKETS,
   SITEMAP_CHUNK_SIZE,
   bucketFilename,
   buildBucketEntries,
@@ -72,7 +74,8 @@ export const SITEMAP_RESPONSE_CACHE_CONTROL = 'public, max-age=300';
 // The platform gateway only edge-caches a 200 GET when this header is present.
 // It caps fresh at 300s, then serves stale while refreshing in the background
 // for up to 24h. Browser Cache-Control alone is a cold miss after 5 minutes.
-export const SITEMAP_EDGE_CACHE_CONTROL = 'public, max-age=300';
+export const SITEMAP_EDGE_CACHE_CONTROL =
+  'public, max-age=300, stale-while-revalidate=86400';
 export const SITEMAP_CONTEXT_TTL_MS = 60 * 60 * 1_000;
 // v2: entries carry `lastModified`; a v1 snapshot holds bare strings.
 const SITEMAP_CONTEXT_CACHE_VERSION = 'v2';
@@ -80,9 +83,32 @@ const SITEMAP_CONTEXT_CACHE_VERSION = 'v2';
 // The origin key falls back to the request origin, so bound it per client.
 const SITEMAP_CONTEXT_MAX_ORIGINS = 8;
 
+type PublishedSitemapBucket = {
+  readonly bucket: SitemapBucket;
+  readonly count: number;
+  readonly lastModified?: string;
+};
+
+type PublishedSitemapIndex =
+  | {
+      readonly supported: true;
+      readonly buckets: readonly PublishedSitemapBucket[];
+    }
+  | {
+      readonly supported: false;
+    };
+
 let contextCache = new WeakMap<
   BoardSdk,
   SettledCache<string, SitemapContext>
+>();
+let publishedIndexCache = new WeakMap<
+  BoardSdk,
+  SettledCache<'index', PublishedSitemapIndex>
+>();
+let bucketCache = new WeakMap<
+  BoardSdk,
+  SettledCache<string, SitemapBucketContext>
 >();
 let edgeCacheRefused = false;
 
@@ -243,20 +269,14 @@ const PLAN_PAGES = [
  */
 async function livePlanPagePaths(board: BoardSdk): Promise<string[]> {
   // Test doubles stub only the namespaces a case touches.
-  const read = (params: { purpose?: 'employer_service' }) =>
-    board.plans
-      ? board.plans
-          .list(params, boardGlobalReadCache())
-          .then((page) => page.data)
-          .catch(() => [])
-      : Promise.resolve([]);
-  const [plans, employerServicePlans] = await Promise.all([
-    read({}),
-    read({ purpose: 'employer_service' }),
-  ]);
-  return PLAN_PAGES.filter((page) =>
-    page.isLive(plans, employerServicePlans),
-  ).map((page) => page.path);
+  if (!board.plans) return [];
+  const plans = await board.plans
+    .list({}, boardGlobalReadCache())
+    .then((page) => page.data)
+    .catch(() => []);
+  return PLAN_PAGES.filter((page) => page.isLive(plans, [])).map(
+    (page) => page.path,
+  );
 }
 
 /** Companies per catalog page, the list endpoint's maximum. */
@@ -473,6 +493,237 @@ export async function loadSitemapContext(
   return context;
 }
 
+function persistentBucketCacheRequest(
+  origin: string,
+  bucket: SitemapBucket,
+): Request {
+  return new Request(
+    `${origin}/__cavuno_internal/sitemap-bucket-${SITEMAP_CONTEXT_CACHE_VERSION}-${bucket}.json`,
+  );
+}
+
+async function readPersistentBucket(
+  origin: string,
+  bucket: SitemapBucket,
+): Promise<{ context: SitemapBucketContext; expiresAt: number } | null> {
+  try {
+    const response = await defaultEdgeCache()?.match(
+      persistentBucketCacheRequest(origin, bucket),
+    );
+    if (!response) return null;
+    // SAFETY: The persistent entry is written only by writePersistentBucket
+    // below; the following bounds checks reject malformed or expired values.
+    const payload = (await response.json()) as {
+      context?: SitemapBucketContext;
+      expiresAt?: number;
+    };
+    const expiresAt = Number(payload.expiresAt);
+    if (
+      !payload.context ||
+      payload.context.bucket !== bucket ||
+      !Array.isArray(payload.context.chunks) ||
+      !Number.isFinite(expiresAt) ||
+      expiresAt <= Date.now()
+    ) {
+      return null;
+    }
+    return { context: payload.context, expiresAt };
+  } catch {
+    edgeCacheRefused = true;
+    return null;
+  }
+}
+
+async function writePersistentBucket(
+  origin: string,
+  bucket: SitemapBucket,
+  context: SitemapBucketContext,
+  expiresAt: number,
+): Promise<void> {
+  try {
+    await defaultEdgeCache()?.put(
+      persistentBucketCacheRequest(origin, bucket),
+      new Response(JSON.stringify({ context, expiresAt }), {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': `public, max-age=${Math.floor(SITEMAP_CONTEXT_TTL_MS / 1_000)}`,
+        },
+      }),
+    );
+  } catch {
+    edgeCacheRefused = true;
+  }
+}
+
+function publishedIndexFor(
+  board: BoardSdk,
+): SettledCache<'index', PublishedSitemapIndex> {
+  let cache = publishedIndexCache.get(board);
+  if (!cache) {
+    cache = createSettledCache({
+      ttlMs: SITEMAP_CONTEXT_TTL_MS,
+      maxEntries: 1,
+    });
+    publishedIndexCache.set(board, cache);
+  }
+  return cache;
+}
+
+function bucketsFor(
+  board: BoardSdk,
+): SettledCache<string, SitemapBucketContext> {
+  let cache = bucketCache.get(board);
+  if (!cache) {
+    cache = createSettledCache({
+      ttlMs: SITEMAP_CONTEXT_TTL_MS,
+      maxEntries: SITEMAP_CONTEXT_MAX_ORIGINS * SITEMAP_BUCKETS.length,
+    });
+    bucketCache.set(board, cache);
+  }
+  return cache;
+}
+
+async function loadPublishedSitemapIndex(
+  board: BoardSdk,
+): Promise<PublishedSitemapIndex> {
+  if (!board.sitemap) return { supported: false };
+  const cache = publishedIndexFor(board);
+  const cached = cache.get('index');
+  if (cached) return cached;
+
+  const readAt = Date.now();
+  try {
+    const index = await board.sitemap();
+    const byBucket = new Map(index.buckets.map((item) => [item.bucket, item]));
+    const buckets: PublishedSitemapBucket[] = SITEMAP_BUCKETS.flatMap(
+      (bucket) => {
+        const item = byBucket.get(bucket);
+        if (!item) return [];
+        const stamp = isoTimestamp(item.lastModified);
+        const count = Number.isFinite(item.count)
+          ? Math.max(0, Math.floor(item.count))
+          : 0;
+        return [
+          stamp ? { bucket, count, lastModified: stamp } : { bucket, count },
+        ];
+      },
+    );
+    const resolved: PublishedSitemapIndex = { supported: true, buckets };
+    cache.set('index', resolved, readAt);
+    return resolved;
+  } catch (error) {
+    if (isNotFound(error)) {
+      const unsupported: PublishedSitemapIndex = { supported: false };
+      cache.set('index', unsupported, readAt);
+      return unsupported;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Lazy `/sitemap.xml` index loader. On mirror-capable APIs this makes a single
+ * `board.sitemap()` call and derives chunk filenames from bucket `count`
+ * without walking any bucket entries. Falls back to `loadSitemapContext` on
+ * legacy pre-mirror APIs (404).
+ */
+export async function loadSitemapIndexEntries(
+  board: BoardSdk,
+  origin: string,
+): Promise<SitemapIndexEntry[]> {
+  const published = await loadPublishedSitemapIndex(board);
+  if (!published.supported) {
+    const context = await loadSitemapContext(board, origin);
+    return sitemapIndexEntries(origin, context);
+  }
+  return published.buckets.flatMap(({ bucket, count, lastModified }) => {
+    const chunkCount = Math.max(1, Math.ceil(count / SITEMAP_CHUNK_SIZE));
+    return Array.from({ length: chunkCount }, (_unused, chunkIndex) => {
+      const url = `${origin}/sitemap/${bucketFilename(bucket, chunkIndex)}`;
+      return lastModified ? { url, lastModified } : { url };
+    });
+  });
+}
+
+/**
+ * Lazy `/sitemap/$file` chunk loader. On mirror-capable APIs this fetches and
+ * caches ONLY the requested bucket (plus starter-local pages for `marketing`
+ * and `companies`) without walking the other buckets. Falls back to
+ * `loadSitemapContext` on legacy pre-mirror APIs.
+ */
+export async function loadSitemapBucketChunk(
+  board: BoardSdk,
+  origin: string,
+  bucket: SitemapBucket,
+  chunkIndex: number,
+  source: Pick<SitemapSource, 'buildBucketEntries'> = DEFAULT_SOURCE,
+): Promise<readonly SitemapEntry[] | undefined> {
+  const published = await loadPublishedSitemapIndex(board);
+  if (!published.supported) {
+    const context = await loadSitemapContext(board, origin);
+    return findSitemapChunk(context, bucket, chunkIndex);
+  }
+
+  const meta = published.buckets.find((entry) => entry.bucket === bucket);
+  if (!meta) return undefined;
+
+  const cache = bucketsFor(board);
+  const cacheKey = `${origin}::${bucket}`;
+  const cached = cache.get(cacheKey);
+  if (cached) return cached.chunks.at(chunkIndex);
+
+  const persisted = await readPersistentBucket(origin, bucket);
+  if (persisted) {
+    cache.set(
+      cacheKey,
+      persisted.context,
+      persisted.expiresAt - SITEMAP_CONTEXT_TTL_MS,
+    );
+    return persisted.context.chunks.at(chunkIndex);
+  }
+
+  const [sdkEntries, planPaths, talentPaths, companyJobPaths] =
+    await Promise.all([
+      source.buildBucketEntries(board, origin, bucket),
+      bucket === 'marketing' ? livePlanPagePaths(board) : Promise.resolve([]),
+      bucket === 'marketing'
+        ? talentLocationPaths(board).catch((): string[] => [])
+        : Promise.resolve([]),
+      bucket === 'companies'
+        ? companyJobsPaths(board).catch((): string[] => [])
+        : Promise.resolve([]),
+    ]);
+  const entries = withLocalCompanyJobsPages(
+    origin,
+    bucket,
+    withLocalMarketingPages(
+      origin,
+      bucket,
+      sdkEntries.map(toSitemapEntry),
+      planPaths,
+      talentPaths,
+    ),
+    companyJobPaths,
+  );
+  const chunks = chunk(entries, SITEMAP_CHUNK_SIZE);
+  const base: SitemapBucketContext = {
+    bucket,
+    chunks: chunks.length > 0 ? chunks : [[]],
+  };
+  const built: SitemapBucketContext = meta.lastModified
+    ? { ...base, lastModified: meta.lastModified }
+    : base;
+  const builtAt = Date.now();
+  cache.set(cacheKey, built, builtAt);
+  await writePersistentBucket(
+    origin,
+    bucket,
+    built,
+    builtAt + SITEMAP_CONTEXT_TTL_MS,
+  );
+  return built.chunks.at(chunkIndex);
+}
+
 /** One `<sitemap>` per chunk file, each stamped with its bucket's freshness. */
 export function sitemapIndexEntries(
   origin: string,
@@ -499,5 +750,7 @@ export function findSitemapChunk(
 /** Test-only: isolate module-cache cases. */
 export function resetSitemapContextCacheForTest(): void {
   contextCache = new WeakMap();
+  publishedIndexCache = new WeakMap();
+  bucketCache = new WeakMap();
   edgeCacheRefused = false;
 }

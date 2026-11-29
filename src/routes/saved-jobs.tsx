@@ -170,6 +170,9 @@ function SavedJobsPage() {
     selectedSlug,
     Boolean(user?.emailVerified),
     selectedRow?.vm.companySlug ?? null,
+    undefined,
+    true,
+    user?.id ?? null,
   );
 
   const header = (

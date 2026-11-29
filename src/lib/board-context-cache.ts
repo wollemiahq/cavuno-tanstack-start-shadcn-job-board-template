@@ -33,6 +33,7 @@
  */
 import { getBoard } from './board';
 import { createBoardContextCache } from './board-context-cache-core';
+import { tryGetRequest } from './current-request.server';
 import { getDataSource } from './data-source.server';
 
 import type { PlanOfferGate } from './board-context-cache-core';
@@ -89,6 +90,7 @@ const cache = createBoardContextCache<BoardContext>(
     getFreshBoardContext: () => getBoard().context(BOARD_CONTEXT_FETCH_OPTIONS),
     getDataSource,
     now: Date.now,
+    getRequestScope: tryGetRequest,
   },
   CONTEXT_TTL_MS,
   OFFER_GATE_TTL_MS,

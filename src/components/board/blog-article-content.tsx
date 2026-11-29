@@ -1,10 +1,12 @@
+import { useMemo } from 'react';
+
 import { Link } from '@tanstack/react-router';
 import { FileWarning } from 'lucide-react';
 
 import { m } from '../../paraglide/messages';
 
 import { toBlogArticleVM } from '@/board/blog-view-model';
-import { ArticleToc } from '@/components/article-toc';
+import { ArticleToc, useActiveTocHeading } from '@/components/article-toc';
 import { BoardAdSlot } from '@/components/board/board-ad-slot';
 import type { BreadcrumbData } from '@/components/board/breadcrumb';
 import { FacebookIcon, LinkedInIcon, XIcon } from '@/components/brand-icons';
@@ -26,7 +28,7 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from '@/components/ui/empty';
-import { extractToc, withHeadingAnchors } from '@/lib/article-toc';
+import { parseArticleToc } from '@/lib/article-toc';
 import type { BoardAdsConfig } from '@/lib/board-ads';
 import { hideBrokenImage } from '@/lib/hide-broken-image';
 import { initialsOf } from '@/lib/initials';
@@ -187,11 +189,17 @@ export function BlogArticleContent({
   related = [],
   ads,
 }: BlogArticleContentProps) {
-  const headings = extractToc(post.html);
-  const bodyHtml = withHeadingAnchors(post.html);
-  const links = shareLinks(permalink, post.title);
+  const { entries: headings, html: bodyHtml } = useMemo(
+    () => parseArticleToc(post.html),
+    [post.html],
+  );
+  const links = useMemo(
+    () => shareLinks(permalink, post.title),
+    [permalink, post.title],
+  );
   const hasToc = headings.length >= 2;
-  const vm = toBlogArticleVM(post, language);
+  const activeHeadingId = useActiveTocHeading(headings, hasToc);
+  const vm = useMemo(() => toBlogArticleVM(post, language), [post, language]);
 
   return (
     <Page>
@@ -247,6 +255,7 @@ export function BlogArticleContent({
               <aside className="hidden xl:col-start-1 xl:row-start-1 xl:block">
                 <ArticleToc
                   headings={headings}
+                  activeId={activeHeadingId ?? null}
                   className="sticky top-8 max-h-[calc(100vh-4rem)] overflow-y-auto"
                 />
               </aside>
@@ -256,6 +265,7 @@ export function BlogArticleContent({
               {hasToc ? (
                 <ArticleToc
                   headings={headings}
+                  activeId={activeHeadingId ?? null}
                   className="bg-muted rounded-3xl p-5 xl:hidden"
                 />
               ) : null}

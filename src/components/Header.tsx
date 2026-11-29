@@ -38,7 +38,6 @@ import type { KeywordSuggestionState } from '@/components/keyword-combobox';
 import { Box } from '@/components/layout/box';
 import type { LocationSearchState } from '@/components/location-combobox';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { jobSearchCopy } from '@/copy-groups/job-search';
 import { navCopy } from '@/copy-groups/nav';
 import { useLastEmployerCompany } from '@/hooks/use-last-employer-company';
 import { employerPostDestination } from '@/lib/employer-post-destination';
@@ -327,7 +326,6 @@ export default function Header({
   });
   const routeParams = useParams({ strict: false });
   const copy = {
-    jobSearch: jobSearchCopy(),
     nav: navCopy(),
   };
   const talentMode = resolveTalentDirectoryVisibility(
@@ -497,7 +495,7 @@ export default function Header({
         <HeaderSearch
           search={search}
           fields={searchFields}
-          jobsPlaceholder={copy.jobSearch.keywordPlaceholder}
+          jobsPlaceholder={m.jobSearch_keywordPlaceholder()}
           companiesPlaceholder={m.companySearchBar_placeholderText()}
           talentPlaceholder={m.talentDirectory_searchPlaceholder()}
           blogPlaceholder={m.blogSearchBar_placeholderText()}
@@ -532,7 +530,14 @@ export default function Header({
   ) : user ? (
     <>
       {belowLgOnRouteActions(messagesNav)}
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <span
+            aria-hidden="true"
+            className="bg-muted size-8 shrink-0 animate-pulse rounded-full"
+          />
+        }
+      >
         <LazyAccountMenu
           user={user}
           avatarUrl={avatarUrl}

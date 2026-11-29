@@ -292,6 +292,8 @@ export function HomeLanding({
                     src={heroPhotoUrl}
                     onError={() => setFailedHeroUrl(heroPhotoUrl)}
                     alt=""
+                    fetchPriority="high"
+                    decoding="sync"
                     className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover"
                   />
                 ) : (

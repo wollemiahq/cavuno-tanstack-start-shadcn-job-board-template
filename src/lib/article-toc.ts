@@ -40,7 +40,7 @@ function uniqueId(base: string, used: Set<string>): string {
   return id;
 }
 
-interface ParsedHtml {
+export interface ParsedArticleToc {
   entries: TocEntry[];
   html: string;
 }
@@ -51,7 +51,7 @@ interface ParsedHtml {
  * both the TOC entries and the html with ids injected where they were
  * missing. Empty-text headings are skipped from both outputs.
  */
-function parse(html: string | null): ParsedHtml {
+export function parseArticleToc(html: string | null): ParsedArticleToc {
   if (!html) return { entries: [], html: '' };
 
   const entries: TocEntry[] = [];
@@ -82,10 +82,10 @@ function parse(html: string | null): ParsedHtml {
 
 /** The `<h2>` headings of the post body, in document order. */
 export function extractToc(html: string | null): TocEntry[] {
-  return parse(html).entries;
+  return parseArticleToc(html).entries;
 }
 
 /** The post body with a stable anchor `id` on every `<h2>` that lacked one. */
 export function withHeadingAnchors(html: string | null): string {
-  return parse(html).html;
+  return parseArticleToc(html).html;
 }

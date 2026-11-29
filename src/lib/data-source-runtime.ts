@@ -10,6 +10,7 @@ import {
 } from '@cavuno/board/server';
 
 import { resolveDataSource, type DataSource } from './data-source';
+import { serializeSignedInHintCookie } from './signed-in-hint';
 
 export interface DataSourceServerEnv {
   demoBoard?: string;
@@ -21,6 +22,7 @@ export interface DataSourceRuntimeDependencies {
   getRequestHeader: (name: string) => string | null | undefined;
   /** Adds one outgoing header; a `Set-Cookie` merges with the response's other cookies. */
   appendResponseHeader: (name: string, value: string) => void;
+  isSecureRequest?: () => boolean;
 }
 
 type SessionCookieOptions = {
@@ -97,9 +99,14 @@ export function createDataSourceRuntime(
       refreshToken: session.refreshToken,
       expiresAt: session.expiresAt,
     };
+    const secure = dependencies.isSecureRequest?.() ?? true;
     dependencies.appendResponseHeader(
       'Set-Cookie',
       serializeSessionForSource(next, getDataSource()),
+    );
+    dependencies.appendResponseHeader(
+      'Set-Cookie',
+      serializeSignedInHintCookie(secure),
     );
     return next;
   }
