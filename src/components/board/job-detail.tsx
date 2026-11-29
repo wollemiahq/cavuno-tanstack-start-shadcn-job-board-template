@@ -227,6 +227,7 @@ export function JobDetail({
             placement="job:detail.sidebar"
             layout="rectangle"
             media="(min-width: 1024px)"
+            reserveClassName="hidden lg:block"
             className="mx-auto"
           />
           {alertSlot}
@@ -254,6 +255,15 @@ export function JobDetail({
         ) : (
           <p className="text-muted-foreground">{vm.noDescriptionText}</p>
         )}
+
+        <BoardAdSlot
+          placement="job:detail.mobile"
+          layout="rectangle"
+          media="(min-width: 332px) and (max-width: 1023px)"
+          reserveClassName="hidden min-[332px]:block lg:hidden"
+          className="mx-auto"
+          lazy
+        />
 
         <JobFacts facts={vm.facts} />
 

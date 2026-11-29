@@ -23,6 +23,7 @@ import {
   toSalaryBreadcrumbVM,
   toSalaryRailVM,
 } from '@/board/salary-view-model';
+import { BoardAdSlot } from '@/components/board/board-ad-slot';
 import {
   SalaryEmptyState,
   SalaryRail,
@@ -124,6 +125,17 @@ function SalariesHub() {
             seeAllLabel={m.salaryHub_seeAllTitlesLabel()}
             items={titleItems}
           />
+          {titleItems.length > 0 &&
+          (skillItems.length > 0 || locationItems.length > 0) ? (
+            <BoardAdSlot
+              placement="salaries:hub.mid"
+              layout="rectangle"
+              media="(min-width: 332px)"
+              reserveClassName="hidden min-[332px]:block"
+              className="mx-auto"
+              lazy
+            />
+          ) : null}
           <HubSection
             title={crumbs.skills}
             // The skills index is noindexed when no skill page can be
