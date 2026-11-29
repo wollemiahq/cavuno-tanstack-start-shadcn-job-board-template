@@ -8,36 +8,35 @@
  * Two layouts:
  * - `stacked` (article sidebar card, footer): the placement's heading, one
  *   muted line saying what the person gets (sent as `consentText`, so it
- *   names the board), then the field. After a sign-up the whole block,
- *   heading included, becomes the confirmation, with the address on its own
- *   line.
+ *   names the board), then the field.
  * - `inline` (blog index hero): just the field; the page introduces it, so
  *   `consentText` is a plain record of what happened that still names the
- *   board. After a sign-up a one-line confirmation takes the field's place
- *   at about the same height, so the content under it doesn't jump.
+ *   board.
  *
- * Both confirmations offer "Use a different email", which brings the empty
- * form back. Each placement passes its own `source` (such as `blog-index`),
- * which shows as the person's Source in the board's dashboard. The form also
- * sends the browser's time zone, the page language and URL, and a hidden
- * `website` honeypot people leave empty.
+ * Feedback follows docs/patterns/form-feedback.md: while submitting, the
+ * button is disabled with a Spinner; the outcome is a toast
+ * (`toastActionSuccess` / `toastActionError`), and the form stays in place
+ * with the field cleared, so nothing on the page moves. A refused domain is
+ * field validation and shows under the input with its correction.
+ *
+ * Each placement passes its own `source` (such as `blog-index`), which shows
+ * as the person's Source in the board's dashboard. The form also sends the
+ * browser's time zone, the page language and URL, and a hidden `website`
+ * honeypot people leave empty.
  *
  * Wiring: `onSubscribe` forwards the input to `board.subscribe` (the
  * `subscribeNewsletter` server function) and resolves with `submitted`, or
- * with `email_domain_undeliverable` and the API's correction. The
- * confirmation reads the same whatever the address's state; `sendingPaused`
- * is the board's operational state and is not shown to visitors.
+ * with `email_domain_undeliverable` and the API's correction. The toast reads
+ * the same whatever the address's state; `sendingPaused` is the board's
+ * operational state and is not shown to visitors.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-
-import { CircleCheckIcon } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 
 import {
   EmailSuggestionHint,
   useEmailSuggestion,
 } from '@/components/email-suggestion-hint';
-import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Field, FieldLabel } from '@/components/ui/field';
 import {
   InputGroup,
   InputGroupAddon,
@@ -46,16 +45,15 @@ import {
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { newsletterCopy } from '@/copy-groups/newsletter';
+import { toastActionError, toastActionSuccess } from '@/lib/action-toast';
 import { cn } from '@/lib/utils';
 import type { BoardSubscribeInput } from '@cavuno/board';
 
-type Status = 'idle' | 'pending' | 'submitted' | 'error' | 'undeliverable';
+type Status = 'idle' | 'pending' | 'undeliverable';
 
 export type NewsletterSubscribeResult =
   | { status: 'submitted'; sendingPaused: boolean }
   | { status: 'email_domain_undeliverable'; suggestion?: string | null };
-
-const EMAIL_SLOT = '\u0000';
 
 function browserTimeZone(): string | undefined {
   try {
@@ -86,9 +84,8 @@ export function NewsletterSignupForm({
   /** `stacked` in a card or footer column; `inline` in a page's top section. */
   variant?: 'stacked' | 'inline';
   /**
-   * `stacked` only. Renders the placement's heading for the given text: the
-   * form's title before a sign-up, "Check your inbox" after. Without it a
-   * plain heading is used.
+   * `stacked` only. Renders the placement's heading for the form's title.
+   * Without it a plain heading is used.
    */
   heading?: (text: string) => ReactNode;
   className?: string;
@@ -102,89 +99,12 @@ export function NewsletterSignupForm({
   const copy = newsletterCopy(boardName);
   const inline = variant === 'inline';
   const pending = status === 'pending';
-  const emailInvalid = status === 'error' || status === 'undeliverable';
-  const done = status === 'submitted';
+  const emailInvalid = status === 'undeliverable';
   const renderHeading =
     heading ??
     ((text: string) => (
       <h2 className="text-foreground font-semibold">{text}</h2>
     ));
-
-  // The form and the confirmation replace each other, so focus follows:
-  // to the confirmation after a sign-up, back to the field after "Use a
-  // different email".
-  const confirmationRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const returning = useRef(false);
-  useEffect(() => {
-    if (done) confirmationRef.current?.focus();
-    else if (returning.current) {
-      returning.current = false;
-      inputRef.current?.focus();
-    }
-  }, [done]);
-
-  const reset = (
-    <Button
-      type="button"
-      variant="link"
-      size="inline"
-      onClick={() => {
-        returning.current = true;
-        setEmail('');
-        emailSuggestion.clear();
-        setStatus('idle');
-      }}
-    >
-      {copy.resetLabel}
-    </Button>
-  );
-
-  if (done && inline) {
-    const [before, after] = copy.indexConfirmText(EMAIL_SLOT).split(EMAIL_SLOT);
-    return (
-      <div
-        ref={confirmationRef}
-        role="status"
-        tabIndex={-1}
-        className={cn(
-          'flex min-h-11 w-full max-w-2xl items-center gap-2.5 text-sm outline-none',
-          className,
-        )}
-      >
-        <CircleCheckIcon
-          aria-hidden="true"
-          className="text-primary size-5 shrink-0"
-        />
-        <p className="text-foreground min-w-0 break-words">
-          {before}
-          <strong className="font-semibold">{email}</strong>
-          {after} {reset}
-        </p>
-      </div>
-    );
-  }
-
-  if (done) {
-    return (
-      <div
-        ref={confirmationRef}
-        role="status"
-        tabIndex={-1}
-        className={cn(
-          'flex w-full max-w-md flex-col items-start gap-1 outline-none',
-          className,
-        )}
-      >
-        {renderHeading(copy.confirmTitle)}
-        <p className="text-muted-foreground text-sm">{copy.confirmText}</p>
-        <p className="text-foreground w-full text-sm font-medium break-words">
-          {email}
-        </p>
-        <div className="-ms-1 pt-1">{reset}</div>
-      </div>
-    );
-  }
 
   return (
     <div className={cn('flex w-full max-w-md flex-col gap-3', className)}>
@@ -217,9 +137,13 @@ export function NewsletterSignupForm({
               setStatus('undeliverable');
               return;
             }
-            setStatus('submitted');
+            setEmail('');
+            emailSuggestion.clear();
+            setStatus('idle');
+            void toastActionSuccess(copy.submittedToast);
           } catch {
-            setStatus('error');
+            setStatus('idle');
+            void toastActionError();
           }
         }}
       >
@@ -241,7 +165,6 @@ export function NewsletterSignupForm({
           </FieldLabel>
           <InputGroup className="h-11 rounded-full ps-2">
             <InputGroupInput
-              ref={inputRef}
               id={emailInputId}
               type="email"
               name="email"
@@ -256,7 +179,7 @@ export function NewsletterSignupForm({
               onChange={(event) => {
                 setEmail(event.target.value);
                 emailSuggestion.clear();
-                if (!pending && status !== 'idle') setStatus('idle');
+                if (status === 'undeliverable') setStatus('idle');
               }}
               onBlur={(event) => emailSuggestion.check(event.target.value)}
             />
@@ -273,6 +196,7 @@ export function NewsletterSignupForm({
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
+          {/* Field validation: a refused domain, with its correction. */}
           <EmailSuggestionHint
             suggestion={emailSuggestion.suggestion}
             refusedEmail={
@@ -285,7 +209,6 @@ export function NewsletterSignupForm({
               setStatus('idle');
             }}
           />
-          {status === 'error' ? <FieldError>{copy.error}</FieldError> : null}
         </Field>
       </form>
     </div>

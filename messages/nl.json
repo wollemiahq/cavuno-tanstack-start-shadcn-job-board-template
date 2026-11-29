@@ -3602,10 +3602,6 @@
   "newsletter_emailPlaceholder": "je@example.com",
   "newsletter_submitLabel": "Abonneren",
   "newsletter_subscribingLabel": "Aanmelden…",
-  "newsletter_confirmTitle": "Controleer je inbox",
-  "newsletter_confirmText": "We hebben een bevestigingslink gestuurd naar",
-  "newsletter_indexConsentText": "Aangemeld via de blog van {boardName}. Bevestigd per e-mail.",
-  "newsletter_indexConfirmText": "Controleer je inbox om te bevestigen. We hebben een link gestuurd naar {email}.",
-  "newsletter_resetLabel": "Ander e-mailadres gebruiken",
-  "newsletter_error": "Er is iets misgegaan. Probeer het opnieuw."
+  "newsletter_submittedToast": "Controleer je inbox om je aanmelding te bevestigen.",
+  "newsletter_indexConsentText": "Aangemeld via de blog van {boardName}. Bevestigd per e-mail."
 }

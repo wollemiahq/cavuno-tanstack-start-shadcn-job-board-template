@@ -1,17 +1,33 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NewsletterSignupForm } from './newsletter-signup-form';
 
 import { newsletterCopy } from '@/copy-groups/newsletter';
+import { toastActionError, toastActionSuccess } from '@/lib/action-toast';
+
+vi.mock('@/lib/action-toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/action-toast')>()),
+  toastActionSuccess: vi.fn(),
+  toastActionError: vi.fn(),
+}));
 
 const boardName = 'Northwind Careers';
 const copy = newsletterCopy(boardName);
 const address = 'reader@example.com';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 type Props = React.ComponentProps<typeof NewsletterSignupForm>;
 
@@ -35,8 +51,6 @@ function renderForm(
 
 const submit = () =>
   fireEvent.click(screen.getByRole('button', { name: copy.submitLabel }));
-const signedUp = () =>
-  vi.fn().mockResolvedValue({ status: 'submitted', sendingPaused: true });
 
 describe('NewsletterSignupForm', () => {
   it('puts the line naming the board under the heading, above the field, and sends it as consentText', () => {
@@ -96,56 +110,50 @@ describe('NewsletterSignupForm', () => {
     );
   });
 
-  it('turns the whole block, heading included, into a confirmation with the address on its own line', async () => {
-    renderForm(signedUp(), { heading: (text) => <h2>{text}</h2> });
-    expect(screen.getByRole('heading', { name: copy.title })).toBeVisible();
-    submit();
-
-    const heading = await screen.findByRole('heading', {
-      name: copy.confirmTitle,
-    });
-    const status = heading.closest('[role="status"]');
-    expect(status).toHaveFocus();
-    expect(screen.getByText(copy.confirmText)).toBeVisible();
-    expect(screen.getByText(address)).toBeVisible();
-    // Paused sending is the board's own state; visitors see the same thing.
-    expect(status).toHaveTextContent(
-      `${copy.confirmTitle}${copy.confirmText}${address}${copy.resetLabel}`,
+  it('confirms in a toast and keeps the form in place with the field cleared', async () => {
+    const { input } = renderForm(
+      vi.fn().mockResolvedValue({ status: 'submitted', sendingPaused: true }),
+      { heading: (text) => <h2>{text}</h2> },
     );
-    expect(screen.queryByRole('heading', { name: copy.title })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: copy.emailLabel })).toBeNull();
-    expect(screen.queryByText(copy.consentText)).toBeNull();
-  });
-
-  it('confirms inline without a heading, with the address set apart', async () => {
-    renderForm(signedUp(), { variant: 'inline' });
     submit();
 
-    const strong = await screen.findByText(address);
-    expect(strong.tagName).toBe('STRONG');
-    const status = strong.closest('[role="status"]');
-    expect(status).toHaveTextContent(copy.indexConfirmText(address));
-    expect(screen.queryByRole('heading')).toBeNull();
-  });
-
-  it('brings the empty form back from "Use a different email"', async () => {
-    renderForm(signedUp());
-    submit();
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: copy.resetLabel }),
+    await waitFor(() =>
+      expect(toastActionSuccess).toHaveBeenCalledWith(copy.submittedToast),
     );
-    const input = screen.getByRole('textbox', { name: copy.emailLabel });
+    expect(input).toBeInTheDocument();
     expect(input).toHaveValue('');
-    expect(input).toHaveFocus();
+    expect(input).toBeEnabled();
+    // Paused sending is the board's own state; the toast is the same.
+    expect(screen.getByRole('heading', { name: copy.title })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: copy.submitLabel }),
+    ).toBeEnabled();
+    expect(toastActionError).not.toHaveBeenCalled();
   });
 
-  it('keeps the address and reports a failed request', async () => {
+  it('reports a failed request in a toast and keeps the address', async () => {
     const { input } = renderForm(vi.fn().mockRejectedValue(new Error('down')));
     submit();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(copy.error);
+    await waitFor(() => expect(toastActionError).toHaveBeenCalled());
+    expect(toastActionSuccess).not.toHaveBeenCalled();
     expect(input).toHaveValue(address);
+    expect(input).toBeEnabled();
+  });
+
+  it('keeps a refused domain under the field, not in a toast', async () => {
+    const { input } = renderForm(
+      vi.fn().mockResolvedValue({
+        status: 'email_domain_undeliverable',
+        suggestion: null,
+      }),
+    );
+    submit();
+
+    expect(await screen.findByRole('alert')).toBeVisible();
     expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveValue(address);
+    expect(toastActionSuccess).not.toHaveBeenCalled();
+    expect(toastActionError).not.toHaveBeenCalled();
   });
 });

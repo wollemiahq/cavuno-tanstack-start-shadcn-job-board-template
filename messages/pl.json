@@ -3764,10 +3764,6 @@
   "newsletter_emailPlaceholder": "ty@przyklad.pl",
   "newsletter_submitLabel": "Zapisz się",
   "newsletter_subscribingLabel": "Zapisywanie…",
-  "newsletter_confirmTitle": "Sprawdź skrzynkę odbiorczą",
-  "newsletter_confirmText": "Wysłaliśmy link potwierdzający na adres",
-  "newsletter_indexConsentText": "Zapis przez blog {boardName}. Potwierdzenie e-mailem.",
-  "newsletter_indexConfirmText": "Sprawdź skrzynkę, aby potwierdzić. Wysłaliśmy link na adres {email}.",
-  "newsletter_resetLabel": "Użyj innego adresu e-mail",
-  "newsletter_error": "Coś poszło nie tak. Spróbuj ponownie."
+  "newsletter_submittedToast": "Sprawdź skrzynkę odbiorczą, aby potwierdzić subskrypcję.",
+  "newsletter_indexConsentText": "Zapis przez blog {boardName}. Potwierdzenie e-mailem."
 }
