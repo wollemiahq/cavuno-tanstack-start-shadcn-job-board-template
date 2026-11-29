@@ -9,8 +9,9 @@
  * read is never shared across requests (see `settled-cache.ts`). Keyed by
  * data source like the board context memo.
  */
-import { getBoard } from './board';
+import { getBoard, getPrimaryBoard } from './board';
 import { createBoardSeoReader } from './board-seo-cache-core';
+import { tryGetRequest } from './current-request.server';
 import { getDataSource } from './data-source.server';
 
 /**
@@ -26,8 +27,22 @@ const reader = createBoardSeoReader(
     getBoardSeo: () => getBoard().seo(),
     getDataSource,
     now: Date.now,
+    getRequestScope: tryGetRequest,
   },
   SEO_TTL_MS,
 );
 
 export const readBoardSeo = reader.readBoardSeo;
+
+const primaryReader = createBoardSeoReader(
+  {
+    getBoardSeo: () => getPrimaryBoard().seo(),
+    getDataSource: () => 'board',
+    now: Date.now,
+    getRequestScope: tryGetRequest,
+  },
+  SEO_TTL_MS,
+);
+
+/** Deployment-wide primary board SEO (never follows a demo preference cookie). */
+export const readPrimaryBoardSeo = primaryReader.readBoardSeo;

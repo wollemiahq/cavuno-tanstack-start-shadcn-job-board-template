@@ -1,3 +1,4 @@
+import { createRequestMemo } from './request-memo';
 import { createSettledCache } from './settled-cache';
 
 import type { DataSource } from './data-source';
@@ -7,6 +8,13 @@ export interface BoardContextCacheDependencies<Context> {
   getFreshBoardContext: () => Promise<Context>;
   getDataSource: () => DataSource;
   now: () => number;
+  /**
+   * Optional incoming `Request` scope. When provided, concurrent reads within
+   * the SAME incoming request coalesce onto one in-flight promise (eliminating
+   * duplicate cold calls between `__root__` and child loaders) while different
+   * requests still never wait on each other (`settled-cache.ts` invariant).
+   */
+  getRequestScope?: () => Request | undefined;
 }
 
 /**
@@ -69,16 +77,26 @@ export function createBoardContextCache<Context>(
     ttlMs: tipJarGateTtlMs,
     now: dependencies.now,
   });
+  const contextRequestMemo = createRequestMemo<Promise<Context>>();
+  const offerGateRequestMemo = createRequestMemo<Promise<PlanOfferGate>>();
+  const productsGateRequestMemo = createRequestMemo<Promise<boolean>>();
+  const tipJarGateRequestMemo = createRequestMemo<Promise<boolean>>();
 
-  async function readBoardContext(): Promise<Context> {
+  function readBoardContext(): Promise<Context> {
     const source = dependencies.getDataSource();
     const hit = contextCache.get(source);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return Promise.resolve(hit);
 
-    const readAt = dependencies.now();
-    const context = await dependencies.getBoardContext();
-    contextCache.set(source, context, readAt);
-    return context;
+    const fetchAndStore = async (): Promise<Context> => {
+      const readAt = dependencies.now();
+      const context = await dependencies.getBoardContext();
+      contextCache.set(source, context, readAt);
+      return context;
+    };
+
+    const scope = dependencies.getRequestScope?.();
+    if (!scope) return fetchAndStore();
+    return contextRequestMemo.getOrCreate(scope, source, fetchAndStore);
   }
 
   /**
@@ -106,17 +124,23 @@ export function createBoardContextCache<Context>(
     else contextCache.clear();
   }
 
-  async function readEmployerOfferGate(
+  function readEmployerOfferGate(
     load: () => Promise<PlanOfferGate>,
   ): Promise<PlanOfferGate> {
     const source = dependencies.getDataSource();
     const hit = offerGateCache.get(source);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return Promise.resolve(hit);
 
-    const readAt = dependencies.now();
-    const gate = await load();
-    offerGateCache.set(source, gate, readAt);
-    return gate;
+    const fetchAndStore = async (): Promise<PlanOfferGate> => {
+      const readAt = dependencies.now();
+      const gate = await load();
+      offerGateCache.set(source, gate, readAt);
+      return gate;
+    };
+
+    const scope = dependencies.getRequestScope?.();
+    if (!scope) return fetchAndStore();
+    return offerGateRequestMemo.getOrCreate(scope, source, fetchAndStore);
   }
 
   function resetEmployerOfferGateCache(source?: DataSource): void {
@@ -136,17 +160,21 @@ export function createBoardContextCache<Context>(
    * read is kept, and only for `productsGateTtlMs`: a failed read rejects and
    * is never remembered, so the caller fails closed for that one request.
    */
-  async function readProductsGate(
-    load: () => Promise<boolean>,
-  ): Promise<boolean> {
+  function readProductsGate(load: () => Promise<boolean>): Promise<boolean> {
     const source = dependencies.getDataSource();
     const hit = productsGateCache.get(source);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return Promise.resolve(hit);
 
-    const readAt = dependencies.now();
-    const listed = await load();
-    productsGateCache.set(source, listed, readAt);
-    return listed;
+    const fetchAndStore = async (): Promise<boolean> => {
+      const readAt = dependencies.now();
+      const listed = await load();
+      productsGateCache.set(source, listed, readAt);
+      return listed;
+    };
+
+    const scope = dependencies.getRequestScope?.();
+    if (!scope) return fetchAndStore();
+    return productsGateRequestMemo.getOrCreate(scope, source, fetchAndStore);
   }
 
   /**
@@ -154,17 +182,21 @@ export function createBoardContextCache<Context>(
    * {@link readProductsGate}: only a successful read is kept, for
    * `tipJarGateTtlMs`; a failed read rejects and is never remembered.
    */
-  async function readTipJarGate(
-    load: () => Promise<boolean>,
-  ): Promise<boolean> {
+  function readTipJarGate(load: () => Promise<boolean>): Promise<boolean> {
     const source = dependencies.getDataSource();
     const hit = tipJarGateCache.get(source);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return Promise.resolve(hit);
 
-    const readAt = dependencies.now();
-    const on = await load();
-    tipJarGateCache.set(source, on, readAt);
-    return on;
+    const fetchAndStore = async (): Promise<boolean> => {
+      const readAt = dependencies.now();
+      const on = await load();
+      tipJarGateCache.set(source, on, readAt);
+      return on;
+    };
+
+    const scope = dependencies.getRequestScope?.();
+    if (!scope) return fetchAndStore();
+    return tipJarGateRequestMemo.getOrCreate(scope, source, fetchAndStore);
   }
 
   return {

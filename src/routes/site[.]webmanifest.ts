@@ -8,12 +8,16 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { getPrimaryBoard } from '../lib/board';
 import { boardManifestIcons } from '../lib/board-icons';
+import { carriesDocVaryCookie } from '../lib/public-html-cache';
 import { themeTokens } from '../theme/resolved';
+
+const MANIFEST_CACHE_CONTROL =
+  'public, max-age=300, stale-while-revalidate=86400';
 
 export const Route = createFileRoute('/site.webmanifest')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         const board = await getPrimaryBoard().context({ cache: 'no-store' });
         const name = board.name?.trim() || 'Board';
 
@@ -27,13 +31,18 @@ export const Route = createFileRoute('/site.webmanifest')({
           icons: boardManifestIcons(board),
         };
 
-        return new Response(JSON.stringify(doc), {
-          headers: {
-            'content-type': 'application/manifest+json; charset=utf-8',
-            'cache-control':
-              'public, max-age=300, stale-while-revalidate=86400',
-          },
+        const headers = new Headers({
+          'content-type': 'application/manifest+json; charset=utf-8',
+          'cache-control': MANIFEST_CACHE_CONTROL,
         });
+        if (
+          !request.headers.has('authorization') &&
+          !carriesDocVaryCookie(request.headers.get('cookie'))
+        ) {
+          headers.set('cloudflare-cdn-cache-control', MANIFEST_CACHE_CONTROL);
+        }
+
+        return new Response(JSON.stringify(doc), { headers });
       },
     },
   },

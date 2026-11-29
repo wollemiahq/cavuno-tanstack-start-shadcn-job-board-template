@@ -108,14 +108,9 @@ beforeEach(() => {
 });
 
 describe('root shell Board API budget', () => {
-  it('a cold render reads only the context, SEO and the two plan lists', async () => {
+  it('a cold render reads only the context, SEO and one unfiltered plan list', async () => {
     const shell = await getRootShellData();
-    expect([...calls].sort()).toEqual([
-      'context',
-      'plans.list',
-      'plans.list',
-      'seo',
-    ]);
+    expect([...calls].sort()).toEqual(['context', 'plans.list', 'seo']);
     expect(shell.offerGate).toMatchObject({
       hasProductsPage: true,
       hasTipPage: false,

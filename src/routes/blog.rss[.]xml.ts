@@ -127,6 +127,8 @@ export const Route = createFileRoute('/blog/rss.xml')({
           headers: {
             'Content-Type': 'application/rss+xml; charset=utf-8',
             'Cache-Control': 'public, max-age=3600',
+            'Cloudflare-CDN-Cache-Control':
+              'public, max-age=300, stale-while-revalidate=3600',
           },
         });
       },

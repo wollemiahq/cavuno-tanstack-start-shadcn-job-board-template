@@ -4,11 +4,11 @@
 import { createBreadcrumbJsonLd } from '@cavuno/board/seo';
 import { createServerFn } from '@tanstack/react-start';
 
-import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import { readPublicPlans } from '../lib/public-plans-cache';
 import { m } from '../paraglide/messages';
 import { gatedRead } from './board-access';
 
@@ -38,18 +38,13 @@ async function seoBase() {
 }
 
 async function plansPagePayload(
-  headers: HeadersInit,
+  headers: Record<string, string>,
   path: '/employers' | '/job-seekers' | '/pricing',
   title: string,
   description: string,
   breadcrumbLabel: string,
 ) {
-  const board = getBoard();
-  const [plans, employerServicePlans, seo] = await Promise.all([
-    board.plans.list({}, { headers }),
-    board.plans.list({ purpose: 'employer_service' }, { headers }),
-    seoBase(),
-  ]);
+  const [plans, seo] = await Promise.all([readPublicPlans(headers), seoBase()]);
   const head = {
     meta: [
       { title: headTitle(seo.boardName, title) },
@@ -66,8 +61,9 @@ async function plansPagePayload(
   ]);
   return {
     plans: plans.data,
-    contactPlans: employerServicePlans.data.filter(
-      (plan) => plan.pricingMode === 'contact',
+    contactPlans: plans.data.filter(
+      (plan) =>
+        plan.purpose === 'employer_service' && plan.pricingMode === 'contact',
     ),
     seo,
     head,
@@ -80,13 +76,8 @@ export const getEmployersPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
-      const board = getBoard();
-      const [plans, employerServicePlans, seo] = await Promise.all([
-        board.plans.list({}, { headers }),
-        // `plans.salesLed()` is deprecated: the same tiers come back from the
-        // plan list under the `employer_service` purpose, and `pricingMode`
-        // (never `price`) is what makes one quote-only.
-        board.plans.list({ purpose: 'employer_service' }, { headers }),
+      const [plans, seo] = await Promise.all([
+        readPublicPlans(headers),
         seoBase(),
       ]);
       const head = {
@@ -114,8 +105,10 @@ export const getEmployersPage = createServerFn({ method: 'GET' })
       );
       return {
         plans: plans.data,
-        contactPlans: employerServicePlans.data.filter(
-          (plan) => plan.pricingMode === 'contact',
+        contactPlans: plans.data.filter(
+          (plan) =>
+            plan.purpose === 'employer_service' &&
+            plan.pricingMode === 'contact',
         ),
         seo,
         head,

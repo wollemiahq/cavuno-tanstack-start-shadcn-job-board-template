@@ -38,7 +38,11 @@ import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
-import { isSalaryPageNoindex, noindexFollow } from './place-listing-helpers';
+import {
+  isSalaryPageNoindex,
+  noindexFollow,
+  settled,
+} from './place-listing-helpers';
 import { profileCustomFilters } from './profile-filter-fields';
 import {
   indexableSalaryTitleSlug,
@@ -372,47 +376,39 @@ export const getCompanyProfilePage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      // Kick company off first so salary can chain off it without waiting for
-      // jobs/seo. A post-await `salaries.summary` was a serial second wave.
-      const companyP = board.companies.retrieve(data.companySlug, undefined, {
-        headers,
-      });
-      const jobsP = board.companies.listJobs(data.companySlug, {}, { headers });
-      const seoP = seoBase();
-      // Tab gate is free on the company wire; teaser uses the lightweight
-      // salaries/summary endpoint (overall + top categories only) when a
-      // sample exists. Chain off companyP so it overlaps remaining work.
-      const salarySummaryP = companyP.then(async (company) => {
-        if (companySalarySampleCount(company) <= 0) return EMPTY_SALARY_SUMMARY;
-        try {
-          const salary = await board.companies.salaries.summary(
-            data.companySlug,
-            { headers },
-          );
-          return {
-            overallSalary: salary.overallSalary,
-            // Only the profile's link rail reads these, so drop noindexed
-            // categories before the cut: a top-N of hidden rows would
-            // leave the teaser empty while indexable categories exist.
-            byCategory: indexableSalaryItems(salary.topCategories).slice(
-              0,
-              COMPANY_SALARY_SUMMARY_CATEGORIES,
-            ),
-            currency: salary.currency,
-          };
-        } catch (error) {
-          if (isNotFound(error)) return EMPTY_SALARY_SUMMARY;
-          throw error;
-        }
-      });
-
-      const [company, jobs, seo, salarySummary] = await Promise.all([
-        companyP,
-        jobsP,
-        seoP,
-        salarySummaryP,
+      // Start company, jobs preview slice (6 cards), SEO, and salary summary
+      // in ONE parallel wave so a company with salaries never waits for a
+      // second serial upstream round trip. The salary summary outcome is
+      // captured via `settled` so a failure on a company without salaries is
+      // ignored, while a non-404 failure on a company WITH salaries still throws.
+      const [company, jobs, seo, salaryResult] = await Promise.all([
+        board.companies.retrieve(data.companySlug, undefined, { headers }),
+        board.companies.listJobs(data.companySlug, { limit: 6 }, { headers }),
+        seoBase(),
+        settled(
+          board.companies.salaries.summary(data.companySlug, { headers }),
+        ),
       ]);
       const hasSalaries = companySalarySampleCount(company) > 0;
+      const salarySummary = (() => {
+        if (!hasSalaries) return EMPTY_SALARY_SUMMARY;
+        if (!salaryResult.ok) {
+          if (isNotFound(salaryResult.error)) return EMPTY_SALARY_SUMMARY;
+          throw salaryResult.error;
+        }
+        const salary = salaryResult.value;
+        return {
+          overallSalary: salary.overallSalary,
+          // Only the profile's link rail reads these, so drop noindexed
+          // categories before the cut: a top-N of hidden rows would
+          // leave the teaser empty while indexable categories exist.
+          byCategory: indexableSalaryItems(salary.topCategories).slice(
+            0,
+            COMPANY_SALARY_SUMMARY_CATEGORIES,
+          ),
+          currency: salary.currency,
+        };
+      })();
       // Meta is summary + open-role count — never strip full HTML description.
       const openCount = company.publishedJobCount ?? jobs.count ?? 0;
       const countLabel = new Intl.NumberFormat(getLocale()).format(openCount);

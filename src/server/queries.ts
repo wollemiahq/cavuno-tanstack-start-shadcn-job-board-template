@@ -42,7 +42,7 @@ import {
 } from '../lib/candidate-pricing';
 import { emailDomainRefusal } from '../lib/email-domain-refusal';
 import { readPublicOrigin } from '../lib/public-origin';
-import { boardGlobalReadCache } from '../lib/read-cache';
+import { readPublicPlans } from '../lib/public-plans-cache';
 import { requestNear } from '../lib/request-near';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -191,18 +191,9 @@ async function readPlanOfferGate(): Promise<PlanOfferGate> {
     // the boolean gate per isolate so soft root re-runs do not re-hit
     // the two plans.list reads.
     return await readEmployerOfferGate(async () => {
-      const [plans, employerServicePlans] = await Promise.all([
-        getBoard().plans.list({}, boardGlobalReadCache()),
-        getBoard().plans.list(
-          { purpose: 'employer_service' },
-          boardGlobalReadCache(),
-        ),
-      ]);
+      const plans = await readPublicPlans();
       return {
-        hasEmployerOfferPage: hasEmployerOfferPage(
-          plans.data,
-          employerServicePlans.data,
-        ),
+        hasEmployerOfferPage: hasEmployerOfferPage(plans.data, []),
         hasCandidatePricingPage: hasPaidCandidatePlans(plans.data),
         // The Memberships link is loader-driven off the same read, so it
         // never flashes in on a board that publishes no membership plan.
