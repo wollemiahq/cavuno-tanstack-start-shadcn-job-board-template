@@ -429,6 +429,19 @@ const rootRoute = routes.__root__;
 if (!rootRoute)
   throw new Error('TanStack Start manifest has no __root__ route');
 
+/** Extract route preload hrefs moved into post-CSS inline scripts. */
+function deferredPreloadsFromScripts(scripts) {
+  const out = [];
+  for (const script of scripts ?? []) {
+    const match = script.children?.match(/var p=\[([^\]]*)\];/);
+    if (!match) continue;
+    for (const hrefMatch of match[1].matchAll(/"(\/assets\/[^"]+)"/g)) {
+      out.push(hrefMatch[1]);
+    }
+  }
+  return out;
+}
+
 // The entry is an inline `import("…")` loader rather than a `src` script
 // (scripts/shell-entry-after-styles-plugin.mjs), and so is no longer among
 // the root's preloads either.
@@ -451,9 +464,10 @@ const styleSize = measure(styleFiles);
 const routeRows = Object.entries(routes)
   .filter(([routeId]) => routeId !== '__root__')
   .map(([routeId, route]) => {
-    const files = unique(route.preloads ?? []).filter(
-      (file) => !shellFiles.includes(file),
-    );
+    const files = unique([
+      ...(route.preloads ?? []),
+      ...deferredPreloadsFromScripts(route.scripts),
+    ]).filter((file) => !shellFiles.includes(file));
     return { routeId, files, size: measure(files) };
   })
   .sort((a, b) => b.size.gzip - a.size.gzip);
