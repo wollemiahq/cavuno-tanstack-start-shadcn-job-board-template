@@ -5,17 +5,15 @@ import { AuthLinkConfirmation } from '../components/auth-link-confirmation';
 import { STORED_AUTH_FLOW_TOKEN } from '../lib/auth-flow';
 import { candidateReturnTo } from '../lib/candidate-return-to';
 import { m } from '../paraglide/messages';
-import { exchangeOAuth, getAuthFlowState } from '../server/auth';
-import { getSeoBase } from '../server/queries';
+import { exchangeOAuth } from '../server/auth';
 import { OAuthCompleteView } from './-auth.oauth-complete';
+import {
+  loadOAuthComplete,
+  type OAuthCompleteSearch,
+} from './-auth.oauth-complete-loader';
 
 import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
-
-interface OAuthCompleteSearch {
-  token?: string;
-  returnTo: string;
-}
 
 export const Route = createFileRoute('/auth/oauth-complete')({
   validateSearch: (search: UrlSearchInput): OAuthCompleteSearch => ({
@@ -41,23 +39,6 @@ export const Route = createFileRoute('/auth/oauth-complete')({
   }),
   component: OAuthCompletePage,
 });
-
-export async function loadOAuthComplete(
-  deps: OAuthCompleteSearch,
-  actions: {
-    getSeoBase: () => ReturnType<typeof getSeoBase>;
-    getAuthFlowState?: () => Promise<Record<string, boolean>>;
-  } = { getSeoBase, getAuthFlowState },
-) {
-  const hasToken =
-    Boolean(deps.token) ||
-    Boolean((await actions.getAuthFlowState?.())?.['oauth-complete']);
-  const seo = await actions.getSeoBase().catch(() => undefined);
-  return {
-    status: hasToken ? ('ready' as const) : ('missing-token' as const),
-    seo,
-  };
-}
 
 function OAuthCompletePage() {
   const { status } = Route.useLoaderData();

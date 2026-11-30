@@ -33,11 +33,7 @@ import {
 import { chromeEntity } from '../lib/site-chrome';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
-import {
-  COMPANY_JOBS_PAGE_SIZE,
-  createCompanyJobsLoader,
-  parseCompanyJobsSearch,
-} from './-company-jobs-loader';
+import { createCompanyJobsLoader } from './-company-jobs-loader';
 import { useLocationSuggestions } from './-use-location-suggestions';
 
 import { catalogJobCount, visiblePageSpan } from '@/board/job-catalog-count';
@@ -51,6 +47,10 @@ import {
 import { ListingPagination } from '@/components/board/listing-pagination';
 import { PreviewUnlockAlert } from '@/components/board/preview-unlock-alert';
 import { jsonLdHeadScripts } from '@/components/json-ld';
+import {
+  COMPANY_JOBS_PAGE_SIZE,
+  parseCompanyJobsSearch,
+} from '@/lib/public-company-jobs-search';
 
 export const Route = createFileRoute('/companies/$companySlug/jobs/')({
   // Full-bleed: the shared company-section shell owns the page container +
@@ -59,7 +59,7 @@ export const Route = createFileRoute('/companies/$companySlug/jobs/')({
   staticData: { fullBleed: true, ownsMain: true },
   validateSearch: parseCompanyJobsSearch,
   loaderDeps: ({ search }) => search,
-  loader: createCompanyJobsLoader(),
+  loader: (ctx) => createCompanyJobsLoader()(ctx),
   head: ({ loaderData }) =>
     loaderData
       ? { ...loaderData.head, scripts: jsonLdHeadScripts(loaderData.jsonLd) }

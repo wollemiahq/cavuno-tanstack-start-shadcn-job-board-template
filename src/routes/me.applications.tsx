@@ -5,23 +5,29 @@
  */
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 
+import { m } from '../paraglide/messages';
 import { ApplicationsPageView } from './-me.applications';
-import {
-  applicationsHead,
-  createApplicationsLoader,
-} from './-me.applications-loader';
+import { createApplicationsLoader } from './-me.applications-loader';
 
 import {
   CandidateRouteErrorPage,
   CandidateRoutePendingPage,
 } from '@/components/candidate-route-state';
+import { headTitle } from '@/lib/page-title';
 
 export const Route = createFileRoute('/me/applications')({
   staticData: { ownsMain: true },
   pendingComponent: CandidateRoutePendingPage,
   errorComponent: CandidateRouteErrorPage,
-  loader: createApplicationsLoader(),
-  head: ({ loaderData }) => applicationsHead(loaderData),
+  loader: (ctx) => createApplicationsLoader()(ctx),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: headTitle(loaderData?.seo.boardName, m.meApplications_title()),
+      },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   component: ApplicationsPage,
 });
 

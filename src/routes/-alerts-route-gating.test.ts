@@ -3,8 +3,11 @@
 import { isRedirect } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  createAlertsLoader,
+  type AlertsLoaderDependencies,
+} from './-me.alerts-loader';
 import { alertFixture } from './-route-test-fixtures';
-import { createAlertsLoader, type AlertsLoaderDependencies } from './me.alerts';
 
 const getMyAlerts = vi.fn<AlertsLoaderDependencies['getMyAlerts']>();
 const searchPlaces = vi.fn<AlertsLoaderDependencies['searchPlaces']>();

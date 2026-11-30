@@ -24,7 +24,8 @@ const mocks = {
 };
 
 import { VerifyEmailView } from './-auth.verify-email';
-import { Route, loadVerifyEmail } from './auth.verify-email';
+import { loadVerifyEmail } from './-auth.verify-email-loader';
+import { Route } from './auth.verify-email';
 
 import { m } from '@/paraglide/messages';
 

@@ -21,13 +21,14 @@
  */
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 
+import { m } from '../paraglide/messages';
 import { ManagePageView } from './-alerts.manage';
 import {
-  alertManageHead,
   createAlertManageLoader,
   type ManageSearch,
 } from './-alerts.manage-loader';
 
+import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
 
 export const Route = createFileRoute('/alerts/manage')({
@@ -38,8 +39,13 @@ export const Route = createFileRoute('/alerts/manage')({
     link: searchString(search.link),
   }),
   loaderDeps: ({ search }) => search,
-  loader: createAlertManageLoader(),
-  head: ({ loaderData }) => alertManageHead(loaderData),
+  loader: (ctx) => createAlertManageLoader()(ctx),
+  head: ({ loaderData }) => ({
+    meta: [
+      { title: headTitle(loaderData?.seo.boardName, m.alertsManage_title()) },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   component: ManagePage,
 });
 

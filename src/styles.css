@@ -7,6 +7,7 @@
 @source not '../docs';
 @source not '../scripts';
 @source not '../.agents';
+@source not '../.claude';
 @source not '../tools';
 @source not '../*.md';
 @source not '../**/*.test.*';

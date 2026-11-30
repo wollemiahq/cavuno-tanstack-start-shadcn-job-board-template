@@ -15,10 +15,14 @@ import {
   requireSessionMiddleware,
   type SessionContext,
 } from '../lib/session-middleware';
+import {
+  EMPTY_GRANT,
+  type TalentAccessGrant,
+} from '../lib/talent-access-empty';
 import { gatedRead } from './board-access';
 import { requireVerifiedBoardUser } from './me-verification';
 
-import type { TalentAccess } from '@cavuno/board';
+export { EMPTY_GRANT, type TalentAccessGrant };
 
 function authed(
   context: SessionContext & BoardAccessContext,
@@ -63,24 +67,10 @@ async function asResult<T>(
   }
 }
 
-export type TalentAccessGrant = TalentAccess;
 export type TalentAccessClaim = {
   object: 'talent_access_claim';
   assignmentId: string;
   alreadyClaimed: boolean;
-};
-
-export const EMPTY_GRANT: TalentAccessGrant = {
-  object: 'talent_access',
-  isEmployer: false,
-  paywallActive: false,
-  hasTalentAccess: false,
-  hasUnlimitedUnlocks: false,
-  accessModel: 'none',
-  companyId: null,
-  unlockCreditsRemaining: 0,
-  messageCreditsRemaining: 0,
-  hasUnlimitedMessages: false,
 };
 
 /** Viewer talent entitlement. Call from a signed-in session; 401/403 → empty. */

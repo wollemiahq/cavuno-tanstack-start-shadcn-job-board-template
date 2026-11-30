@@ -15,7 +15,6 @@ import { getPrimaryBoard } from '../lib/board';
 import { readPrimaryPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
 import { resolveHomeCopy } from '../server/home-copy';
-import { llmsTxtBody, llmsTxtResponse } from '../server/llms-txt';
 
 const LEGAL_PAGES = [
   ['privacy-policy', BOARD_PATHS.privacyPolicy],
@@ -40,6 +39,7 @@ async function handle(request: Request): Promise<Response> {
       talentCount: null,
     }).metaDescription ||
     m.footer_defaultDescription({ board_name: context.name });
+  const { llmsTxtBody, llmsTxtResponse } = await import('../server/llms-txt');
   const body = llmsTxtBody({
     origin,
     boardName: context.name,

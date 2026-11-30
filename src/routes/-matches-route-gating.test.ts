@@ -6,7 +6,10 @@ import {
 } from '@tanstack/react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createMatchesLoader, type MatchesLoaderDependencies } from './matches';
+import {
+  createMatchesLoader,
+  type MatchesLoaderDependencies,
+} from './-matches-loader';
 
 const getBoardContext = vi.fn<MatchesLoaderDependencies['getBoardContext']>();
 const getRecommendedJobs =

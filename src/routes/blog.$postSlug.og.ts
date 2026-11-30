@@ -19,7 +19,6 @@ import { readBoardContext } from '../lib/board-context-cache';
 import { loadOgFont, ogFontStack } from '../lib/og-font';
 import { ogNotFoundResponse, ogUnavailableResponse } from '../lib/og-http';
 import { ogImageSrc } from '../lib/og-image';
-import { renderOgPng } from '../lib/og-render';
 import { OG_META_SEPARATOR, ogSubsetText } from '../lib/og-text';
 import { ogThemeTokens } from '../lib/og-theme';
 import { m } from '../paraglide/messages';
@@ -116,6 +115,7 @@ async function renderBlogOg(post: Post): Promise<Response> {
   );
   const font = await loadOgFont(text, undefined, language);
 
+  const { renderOgPng } = await import('../lib/og-render');
   return renderOgPng(
     buildBlogOgHtml({
       ...card,

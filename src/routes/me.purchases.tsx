@@ -4,13 +4,15 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
+import { m } from '../paraglide/messages';
 import { PurchasesPageView } from './-me.purchases';
-import { createPurchasesLoader, purchasesHead } from './-me.purchases-loader';
+import { createPurchasesLoader } from './-me.purchases-loader';
 
 import {
   CandidateRouteErrorPage,
   CandidateRoutePendingPage,
 } from '@/components/candidate-route-state';
+import { headTitle } from '@/lib/page-title';
 
 export const cavunoPage = 'mePurchases';
 
@@ -18,8 +20,13 @@ export const Route = createFileRoute('/me/purchases')({
   staticData: { ownsMain: true },
   pendingComponent: CandidateRoutePendingPage,
   errorComponent: CandidateRouteErrorPage,
-  loader: createPurchasesLoader(),
-  head: ({ loaderData }) => purchasesHead(loaderData),
+  loader: () => createPurchasesLoader()(),
+  head: ({ loaderData }) => ({
+    meta: [
+      { title: headTitle(loaderData?.seo.boardName, m.mePurchases_title()) },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   component: PurchasesPage,
 });
 

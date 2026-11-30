@@ -10,7 +10,6 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
-import { applyCopy } from '@/copy-groups/apply';
 import {
   authHeaders,
   getBoard,
@@ -25,22 +24,9 @@ import {
   serializeSessionForSource,
 } from '@/lib/data-source.server';
 import { decideSession } from '@/lib/session-middleware';
-import {
-  applyJobSlug,
-  applyJsonGateway,
-  applyGetRedirect,
-  applyJsonRedirect,
-  applySessionKey,
-  createApplyIntent,
-  gatewayLocation,
-  gatewayRedirect,
-  isSameOriginApplyRequest,
-  ordinaryFallbackRedirect,
-  wantsApplyJson,
-  withApplyCookies,
-} from '@/server/apply-intent';
 
-function applyErrorResponse(status: 400 | 503): Response {
+async function applyErrorResponse(status: 400 | 503): Promise<Response> {
+  const { applyCopy } = await import('@/copy-groups/apply');
   return new Response(applyCopy().applicationSubmitError, {
     status,
     headers: {
@@ -54,15 +40,29 @@ function applyErrorResponse(status: 400 | 503): Response {
 export const Route = createFileRoute('/apply')({
   server: {
     handlers: {
-      GET: () => applyGetRedirect(),
+      GET: async () =>
+        (await import('@/server/apply-intent')).applyGetRedirect(),
       POST: async ({ request }) => {
+        const {
+          applyJobSlug,
+          applyJsonGateway,
+          applyJsonRedirect,
+          applySessionKey,
+          createApplyIntent,
+          gatewayLocation,
+          gatewayRedirect,
+          isSameOriginApplyRequest,
+          ordinaryFallbackRedirect,
+          wantsApplyJson,
+          withApplyCookies,
+        } = await import('@/server/apply-intent');
         const wantsJson = wantsApplyJson(request);
         if (!isSameOriginApplyRequest(request)) {
-          return applyErrorResponse(400);
+          return await applyErrorResponse(400);
         }
         const jobSlug = await applyJobSlug(request);
         if (!jobSlug) {
-          return applyErrorResponse(400);
+          return await applyErrorResponse(400);
         }
 
         const cookieHeader = request.headers.get('cookie');
@@ -114,7 +114,7 @@ export const Route = createFileRoute('/apply')({
               headers: withApplyGatewayCapability(headers),
             });
           } catch {
-            return withApplyCookies(applyErrorResponse(503), cookies);
+            return withApplyCookies(await applyErrorResponse(503), cookies);
           }
           const fallback = ordinaryFallbackRedirect({
             isSponsored: job.isSponsored,
@@ -130,7 +130,7 @@ export const Route = createFileRoute('/apply')({
             }
             return withApplyCookies(fallback, cookies);
           }
-          return withApplyCookies(applyErrorResponse(503), cookies);
+          return withApplyCookies(await applyErrorResponse(503), cookies);
         }
       },
     },
