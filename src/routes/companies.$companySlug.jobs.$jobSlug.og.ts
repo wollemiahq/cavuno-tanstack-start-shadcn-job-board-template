@@ -8,7 +8,6 @@ import { buildJobOgHtml } from '../lib/job-og';
 import { loadOgFont, ogFontStack } from '../lib/og-font';
 import { ogNotFoundResponse, ogUnavailableResponse } from '../lib/og-http';
 import { ogImageSrc } from '../lib/og-image';
-import { renderOgPng } from '../lib/og-render';
 import { ogSubsetText, truncateOgTitle } from '../lib/og-text';
 import { readPublicOrigin } from '../lib/public-origin';
 
@@ -107,5 +106,6 @@ async function renderJobOg(job: Job): Promise<Response> {
     fontFamily: ogFontStack(font),
   });
 
+  const { renderOgPng } = await import('../lib/og-render');
   return renderOgPng(html, font);
 }

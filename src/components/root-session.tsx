@@ -14,15 +14,18 @@ import {
 import { parseDataSourceCookie } from '../lib/data-source';
 import { clearSelectedJobCache } from '../lib/selected-job-cache';
 import { hasSignedInHintCookie } from '../lib/signed-in-hint';
-import { listCompanies } from '../server/employers';
+import {
+  EMPTY_GRANT,
+  type TalentAccessGrant,
+} from '../lib/talent-access-empty';
 import {
   getRootSessionBootstrap,
   getRootSessionEntitlements,
   getRootSessionShellData,
   resolveRootHasAccessGrant,
 } from '../server/root-shell';
-import { EMPTY_GRANT, type TalentAccessGrant } from '../server/talent-access';
 
+import type { listCompanies } from '../server/employers';
 import type { BoardUser, CompanyMembership } from '@cavuno/board';
 
 const EMPTY_TALENT_ACCESS: TalentAccessGrant = EMPTY_GRANT;
@@ -102,7 +105,6 @@ const rootSessionDependencies: RootSessionDependencies = {
   getBootstrap: getRootSessionBootstrap,
   getSessionShell: getRootSessionShellData,
   getEntitlements: getRootSessionEntitlements,
-  getCompanies: listCompanies,
   resolveHasAccessGrant: resolveRootHasAccessGrant,
   shouldBootstrap: defaultShouldBootstrap,
 };

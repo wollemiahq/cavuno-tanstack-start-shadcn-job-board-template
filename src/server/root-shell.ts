@@ -18,6 +18,7 @@ import {
 } from '../lib/data-source.server';
 import { getServerEnv } from '../lib/env';
 import { resolveSubscriptionEntryVisible } from '../lib/subscription-entry';
+import { EMPTY_GRANT } from '../lib/talent-access-empty';
 import { getContactForRoot } from './contact';
 import { resolvePreviewStateForViewer } from './preview';
 import {
@@ -28,7 +29,6 @@ import {
   getStaleBoardContext,
   getTipLinkFallback,
 } from './queries';
-import { EMPTY_GRANT } from './talent-access';
 
 /**
  * Public root shell only — board identity, SEO, footer gates.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadMagicLink } from './auth.magic-link';
+import { loadMagicLink } from './-auth.magic-link-loader';
 
 describe('authentication completion GET', () => {
   it('prepares confirmation without exchanging a token or creating a session', async () => {

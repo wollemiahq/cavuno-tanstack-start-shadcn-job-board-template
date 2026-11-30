@@ -1,5 +1,4 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
-import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { devtools } from '@tanstack/devtools-vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -16,10 +15,11 @@ import { shellEntryAfterStylesPlugin } from './scripts/shell-entry-after-styles-
 import { tailwindUnusedKitPlugin } from './scripts/tailwind-unused-kit-plugin.mjs';
 import { urlWordsPlugin } from './scripts/url-words-plugin.mjs';
 
+import type { paraglideVitePlugin as ParaglideVitePlugin } from '@inlang/paraglide-js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OxlintConfig } from 'oxlint';
-import type { ConfigEnv, Plugin } from 'vite';
+import type { ConfigEnv, Plugin, ResolvedConfig } from 'vite';
 
 /**
  * Tool state kept inside the project root that is not part of the app.
@@ -187,9 +187,16 @@ const PARAGLIDE_OUTDIR = './src/paraglide';
  * recognisable `pathPattern` catalog — settings.json itself, en.json, a
  * brand-new locale file — still falls through to the real hook.
  */
-type ParaglidePlugin = ReturnType<typeof paraglideVitePlugin>;
+type ParaglidePlugin = ReturnType<typeof ParaglideVitePlugin>;
+// Paraglide 2.25 made `outdir` optional; this config always passes one.
+type ParaglideOptions = Parameters<typeof ParaglideVitePlugin>[0] & {
+  outdir: string;
+};
+type ParaglideCompileOptions = Required<
+  Pick<ParaglideOptions, 'outputStructure' | 'strategy' | 'isServer'>
+>;
 
-function paraglideEnabledLocalesOnly(plugin: ParaglidePlugin): ParaglidePlugin {
+function createDisabledLocaleFilter(): (id: string) => boolean {
   const settingsPath = resolve(
     import.meta.dirname,
     INLANG_PROJECT,
@@ -207,12 +214,12 @@ function paraglideEnabledLocalesOnly(plugin: ParaglidePlugin): ParaglidePlugin {
   // rather than silently dropping events.
   const segments = pathPattern?.split('{locale}');
   if (segments === undefined || segments.length !== 2) {
-    return plugin;
+    return () => false;
   }
   const prefix = segments[0];
   const suffix = segments[1];
   if (prefix === undefined || suffix === undefined) {
-    return plugin;
+    return () => false;
   }
   // `resolve` drops a trailing separator, so resolve a dummy leaf and cut it.
   const absolutePrefix = resolve(import.meta.dirname, `${prefix}x`).slice(
@@ -220,76 +227,38 @@ function paraglideEnabledLocalesOnly(plugin: ParaglidePlugin): ParaglidePlugin {
     -1,
   );
 
-  function normalize(id: string): string {
-    return id.replaceAll('\\', '/');
-  }
-
-  function localeOf(id: string): string | undefined {
-    const path = normalize(id);
+  return (id: string) => {
+    const path = id.replaceAll('\\', '/');
     if (!path.startsWith(absolutePrefix) || !path.endsWith(suffix)) {
-      return undefined;
+      return false;
     }
     const locale = path.slice(
       absolutePrefix.length,
       path.length - suffix.length,
     );
-    return locale.length > 0 && !locale.includes('/') ? locale : undefined;
-  }
-
-  function wrap(one: Plugin): Plugin {
-    const changed = one.watchChange;
-    if (changed === undefined) {
-      return one;
-    }
-    const handler = changed instanceof Function ? changed : changed.handler;
-    return {
-      ...one,
-      watchChange(
-        this: ThisParameterType<typeof handler>,
-        ...args: Parameters<typeof handler>
-      ) {
-        const locale = localeOf(args[0]);
-        if (locale !== undefined && !enabled.has(locale)) {
-          return;
-        }
-        return handler.apply(this, args);
-      },
-    };
-  }
-
-  return Array.isArray(plugin) ? plugin.map(wrap) : wrap(plugin);
+    return locale.length > 0 && !locale.includes('/') && !enabled.has(locale);
+  };
 }
 
 /**
- * Skip the plugin's startup compile when `gen:paraglide` already compiled
- * these exact inputs with these exact options (scripts/paraglide-dev-stamp.mjs).
+ * Lazily load `@inlang/paraglide-js` and skip its startup compile in `serve`
+ * when `gen:paraglide` already compiled these exact inputs with these exact
+ * options (scripts/paraglide-dev-stamp.mjs).
  *
- * The builder runs `gen:paraglide` before every `vp dev`, and the plugin then
- * compiled the same project again: about two seconds of every boot. A
- * missing or stale stamp compiles as before.
- *
- * A skipped start has not read the inlang project, so the plugin's own
- * `watchChange` would ignore catalog edits. The first change under the
- * project or messages directory therefore runs the real startup compile,
- * which compiles the edit and hands watching back to the plugin.
+ * The builder runs `gen:paraglide` (or restores its cache) before every
+ * `vp dev`, so skipping both the startup compile and the eager
+ * `@inlang/paraglide-js` module load trims cold boot without changing dev
+ * watching: the first edit to an enabled catalog under `project.inlang/` or
+ * `messages/` dynamically imports the plugin, runs its startup compile, and
+ * hands subsequent `watchChange` events to it. Disabled-locale catalogs are
+ * still ignored before the plugin is ever loaded.
  */
-// Paraglide 2.25 made `outdir` optional; this config always passes one.
-type ParaglideOptions = Parameters<typeof paraglideVitePlugin>[0] & {
-  outdir: string;
-};
-type ParaglideCompileOptions = Required<
-  Pick<ParaglideOptions, 'outputStructure' | 'strategy' | 'isServer'>
->;
-
-function paraglideSkipCompiledStart(
-  plugin: ParaglidePlugin,
+function paraglideLazyPlugin(
   options: ParaglideOptions,
-): ParaglidePlugin {
-  // The options the plugin was built with: the digest covers all but the
-  // paths, so an option `gen:paraglide` does not pass means a compile.
+  command: ConfigEnv['command'],
+): Plugin {
   const { project: inlangProject, outdir: outdirPath, ...compile } = options;
   const outdir = resolve(import.meta.dirname, outdirPath);
-  // Watch events arrive with forward slashes; compare like with like.
   const project = resolve(import.meta.dirname, inlangProject).replaceAll(
     '\\',
     '/',
@@ -298,83 +267,189 @@ function paraglideSkipCompiledStart(
     '\\',
     '/',
   );
-  function wrap(one: Plugin): Plugin {
-    const start = one.buildStart;
-    const changed = one.watchChange;
-    if (start === undefined || changed === undefined) {
-      return one;
+  const isDisabledLocale = createDisabledLocaleFilter();
+
+  let resolvedConfig: ResolvedConfig | undefined;
+  let loadedPlugins: Plugin[] | undefined;
+  let loadingPromise: Promise<Plugin[]> | undefined;
+
+  async function ensureLoaded(): Promise<Plugin[]> {
+    if (loadedPlugins !== undefined) {
+      return loadedPlugins;
     }
-    const startHandler = start instanceof Function ? start : start.handler;
-    const changeHandler =
-      changed instanceof Function ? changed : changed.handler;
-    // The arguments of a skipped start, kept for the compile the first
-    // catalog edit runs instead.
-    let skippedStart: Parameters<typeof startHandler> | undefined;
-    return {
-      ...one,
-      buildStart(
-        this: ThisParameterType<typeof startHandler>,
-        ...args: Parameters<typeof startHandler>
-      ) {
+    if (loadingPromise === undefined) {
+      loadingPromise = (async () => {
+        const { paraglideVitePlugin } = await import('@inlang/paraglide-js');
+        const created: ParaglidePlugin = paraglideVitePlugin({
+          ...options,
+          fs: paraglideBoundedFs,
+        });
+        const list = Array.isArray(created) ? created : [created];
+        for (const plugin of list) {
+          if (resolvedConfig !== undefined && plugin.configResolved) {
+            const hook =
+              plugin.configResolved instanceof Function
+                ? plugin.configResolved
+                : plugin.configResolved.handler;
+            await hook.call(
+              // SAFETY: `configResolved` in unplugin-paraglide-js reads only
+              // `config.root` and does not access Vite's minimal plugin context.
+              undefined as never,
+              resolvedConfig,
+            );
+          }
+        }
+        loadedPlugins = list;
+        return list;
+      })();
+    }
+    return loadingPromise;
+  }
+
+  type BuildStartHook = NonNullable<Plugin['buildStart']>;
+  type BuildStartFn = Exclude<BuildStartHook, { handler: Function }>;
+
+  let skippedStart:
+    | {
+        ctx: ThisParameterType<BuildStartFn>;
+        args: Parameters<BuildStartFn>;
+      }
+    | undefined;
+
+  async function runStart(
+    ctx: ThisParameterType<BuildStartFn>,
+    args: Parameters<BuildStartFn>,
+  ) {
+    const plugins = await ensureLoaded();
+    for (const plugin of plugins) {
+      const start = plugin.buildStart;
+      if (start === undefined) continue;
+      const handler = start instanceof Function ? start : start.handler;
+      await handler.apply(ctx, args);
+    }
+  }
+
+  return {
+    name: 'unplugin-paraglide-js',
+    enforce: 'pre',
+    configResolved(config) {
+      resolvedConfig = config;
+    },
+    async buildStart(...args) {
+      if (command === 'serve') {
         const stamp = readParaglideStamp(outdir);
         if (
           stamp !== null &&
           stamp === paraglideInputsDigest(inlangProject, compile)
         ) {
-          skippedStart = args;
+          skippedStart = { ctx: this, args };
           return;
         }
-        return startHandler.apply(this, args);
-      },
-      async watchChange(
-        this: ThisParameterType<typeof changeHandler>,
-        ...args: Parameters<typeof changeHandler>
+      }
+      await runStart(this, args);
+    },
+    async watchChange(...args) {
+      if (isDisabledLocale(args[0])) {
+        return;
+      }
+      const path = args[0].replaceAll('\\', '/');
+      if (
+        skippedStart !== undefined &&
+        (path.startsWith(`${project}/`) || path.startsWith(`${messages}/`))
       ) {
-        const path = args[0].replaceAll('\\', '/');
-        if (
-          skippedStart !== undefined &&
-          (path.startsWith(`${project}/`) || path.startsWith(`${messages}/`))
-        ) {
-          const startArgs = skippedStart;
-          skippedStart = undefined;
-          await startHandler.apply(this, startArgs);
-          return;
-        }
-        return changeHandler.apply(this, args);
-      },
-    };
-  }
-
-  return Array.isArray(plugin) ? plugin.map(wrap) : wrap(plugin);
+        const pending = skippedStart;
+        skippedStart = undefined;
+        await runStart(pending.ctx, pending.args);
+        return;
+      }
+      if (loadedPlugins === undefined) {
+        return;
+      }
+      for (const plugin of loadedPlugins) {
+        const changed = plugin.watchChange;
+        if (changed === undefined) continue;
+        const handler = changed instanceof Function ? changed : changed.handler;
+        await handler.apply(this, args);
+      }
+    },
+  };
 }
 
 /**
- * TanStack devtools' package tooling, which the hosted preview drops.
+ * Sub-plugins of `@tanstack/devtools-vite` retained in hosted preview.
  *
- * This plugin runs `pnpm outdated` at every dev-server start, which
- * fetches registry metadata for every dependency (and, under Vite+, the
- * pinned pnpm first). It also installs or bumps packages when asked. All
- * of it serves the Packages panel of the `TanStackDevtools` shell. This
- * app does not mount that shell, and nothing in the builder's sandbox
- * reads the result. Every preview boot still paid for it: a pnpm
- * download, about 80 registry requests, and a few seconds of CPU beside
- * the first render. Local `pnpm dev` keeps it.
+ * `@tanstack/devtools:inject-source` adds `data-tsd-source` (`file:line:col`)
+ * to rendered JSX elements, which Cavuno's preview bridge, visual element
+ * picker, and L5 direct-transform lane depend on.
+ * `@tanstack/devtools:remove-devtools-on-build` strips devtools in production
+ * builds.
+ *
+ * Every other sub-plugin (`custom-server` event bus on :4206,
+ * `event-client-setup` running `pnpm outdated`, `better-console-logs`,
+ * `console-pipe-transform`, and the unfiltered `inject-plugin` /
+ * `connection-injection` / `runtime-bridge` transform hooks) serves the
+ * `TanStackDevtools` browser shell, which this app does not mount.
+ * Local `pnpm dev` keeps the full plugin set untouched.
  */
-const DEVTOOLS_PACKAGE_TOOLS = '@tanstack/devtools:event-client-setup';
+const DEVTOOLS_HOSTED_PREVIEW_ALLOWLIST = new Set([
+  '@tanstack/devtools:inject-source',
+  '@tanstack/devtools:remove-devtools-on-build',
+]);
+
+/** Restrict `inject-source` to JSX/TSX modules in hosted preview so non-JSX
+ * files (Paraglide message catalogs, `src/lib/*.ts`, `src/server/*.ts`,
+ * `src/styles.css`, `routeTree.gen.ts`) skip the `oxc-parser` TSX AST pass. */
+function narrowInjectSourceToJsx(plugin: Plugin): Plugin {
+  if (
+    plugin.name !== '@tanstack/devtools:inject-source' ||
+    plugin.transform === undefined ||
+    plugin.transform instanceof Function
+  ) {
+    return plugin;
+  }
+  const existingFilter = plugin.transform.filter;
+  const existingId = existingFilter?.id;
+  const exclude =
+    existingId instanceof Object &&
+    !(existingId instanceof RegExp) &&
+    !Array.isArray(existingId) &&
+    'exclude' in existingId
+      ? existingId.exclude
+      : undefined;
+  const idFilter =
+    exclude !== undefined
+      ? { include: /\.[jt]sx(?:$|\?)/, exclude }
+      : { include: /\.[jt]sx(?:$|\?)/ };
+  return {
+    ...plugin,
+    transform: {
+      ...plugin.transform,
+      filter: {
+        ...existingFilter,
+        id: idFilter,
+      },
+    },
+  };
+}
 
 function devtoolsPlugins(): Plugin[] {
   const hostedPreview = process.env.CAVUNO_PREVIEW_PROXIED === '1';
-  const plugins = devtools({
-    // Console piping POSTs every browser console call to
-    // /__tsd/console-pipe on the dev server. Behind the hosted preview
-    // proxy nobody reads that terminal, and a failing pipe request looks
-    // like a page error. Local `pnpm dev` keeps it.
-    consolePiping: { enabled: !hostedPreview },
-  });
   if (!hostedPreview) {
-    return plugins;
+    return devtools({
+      consolePiping: { enabled: true },
+    });
   }
-  return plugins.filter((plugin) => plugin.name !== DEVTOOLS_PACKAGE_TOOLS);
+  const plugins = devtools({
+    // Behind the hosted preview proxy nobody reads the terminal console pipe,
+    // enhanced server logs, or the devtools event bus; keep only
+    // `inject-source` (`data-tsd-source`) and production build stripping.
+    consolePiping: { enabled: false },
+    enhancedLogs: { enabled: false },
+    eventBusConfig: { enabled: false },
+  });
+  return plugins
+    .filter((plugin) => DEVTOOLS_HOSTED_PREVIEW_ALLOWLIST.has(plugin.name))
+    .map(narrowInjectSourceToJsx);
 }
 
 function viteConfig(command: ConfigEnv['command']) {
@@ -409,11 +484,7 @@ function viteConfig(command: ConfigEnv['command']) {
     outdir: PARAGLIDE_OUTDIR,
     ...paraglideCompile,
   };
-  const paraglide = paraglideEnabledLocalesOnly(
-    // Outside `paraglideOptions`: those feed the dev stamp digest, and the
-    // fs does not change what is compiled.
-    paraglideVitePlugin({ ...paraglideOptions, fs: paraglideBoundedFs }),
-  );
+  const paraglide = paraglideLazyPlugin(paraglideOptions, command);
 
   return defineConfig({
     define: {
@@ -438,14 +509,12 @@ function viteConfig(command: ConfigEnv['command']) {
     server: devServer,
     // Boot time. The builder's readiness probe and a preview's first view
     // SSR `/` in workerd, whose module runner pulls the graph one import at
-    // a time; warming the SSR entry and the landing routes starts that work
-    // while Vite is still coming up. Measured on 4 CPUs (median of 3,
-    // 2026-09-23): first `/` render 18.1 s -> 17.6 s, inside the noise.
-    // `preTransformRequests` here reached 16.0 s but logs a false
-    // "Pre-transform error" for the Cloudflare plugin's compiled-wasm
-    // modules (the OG renderer) on every boot, which reads as a real error
-    // in the preview's logs. Client files are not warmed: on the same CPUs
-    // they delay the SSR render (20.2 s).
+    // a time; warming the SSR entry and landing route with
+    // `preTransformRequests: true` overlaps transform work with module-runner
+    // RPCs (the OG routes lazy-import `og-render.ts` / `@takumi-rs/wasm` so
+    // pre-transform never hits compiled-wasm modules on `/`). `jobs.index.tsx`
+    // is omitted so it does not compete for CPU during first `/` SSR. Client
+    // files are not warmed: on the same CPUs they delay the SSR render.
     environments: {
       client: {
         optimizeDeps: { entries: uiKitEntries },
@@ -454,12 +523,12 @@ function viteConfig(command: ConfigEnv['command']) {
       ssr: {
         optimizeDeps: { entries: uiKitEntries },
         dev: {
+          preTransformRequests: true,
           warmup: [
             './src/server.ts',
             './src/router.tsx',
             './src/routes/__root.tsx',
             './src/routes/index.tsx',
-            './src/routes/jobs.index.tsx',
           ],
         },
       },
@@ -484,9 +553,7 @@ function viteConfig(command: ConfigEnv['command']) {
       //
       // `build` is unaffected: the scanner is a dev-only optimization, and
       // the production build resolves through this plugin normally.
-      command === 'serve'
-        ? paraglideSkipCompiledStart(paraglide, paraglideOptions)
-        : paraglide,
+      paraglide,
       // Localized URL words for the compiled locales only.
       urlWordsPlugin(),
       devtoolsPlugins(),

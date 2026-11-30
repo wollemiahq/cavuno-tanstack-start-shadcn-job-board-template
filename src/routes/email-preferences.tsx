@@ -14,13 +14,14 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
+import { m } from '../paraglide/messages';
 import { EmailPreferencesPageView } from './-email-preferences';
 import {
   createEmailPreferencesLoader,
-  emailPreferencesHead,
   type EmailPreferencesSearch,
 } from './-email-preferences-loader';
 
+import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
 
 export const Route = createFileRoute('/email-preferences')({
@@ -30,12 +31,19 @@ export const Route = createFileRoute('/email-preferences')({
     person: searchString(search.person),
   }),
   loaderDeps: ({ search }) => ({ token: search.token, person: search.person }),
-  loader: createEmailPreferencesLoader(),
+  loader: (ctx) => createEmailPreferencesLoader()(ctx),
   // Changes are made on the page, so a cached load would show the
   // preferences from before them on Back.
   staleTime: 0,
   gcTime: 0,
-  head: ({ loaderData }) => emailPreferencesHead(loaderData),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: headTitle(loaderData?.seo.boardName, m.emailPreferences_title()),
+      },
+      { name: 'robots', content: 'noindex' },
+    ],
+  }),
   component: EmailPreferencesPage,
 });
 

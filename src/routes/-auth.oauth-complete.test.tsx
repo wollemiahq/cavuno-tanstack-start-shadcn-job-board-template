@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadOAuthComplete } from './auth.oauth-complete';
+import { loadOAuthComplete } from './-auth.oauth-complete-loader';
 
 describe('authentication completion GET', () => {
   it('prepares confirmation without exchanging a token or creating a session', async () => {
