@@ -4,6 +4,7 @@ import {
   loadShellEntryAfterStyles,
   wrapStartManifestModule,
 } from '../scripts/shell-entry-after-styles-plugin.mjs';
+import { readEarlyHintCssHrefs } from './lib/early-hints';
 
 /**
  * The client shell must not be discoverable by the preload scanner, or it
@@ -11,23 +12,43 @@ import {
  * on slow connections. Its route chunk preloads must stay.
  */
 
-const builtManifest = () => ({
+interface TestManifestRoute {
+  preloads?: (string | { href: string; crossOrigin?: string })[];
+  scripts?: {
+    attrs?: { type?: string; async?: boolean; src?: string };
+    children?: string;
+  }[];
+  css?: string[];
+}
+
+interface TestManifest {
   routes: {
-    __root__: {
-      preloads: ['/assets/index-abc.js', '/assets/shared-def.js'],
-      scripts: [
-        {
-          attrs: { type: 'module', async: true, src: '/assets/index-abc.js' },
-        },
-      ],
-      css: ['/assets/index-abc.css'],
+    __root__: TestManifestRoute;
+    '/blog/$postSlug': TestManifestRoute;
+  };
+}
+
+function builtManifest(): TestManifest {
+  return {
+    routes: {
+      __root__: {
+        preloads: ['/assets/index-abc.js', '/assets/shared-def.js'],
+        scripts: [
+          {
+            attrs: { type: 'module', async: true, src: '/assets/index-abc.js' },
+          },
+        ],
+        css: ['/assets/index-abc.css'],
+      },
+      '/blog/$postSlug': {
+        preloads: ['/assets/blog._postSlug-ghi.js'],
+      },
     },
-    '/blog/$postSlug': { preloads: ['/assets/blog._postSlug-ghi.js'] },
-  },
-});
+  };
+}
 
 describe('loadShellEntryAfterStyles', () => {
-  it('loads the entry from an inline script and drops its preload', () => {
+  it('loads the entry from an inline script, drops its preload, and defers route preloads behind CSS', () => {
     const manifest = loadShellEntryAfterStyles(builtManifest());
 
     expect(manifest.routes.__root__).toEqual({
@@ -35,9 +56,12 @@ describe('loadShellEntryAfterStyles', () => {
       scripts: [{ children: 'import("/assets/index-abc.js")' }],
       css: ['/assets/index-abc.css'],
     });
-    expect(manifest.routes['/blog/$postSlug']).toEqual(
-      builtManifest().routes['/blog/$postSlug'],
+    expect(manifest.routes['/blog/$postSlug'].preloads).toEqual([]);
+    expect(manifest.routes['/blog/$postSlug'].scripts).toHaveLength(1);
+    expect(manifest.routes['/blog/$postSlug'].scripts?.[0]?.children).toContain(
+      '/assets/blog._postSlug-ghi.js',
     );
+    expect(readEarlyHintCssHrefs()).toEqual(['/assets/index-abc.css']);
   });
 
   it('drops a preload given as a link object', () => {

@@ -1,28 +1,27 @@
 /**
- * Start the client shell's download once the stylesheet has loaded.
+ * Start the client shell and route modulepreloads once the stylesheet has loaded.
  *
- * TanStack Start puts the client entry in the page twice: a
- * `<link rel="modulepreload">` in the head and a
- * `<script type="module" async src>` in the body. The browser's preload
- * scanner finds both as soon as the HTML arrives, so the shell JS (about
- * 205 KiB gzip) downloads alongside the render-blocking CSS (about 36 KiB)
- * and the page's hero image. On a slow phone connection they share the
- * bandwidth: the CSS took 0.8 s instead of 0.2 s, and nothing paints until
- * it is in (blog post on a 1.6 Mbps, 150 ms, 4x CPU profile, 2026-10-15).
- * `fetchpriority="low"` did not help in that test: Chrome's throttling
- * divides bandwidth evenly between requests, and Chrome does not hold back
- * low-priority requests to HTTP/2 hosts.
+ * TanStack Start puts the client entry in the page twice (a `<link rel="modulepreload">`
+ * in `<head>` and `<script type="module" async src>` in `<body>`) plus up to ~70
+ * per-route `<link rel="modulepreload">` chunks in `<head>`. The browser's preload
+ * scanner discovers all of them as soon as HTML arrives, so 200+ KiB of shell JS
+ * and ~100 KiB of route chunks download alongside the render-blocking CSS (~29.5 KiB)
+ * and hero/cover LCP images. On Slow-4G (1.6 Mbps) they share the pipe and delay
+ * first paint significantly.
  *
- * The browser does wait for stylesheets before running a parser-inserted
- * inline classic script. So the entry becomes `<script>import("…")</script>`,
- * which the preload scanner cannot see and which runs as soon as the CSS
- * has loaded, and the entry's modulepreload is dropped. Route chunk
- * preloads stay: they are small, and without them the route's code would
- * only be requested after the shell runs.
+ * The browser waits for stylesheets before running parser-inserted inline classic
+ * scripts. So:
+ *   1. The root entry becomes `<script>import("…")</script>` and drops its preload.
+ *   2. Non-root route `preloads` move into a tiny inline classic `<script>` that
+ *      injects `<link rel="modulepreload">` tags as soon as the stylesheet finishes,
+ *      keeping parallel route-chunk fetching without stealing Slow-4G bandwidth
+ *      from CSS or LCP images before first paint.
+ *   3. Root CSS hrefs are recorded on `globalThis.__cavunoEarlyHintCss` so the
+ *      server entry can emit `Link: <…>; rel=preload; as=style` (HTTP 103 Early Hints).
  *
- * The change is made to Start's server manifest, not to the HTML, because
- * the client re-renders the body scripts from the dehydrated copy of that
- * manifest during hydration; both sides then render the same script.
+ * The change is made to Start's server manifest, not to the HTML, because the
+ * client re-renders the body scripts from the dehydrated copy of that manifest
+ * during hydration; both sides then render the same script.
  *
  * Production builds only. The dev server's entry is not in this manifest.
  */
@@ -31,14 +30,14 @@ const MANIFEST_MODULE_ID = '\0tanstack-start-manifest:v';
 const MANIFEST_EXPORT = 'export const tsrStartManifest = () =>';
 
 /**
- * Turn the root route's module entry scripts into inline loaders and drop
- * their modulepreloads. Any other shape is returned unchanged, so the page
- * loads as before.
+ * Turn the root route's module entry scripts into inline loaders, defer
+ * non-root route modulepreloads until after stylesheets load, and record
+ * root CSS hrefs for Early Hints. Any other shape is returned unchanged.
  *
  * Serialized into the server bundle with `Function.prototype.toString`, so
  * it must not use anything outside its own body.
  *
- * @template {{ routes: Record<string, { preloads?: unknown[]; scripts?: { attrs?: Record<string, unknown>; children?: string }[] }> }} M
+ * @template {{ routes: Record<string, { preloads?: unknown[]; css?: unknown[]; scripts?: { attrs?: Record<string, unknown>; children?: string }[] }> }} M
  * @param {M} manifest
  * @returns {M}
  */
@@ -58,34 +57,75 @@ export function loadShellEntryAfterStyles(manifest) {
     return { children: `import(${JSON.stringify(src)})` };
   });
   if (rootRoute === undefined || entries.length === 0) return manifest;
+
+  /** @param {unknown} item */
+  const hrefOf = (item) =>
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof
+    typeof item === 'string'
+      ? item
+      : (/** @type {{ href?: string } | null} */ (item)?.href ?? '');
+
+  /** @type {string[]} */
+  const cssHrefs = [];
+  for (const cssItem of rootRoute.css ?? []) {
+    const href = hrefOf(cssItem);
+    if (href.startsWith('/assets/') && href.endsWith('.css')) {
+      cssHrefs.push(href);
+    }
+  }
+  if (cssHrefs.length > 0) {
+    /** @type {{ __cavunoEarlyHintCss?: readonly string[] }} */ (
+      globalThis
+    ).__cavunoEarlyHintCss = cssHrefs;
+  }
+
+  /** @type {Record<string, typeof rootRoute>} */
+  const nextRoutes = {
+    __root__: {
+      ...rootRoute,
+      preloads: (rootRoute.preloads ?? []).filter(
+        (preload) => !entries.includes(hrefOf(preload)),
+      ),
+      scripts: nextScripts,
+    },
+  };
+
+  for (const [routeId, route] of Object.entries(manifest.routes)) {
+    if (routeId === '__root__') continue;
+    const preloads = route?.preloads;
+    if (!preloads || preloads.length === 0) {
+      nextRoutes[routeId] = route;
+      continue;
+    }
+    const hrefs = preloads
+      .map(hrefOf)
+      .filter((href) => href.length > 0 && !entries.includes(href));
+    if (hrefs.length === 0) {
+      nextRoutes[routeId] = { ...route, preloads: [] };
+      continue;
+    }
+    const preloadScript = {
+      children: `setTimeout(function(){var h=document.head;if(!h)return;var p=${JSON.stringify(hrefs)};for(var i=0;i<p.length;i++){var l=document.createElement("link");l.rel="modulepreload";l.href=p[i];h.appendChild(l)}},0)`,
+    };
+    nextRoutes[routeId] = {
+      ...route,
+      preloads: [],
+      scripts: [...(route.scripts ?? []), preloadScript],
+    };
+  }
+
   return {
     ...manifest,
-    routes: {
-      ...manifest.routes,
-      __root__: {
-        ...rootRoute,
-        preloads: (rootRoute.preloads ?? []).filter(
-          (preload) =>
-            !entries.includes(
-              // A preload is a URL, or `{ href, crossOrigin }` when an asset
-              // transform sets one.
-              // oxlint-disable-next-line anti-slop/no-runtime-typeof
-              typeof preload === 'string'
-                ? preload
-                : (/** @type {{ href?: string }} */ (preload).href ?? ''),
-            ),
-        ),
-        scripts: nextScripts,
-      },
-    },
+    routes: nextRoutes,
   };
 }
 
 /**
  * Rewrite the generated manifest module so its export goes through
- * `loadShellEntryAfterStyles`. Throws when the module no longer has the
- * shape this expects, so a TanStack Start upgrade that changes it fails the
- * build instead of silently restoring the old loading order.
+ * `loadShellEntryAfterStyles`, while keeping `baseStartManifest` exported
+ * for build-time bundle budget accounting. Throws when the module no longer
+ * has the shape this expects, so a TanStack Start upgrade that changes it
+ * fails the build instead of silently restoring the old loading order.
  *
  * @param {string} code
  * @returns {string}

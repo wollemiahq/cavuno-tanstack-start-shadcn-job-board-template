@@ -47,6 +47,7 @@ import {
 import { captureAuthFlow } from './lib/auth-flow';
 import { matchClientErrorIngest } from './lib/client-error-ingest';
 import { CLIENT_ERROR_PATH } from './lib/client-error-report';
+import { withEarlyHintsLinkHeader } from './lib/early-hints';
 import { getServerEnv } from './lib/env';
 import { LOCALE_HEADER } from './lib/locale-middleware';
 import { isMachinePath, stripLocalePrefix } from './lib/localized-path';
@@ -169,7 +170,7 @@ async function serve(
   );
   const response = withPublicHtmlCacheHeaders(
     request,
-    withBaselineSecurityHeaders(rendered, request),
+    withEarlyHintsLinkHeader(withBaselineSecurityHeaders(rendered, request)),
   );
   // Always a promise now, and one that never rejects — a cache the
   // runtime refuses must not turn a rendered page into an error.
