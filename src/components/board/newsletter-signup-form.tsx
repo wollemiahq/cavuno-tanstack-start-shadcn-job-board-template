@@ -10,8 +10,8 @@
  *   muted line saying what the person gets (sent as `consentText`, so it
  *   names the board), then the field.
  * - `inline` (blog index hero): just the field; the page introduces it, so
- *   `consentText` is a plain record of what happened that still names the
- *   board.
+ *   `consentText` records the words the page shows (board name, title,
+ *   description and the button).
  *
  * Feedback follows docs/patterns/form-feedback.md: while submitting, the
  * button is disabled with a Spinner; the outcome is a toast

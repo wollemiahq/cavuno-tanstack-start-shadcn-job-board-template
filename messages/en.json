@@ -3616,6 +3616,5 @@
   "newsletter_submitLabel": "Subscribe",
   "newsletter_subscribingLabel": "Subscribing…",
   "newsletter_submittedToast": "Check your inbox to confirm your subscription.",
-  "newsletter_submittedToastDescription": "We sent a link to {email}.",
-  "newsletter_indexConsentText": "Signed up on the {boardName} blog. Confirmed by email."
+  "newsletter_submittedToastDescription": "We sent a link to {email}."
 }
