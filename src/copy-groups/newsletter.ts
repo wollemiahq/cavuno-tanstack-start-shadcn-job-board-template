@@ -9,8 +9,12 @@ export function newsletterCopy(boardName: string) {
     title: m.newsletter_title(),
     /** The visible line under a heading, sent as `consentText`. */
     consentText: m.newsletter_consentText({ boardName }),
-    /** Sent as `consentText` where the page itself introduces the form. */
-    indexConsentText: m.newsletter_indexConsentText({ boardName }),
+    /**
+     * Sent as `consentText` from the blog index, which shows no consent line.
+     * The record is the page's own words, in order: the board name in the
+     * header, the page title and description, and the button pressed.
+     */
+    indexConsentText: `${boardName} ${m.blogIndex_title()}: ${m.blogIndex_subtitleText()} [${m.newsletter_submitLabel()}]`,
     emailLabel: m.newsletter_emailLabel(),
     emailPlaceholder: m.newsletter_emailPlaceholder(),
     submitLabel: m.newsletter_submitLabel(),

@@ -13,6 +13,7 @@ import { NewsletterSignupForm } from './newsletter-signup-form';
 
 import { newsletterCopy } from '@/copy-groups/newsletter';
 import { toastActionError, toastActionSuccess } from '@/lib/action-toast';
+import { m } from '@/paraglide/messages';
 
 vi.mock('@/lib/action-toast', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/action-toast')>()),
@@ -80,13 +81,26 @@ describe('NewsletterSignupForm', () => {
     expect(screen.getByRole('button')).toHaveTextContent(copy.subscribingLabel);
   });
 
-  it('shows no consent line inline, and still sends a consentText naming the board', () => {
+  it('shows no consent line inline, and records only words the index shows', () => {
     const onSubscribe = vi.fn(() => new Promise<never>(() => {}));
     renderForm(onSubscribe, { variant: 'inline', source: 'blog-index' });
 
     expect(screen.queryByText(copy.consentText)).toBeNull();
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(copy.indexConsentText).toContain(boardName);
+    // The board name (header), the page's title and description, and the
+    // button's own label; nothing the visitor didn't see.
+    const button = screen.getByRole('button').textContent!;
+    let rest = copy.indexConsentText;
+    for (const shown of [
+      boardName,
+      m.blogIndex_title(),
+      m.blogIndex_subtitleText(),
+      button,
+    ]) {
+      expect(rest).toContain(shown);
+      rest = rest.replace(shown, '');
+    }
+    expect(rest.replace(/[\s:[\]]/g, '')).toBe('');
     submit();
 
     expect(onSubscribe).toHaveBeenCalledWith(
