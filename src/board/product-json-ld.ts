@@ -1,3 +1,4 @@
+import { fromStripeAmount } from '@/lib/stripe-currency';
 /**
  * schema.org `Product` for a listed digital product page, mirroring the job
  * page's JobPosting: one `Offer` at the page URL (the price, or the minimum
@@ -45,7 +46,7 @@ export function productJsonLd(product: Product, url: string): ProductJsonLd {
     jsonLd.offers = {
       '@type': 'Offer',
       url,
-      price: (product.price.amountCents / 100).toFixed(2),
+      price: fromStripeAmount(product.price.amountCents, currency).toFixed(2),
       priceCurrency: currency.toUpperCase(),
       availability: product.soldOut
         ? 'https://schema.org/SoldOut'

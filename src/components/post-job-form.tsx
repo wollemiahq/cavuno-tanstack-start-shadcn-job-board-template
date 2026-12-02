@@ -115,6 +115,7 @@ import { PlaceTagsField } from '@/components/place-tags-field';
 import { boardErrorMessage } from '@/lib/board-error-message';
 import { enumLabel, salaryTimeframeLabel } from '@/lib/enum-labels';
 import { searchString } from '@/lib/pagination';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type { PublicBoard, RemotePermitTaxonomyEntry } from '@cavuno/board';
 
 const REMOTE_OPTIONS = ['remote', 'hybrid', 'on_site'] as const;
@@ -1270,7 +1271,7 @@ export function PostJobForm({
                     {price
                       ? formatPrice(
                           locale,
-                          price.amountCents / 100,
+                          fromStripeAmount(price.amountCents, price.currency),
                           price.currency,
                         )
                       : plan.kind === 'free'
