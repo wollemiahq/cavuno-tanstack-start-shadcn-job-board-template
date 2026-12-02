@@ -1,3 +1,4 @@
+import { fromStripeAmount } from '@/lib/stripe-currency';
 /**
  * Display values for digital products: prices, file sizes, file-type chips
  * and star ratings. Pure functions over the Board API wire shapes so the
@@ -16,13 +17,14 @@ export function formatMoney(
   amountCents: number,
   currency: string,
 ): string {
-  const whole = amountCents % 100 === 0;
+  const amount = fromStripeAmount(amountCents, currency);
+  const whole = Number.isInteger(amount);
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(amountCents / 100);
+  }).format(amount);
 }
 
 /** Exact amount with cents, for receipts and order summaries. */
@@ -34,7 +36,7 @@ export function formatMoneyExact(
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
+  }).format(fromStripeAmount(amountCents, currency));
 }
 
 /**
@@ -51,8 +53,7 @@ export function moneyParts(
     style: 'currency',
     currency: currency.toUpperCase(),
   });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  const parts = format.formatToParts(amountCents / 10 ** digits);
+  const parts = format.formatToParts(fromStripeAmount(amountCents, currency));
   const result = { before: '', whole: '', fraction: '', after: '' };
   let seenNumber = false;
   for (const part of parts) {

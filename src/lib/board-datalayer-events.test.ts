@@ -87,7 +87,7 @@ describe('board-datalayer-events', () => {
         fallbackMethod: 'google',
       }),
     ).toBe(
-      `${localizePath('/auth/verify-email-required')}?returnTo=${encodeURIComponent(localizePath('/jobs?q=design'))}&cavuno_auth=sign_up&cavuno_auth_method=linkedin`,
+      `${localizePath('/auth/verify-email-required')}?returnTo=${encodeURIComponent(localizePath('/jobs?q=design'))}&cavuno_auth=sign_up&cavuno_auth_method=linkedin&cavuno_auth_account_type=candidate`,
     );
   });
 
@@ -110,7 +110,7 @@ describe('board-datalayer-events', () => {
         { isNewUser: true, fallbackMethod: 'google' },
       ),
     ).toBe(
-      `${localizePath('/auth/verify-email-required')}?returnTo=${encodeURIComponent(localizePath('/account'))}&cavuno_auth=sign_up&cavuno_auth_method=google`,
+      `${localizePath('/auth/verify-email-required')}?returnTo=${encodeURIComponent(localizePath('/account'))}&cavuno_auth=sign_up&cavuno_auth_method=google&cavuno_auth_account_type=candidate`,
     );
   });
 
@@ -121,7 +121,7 @@ describe('board-datalayer-events', () => {
         fallbackMethod: 'google',
       }),
     ).toBe(
-      '/employers/dashboard?cavuno_auth=sign_up&cavuno_auth_method=google',
+      '/employers/dashboard?cavuno_auth=sign_up&cavuno_auth_method=google&cavuno_auth_account_type=employer',
     );
     expect(
       resolvePostAuthConversionRedirect('/de/employers/dashboard', {
@@ -129,14 +129,16 @@ describe('board-datalayer-events', () => {
         fallbackMethod: 'google',
       }),
     ).toBe(
-      '/de/employers/dashboard?cavuno_auth=sign_up&cavuno_auth_method=google',
+      '/de/employers/dashboard?cavuno_auth=sign_up&cavuno_auth_method=google&cavuno_auth_account_type=employer',
     );
     expect(
       resolvePostAuthConversionRedirect('/de/account/connect', {
         isNewUser: true,
         fallbackMethod: 'google',
       }),
-    ).toBe('/de/account/connect?cavuno_auth=sign_up&cavuno_auth_method=google');
+    ).toBe(
+      '/de/account/connect?cavuno_auth=sign_up&cavuno_auth_method=google&cavuno_auth_account_type=employer',
+    );
   });
 
   it('strips auth conversion params from search', () => {

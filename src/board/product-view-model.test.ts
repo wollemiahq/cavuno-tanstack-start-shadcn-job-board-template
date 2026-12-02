@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatMoney,
+  formatMoneyExact,
   moneyParts,
   productFactRows,
   ratingHistogramRows,
@@ -117,5 +119,23 @@ describe('moneyParts', () => {
       fraction: '',
       after: '',
     });
+    // ISK is whole, but Stripe counts it in hundredths: 50000 is 500 kr.
+    expect(moneyParts('en-US', 50_000, 'isk').whole).toBe('500');
+  });
+});
+
+describe('formatMoney', () => {
+  // Stripe amounts are in each currency's smallest unit, which is not
+  // always cents (Intl output normalised to plain spaces).
+  const show = (text: string) => text.replace(/\s+/gu, ' ');
+
+  it('reads the amount in the currency’s own unit', () => {
+    expect(show(formatMoney('en-US', 4_900, 'usd'))).toBe('$49');
+    expect(show(formatMoney('en-US', 1_425, 'usd'))).toBe('$14.25');
+    expect(show(formatMoney('en-US', 5_000, 'jpy'))).toBe('¥5,000');
+    expect(show(formatMoney('en-US', 5_120, 'kwd'))).toBe('KWD 5.12');
+    expect(show(formatMoney('en-US', 500, 'isk'))).toBe('ISK 5');
+    expect(show(formatMoneyExact('en-US', 5_000, 'jpy'))).toBe('¥5,000');
+    expect(show(formatMoneyExact('en-US', 5_120, 'kwd'))).toBe('KWD 5.120');
   });
 });
