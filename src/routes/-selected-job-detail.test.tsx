@@ -89,6 +89,7 @@ const board = {
   },
   primaryDomain: 'jobs.example',
   showCavunoBranding: false,
+  contentVersion: null,
   customFields: { job: [], jobCollections: [] },
   forms: { job: [], company: [], talent: [] },
   features: {
@@ -101,6 +102,7 @@ const board = {
     talentDirectory: 'public',
     registrationWall: false,
     passwordProtected: false,
+    offline: false,
     publicJobSubmission: false,
     candidatePaywall: false,
     impressum: false,
