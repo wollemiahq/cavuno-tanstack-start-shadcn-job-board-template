@@ -1,4 +1,4 @@
-import { fromStripeAmount } from '@/lib/stripe-currency';
+import { fromStripeAmount, toStripeAmount } from '@/lib/stripe-currency';
 /**
  * Display values for digital products: prices, file sizes, file-type chips
  * and star ratings. Pure functions over the Board API wire shapes so the
@@ -109,11 +109,15 @@ export function minimumAmountCents(price: ProductPrice): number {
     : price.amountCents;
 }
 
-/** Whole currency units the buyer typed ("12", "12.50", "12,50") → cents. */
-export function parseAmountCents(input: string): number | null {
-  const normalized = input.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100);
+/**
+ * The amount the buyer typed, in the currency's normal units ("12", "12.50",
+ * "12,50") → Stripe's unit for it, the same unit `formatMoney` reads.
+ */
+export function parseAmountCents(
+  input: string,
+  currency: string,
+): number | null {
+  return toStripeAmount(input, currency);
 }
 
 /** `12.4 MB` in the viewer's locale; null when the size is unknown. */

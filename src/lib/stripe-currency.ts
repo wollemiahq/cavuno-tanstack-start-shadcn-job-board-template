@@ -45,3 +45,24 @@ export function stripeMinorUnitDigits(currency: string): 0 | 2 | 3 {
 export function fromStripeAmount(amount: number, currency: string): number {
   return amount / 10 ** stripeMinorUnitDigits(currency);
 }
+
+/** Whole currencies Stripe still counts in hundredths: 5 ISK is `500`. */
+const WHOLE_CURRENCIES_IN_HUNDREDTHS = new Set(['isk', 'ugx']);
+
+/**
+ * An amount a person typed ("12", "12.50", "12,50") → Stripe's unit for the
+ * currency; null when it is not a number or has more decimals than the
+ * currency allows (none for JPY or ISK, two otherwise, since Stripe needs a
+ * three-decimal currency's last digit to be 0).
+ */
+export function toStripeAmount(input: string, currency: string): number | null {
+  const normalized = input.trim().replace(/\s/g, '').replace(',', '.');
+  const digits = stripeMinorUnitDigits(currency);
+  const typedDecimals =
+    digits === 0 || WHOLE_CURRENCIES_IN_HUNDREDTHS.has(currency.toLowerCase())
+      ? 0
+      : 2;
+  const pattern = typedDecimals === 0 ? /^\d+$/ : /^\d+(\.\d{1,2})?$/;
+  if (!pattern.test(normalized)) return null;
+  return Math.round(Number(normalized) * 10 ** digits);
+}

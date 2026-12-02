@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BoardConversionAnalyticsProvider } from '@/components/board-conversion-analytics';
@@ -47,6 +47,9 @@ function captureDataLayer(): unknown[] {
   });
   return pushes;
 }
+
+/** Let the tracker's awaited read settle, so a push it would make has happened. */
+const settle = () => act(async () => {});
 
 function renderTracker(
   action: GetJobPostingCheckoutAction,
@@ -102,6 +105,7 @@ describe('JobPostPurchaseTracker', () => {
     cleanup();
     renderTracker(action);
     await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    await settle();
     expect(pushes).toHaveLength(2);
   });
 
@@ -132,6 +136,7 @@ describe('JobPostPurchaseTracker', () => {
       expect(processing).toHaveBeenCalledTimes(1);
       expect(unknown).toHaveBeenCalledTimes(1);
     });
+    await settle();
     expect(pushes).toEqual([]);
   });
 });

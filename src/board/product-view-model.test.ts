@@ -4,6 +4,7 @@ import {
   formatMoney,
   formatMoneyExact,
   moneyParts,
+  parseAmountCents,
   productFactRows,
   ratingHistogramRows,
 } from './product-view-model';
@@ -137,5 +138,18 @@ describe('formatMoney', () => {
     expect(show(formatMoney('en-US', 500, 'isk'))).toBe('ISK 5');
     expect(show(formatMoneyExact('en-US', 5_000, 'jpy'))).toBe('¥5,000');
     expect(show(formatMoneyExact('en-US', 5_120, 'kwd'))).toBe('KWD 5.120');
+  });
+});
+
+describe('parseAmountCents', () => {
+  // What the buyer types is in the same units formatMoney shows, so a
+  // JPY buyer who types the shown minimum of ¥500 is charged ¥500.
+  it('reads a typed amount in the currency’s own unit', () => {
+    expect(parseAmountCents('12,50', 'usd')).toBe(1_250);
+    expect(parseAmountCents('500', 'jpy')).toBe(500);
+    expect(parseAmountCents('5.12', 'kwd')).toBe(5_120);
+    expect(parseAmountCents('5', 'isk')).toBe(500);
+    expect(parseAmountCents('5.5', 'jpy')).toBeNull();
+    expect(parseAmountCents('12.505', 'usd')).toBeNull();
   });
 });
