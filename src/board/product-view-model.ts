@@ -1,9 +1,10 @@
-import { fromStripeAmount, toStripeAmount } from '@/lib/stripe-currency';
 /**
  * Display values for digital products: prices, file sizes, file-type chips
  * and star ratings. Pure functions over the Board API wire shapes so the
  * listing, product page, download page and library word them the same way.
  */
+
+import { fromStripeAmount, toStripeAmount } from '@/lib/stripe-currency';
 import type {
   BoardUser,
   Product,
