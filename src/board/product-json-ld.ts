@@ -1,10 +1,11 @@
-import { fromStripeAmount } from '@/lib/stripe-currency';
 /**
  * schema.org `Product` for a listed digital product page, mirroring the job
  * page's JobPosting: one `Offer` at the page URL (the price, or the minimum
  * for pay what you want) and an `AggregateRating` only when buyers have
  * actually rated it. A free product has no currency, so it carries no Offer.
  */
+
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type { Product } from '@cavuno/board';
 
 export type ProductJsonLd = {

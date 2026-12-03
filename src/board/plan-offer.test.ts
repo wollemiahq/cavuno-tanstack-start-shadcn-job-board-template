@@ -34,5 +34,14 @@ describe('formatPlanPrice', () => {
         }),
       ),
     ).toBe('¥5,000');
+    expect(
+      show(
+        formatPlanPrice({
+          currency: 'kwd',
+          amountCents: 5_120,
+          stripePriceId: null,
+        }),
+      ),
+    ).toBe('KWD 5.12');
   });
 });
