@@ -4,6 +4,8 @@
  * for pay what you want) and an `AggregateRating` only when buyers have
  * actually rated it. A free product has no currency, so it carries no Offer.
  */
+
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type { Product } from '@cavuno/board';
 
 export type ProductJsonLd = {
@@ -45,7 +47,7 @@ export function productJsonLd(product: Product, url: string): ProductJsonLd {
     jsonLd.offers = {
       '@type': 'Offer',
       url,
-      price: (product.price.amountCents / 100).toFixed(2),
+      price: fromStripeAmount(product.price.amountCents, currency).toFixed(2),
       priceCurrency: currency.toUpperCase(),
       availability: product.soldOut
         ? 'https://schema.org/SoldOut'

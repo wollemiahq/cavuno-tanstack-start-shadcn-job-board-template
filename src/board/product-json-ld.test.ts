@@ -55,6 +55,16 @@ describe('productJsonLd', () => {
     ).toBe('https://schema.org/SoldOut');
   });
 
+  it('prices the offer in the currency’s own unit, not hundredths', () => {
+    const yen = product({
+      price: { kind: 'fixed', currency: 'jpy', amountCents: 5_000 },
+    });
+    expect(productJsonLd(yen, URL).offers).toMatchObject({
+      price: '5000.00',
+      priceCurrency: 'JPY',
+    });
+  });
+
   it('uses the cover (first) image, and none without images', () => {
     const gallery = product({
       images: ['https://cdn.example/cover.png', 'https://cdn.example/2.png'],
