@@ -20,13 +20,13 @@ import { renderRouted } from '@/test/render-routed';
 afterEach(cleanup);
 
 describe('post checkout outcome screens', () => {
-  it('tells a paid buyer the payment landed and links onward to the board', async () => {
+  it('tells a paid buyer the payment landed and offers to post another job', async () => {
     await renderRouted(<PostCheckoutSuccessView />);
     expect(screen.getByText(m.postCheckout_successTitle())).toBeInTheDocument();
     expect(screen.getByText(m.postCheckout_successBody())).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: m.postCheckout_browseJobsLabel() }),
-    ).toHaveAttribute('href', '/jobs');
+      screen.getByRole('link', { name: m.postCheckout_postAnotherLabel() }),
+    ).toHaveAttribute('href', '/post');
   });
 
   it('tells a cancelling buyer they were not charged and links back to the wizard', async () => {

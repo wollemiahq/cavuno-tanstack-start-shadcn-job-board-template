@@ -61,8 +61,8 @@ export function PostCheckoutSuccessView() {
       title={m.postCheckout_successTitle()}
       description={m.postCheckout_successBody()}
       action={
-        <Link to="/jobs" className={buttonVariants()}>
-          {m.postCheckout_browseJobsLabel()}
+        <Link to="/post" className={buttonVariants()}>
+          {m.postCheckout_postAnotherLabel()}
         </Link>
       }
     />
