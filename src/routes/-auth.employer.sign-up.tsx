@@ -140,7 +140,7 @@ export function EmployerSignUpView({
         successActionLabel: m.authEmployerSignUp_goToDashboardLabel(),
       }}
       marketingConsent={marketingConsent}
-      successHref={buildVerifyEmailRedirectPath(dashboard)}
+      successHref={buildVerifyEmailRedirectPath(dashboard, 'employer')}
       onSubmit={async (values) => {
         // Without a destination the emailed link keeps the platform's
         // employer landing; with one it returns through the dashboard too.

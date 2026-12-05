@@ -8,6 +8,7 @@ import {
   pushBoardDataLayerEvent,
   stripAuthConversionSearchParams,
   type BoardAuthEvent,
+  type SignUpDataLayerEvent,
   type BoardAuthMethod,
 } from '@/lib/board-datalayer-events';
 import {
@@ -28,11 +29,21 @@ export function BoardAuthConversionTracker() {
     const parsed = parseAuthConversionSearchParams(search);
     if (!parsed) return;
 
-    pushBoardConversionEvent(ctx.analytics, {
-      event: parsed.event,
-      method: parsed.method,
-      board_slug: ctx.boardSlug,
-    });
+    if (parsed.event === 'sign_up') {
+      const signUp: SignUpDataLayerEvent = {
+        event: 'sign_up',
+        method: parsed.method,
+        board_slug: ctx.boardSlug,
+      };
+      if (parsed.accountType) signUp.account_type = parsed.accountType;
+      pushBoardConversionEvent(ctx.analytics, signUp);
+    } else {
+      pushBoardConversionEvent(ctx.analytics, {
+        event: 'login',
+        method: parsed.method,
+        board_slug: ctx.boardSlug,
+      });
+    }
 
     const nextSearch = stripAuthConversionSearchParams(search);
     const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;

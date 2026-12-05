@@ -2,6 +2,7 @@ import {
   appendAuthConversionQuery,
   appendAuthIntentQuery,
   appendOAuthProviderHint,
+  type BoardAccountType,
 } from './board-datalayer-events';
 import { canonicalPathname, localizePath } from './localized-path';
 import { searchString } from './pagination';
@@ -58,11 +59,15 @@ export function candidateVerifyEmailHref<T>(value: T) {
 }
 
 /** Password sign-up success → verify-email with `cavuno_auth*` intact. */
-export function buildVerifyEmailRedirectPath<T>(value: T) {
+export function buildVerifyEmailRedirectPath<T>(
+  value: T,
+  accountType: BoardAccountType = 'candidate',
+) {
   return appendAuthConversionQuery(
     candidateVerifyEmailHref(value),
     'sign_up',
     'password',
+    accountType,
   );
 }
 

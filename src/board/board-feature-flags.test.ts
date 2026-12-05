@@ -31,6 +31,7 @@ function features(
     talentDirectory: 'public',
     registrationWall: false,
     passwordProtected: false,
+    offline: false,
     publicJobSubmission: true,
     candidatePaywall: false,
     impressum: false,

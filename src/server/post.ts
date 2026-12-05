@@ -27,6 +27,27 @@ export const getPostPlans = createServerFn({ method: 'GET' })
     }),
   );
 
+/**
+ * What became of a paid job post once Stripe returns the poster: the
+ * session id in the return URL is the bearer. `null` when the board has no
+ * such checkout (a stale or foreign link).
+ */
+export const getJobPostingCheckout = createServerFn({ method: 'GET' })
+  .validator((input: { sessionId: string }) => input)
+  .middleware([boardAccessMiddleware])
+  .handler(({ data, context }) =>
+    gatedRead(context, async (h) => {
+      try {
+        return await getBoard().jobPosting.getCheckout(data.sessionId, {
+          headers: h,
+        });
+      } catch (error) {
+        if (isBoardApiError(error) && error.status === 404) return null;
+        throw error;
+      }
+    }),
+  );
+
 /** The flat form fields the wizard collects. */
 export type SubmitJobInput = JobPostingFormInput;
 
