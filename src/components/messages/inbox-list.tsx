@@ -13,12 +13,19 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@/components/ui/item';
+import { confidentialCompanyLabel } from '@/lib/confidential-label';
 import { cn } from '@/lib/utils';
 import type { Conversation } from '@cavuno/board';
 
 function counterpartyLabel(conversation: Conversation) {
-  const { displayName, companyName } = conversation.counterparty;
-  return companyName ? `${displayName} · ${companyName}` : displayName;
+  const { displayName, companyName, isConfidential, confidentialAgencyName } =
+    conversation.counterparty;
+  const resolvedCompanyName = isConfidential
+    ? confidentialCompanyLabel(confidentialAgencyName)
+    : companyName;
+  return resolvedCompanyName
+    ? `${displayName} · ${resolvedCompanyName}`
+    : displayName;
 }
 
 function ConversationRow({

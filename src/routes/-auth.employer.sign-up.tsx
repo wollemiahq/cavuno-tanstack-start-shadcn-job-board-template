@@ -45,15 +45,17 @@ export async function loadEmployerSignUp(
       emailVerified?: boolean;
     } | null>;
   } = { getBoardContext, sessionUserOrNull },
+  accountType?: 'agency',
 ) {
   const [user, board] = await Promise.all([
     actions.sessionUserOrNull(),
     actions.getBoardContext(),
   ]);
   if (user?.role === 'employer') {
+    const dashboard = employerDashboardHref(undefined, accountType);
     const destination = user.emailVerified
-      ? '/employers/dashboard'
-      : '/auth/verify-email-required?returnTo=%2Femployers%2Fdashboard';
+      ? dashboard
+      : `/auth/verify-email-required?returnTo=${encodeURIComponent(dashboard)}`;
     redirectIfSignedIn(user, destination);
   }
   redirectIfSignedIn(user, '/');
@@ -78,6 +80,7 @@ export function EmployerSignUpUnavailable() {
 export function EmployerSignUpView({
   boardName,
   returnTo,
+  accountType,
   signUpEmployerAction,
   getOAuthAuthorizationUrlAction,
   invalidate,
@@ -90,6 +93,8 @@ export function EmployerSignUpView({
    * company to post for until they create or claim one there.
    */
   returnTo?: string;
+  /** Optional `?type=agency` deep-link pre-selecting recruitment agency setup. */
+  accountType?: 'agency';
   signUpEmployerAction: (input: {
     data: {
       email: string;
@@ -123,7 +128,10 @@ export function EmployerSignUpView({
     marketingConsent.privacyPolicyUrl = MARKETING_CONSENT.privacyPolicyUrl;
     marketingConsent.privacyLinkLabel = m.marketingConsent_privacyLinkLabel();
   }
-  const dashboard = employerDashboardHref(returnTo);
+  const dashboard = employerDashboardHref(returnTo, accountType);
+  const forwardDashboardReturnTo = Boolean(
+    returnTo || accountType === 'agency',
+  );
 
   return (
     <RegistrationPage
@@ -143,9 +151,10 @@ export function EmployerSignUpView({
       successHref={buildVerifyEmailRedirectPath(dashboard)}
       onSubmit={async (values) => {
         // Without a destination the emailed link keeps the platform's
-        // employer landing; with one it returns through the dashboard too.
+        // employer landing; with one (or `?type=agency`) it returns through
+        // the dashboard too.
         const result = await signUpEmployerAction({
-          data: returnTo
+          data: forwardDashboardReturnTo
             ? { ...values, returnTo: verificationEmailReturnTo(dashboard) }
             : values,
         });

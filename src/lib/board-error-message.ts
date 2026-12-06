@@ -79,7 +79,9 @@ export const CODE_MESSAGES = {
   candidate_role: m.employerInviteAccept_candidateBody,
   rate_limit_unavailable: m.boardError_rateLimitedText,
   // Digital product codes live in `product-error-message.ts`, loaded only by
-  // the product, purchase and resend surfaces.
+  // the product, purchase and resend surfaces. Recruitment agency and
+  // confidential-posting codes live in `agency-error-message.ts`, loaded only
+  // by the employer workspace surfaces.
   // App-local codes (not from the SDK):
   unauthorized: m.boardError_unauthorizedText,
   invalid_file: m.postJob_chooseImageError,

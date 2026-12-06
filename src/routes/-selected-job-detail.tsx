@@ -1,3 +1,4 @@
+import { confidentialCompanySlug } from '@cavuno/board/paths';
 import { useLocation, useRouter } from '@tanstack/react-router';
 
 import { m } from '../paraglide/messages';
@@ -90,7 +91,11 @@ export function SelectedJobDetail({
       key={state.job.id}
       jobId={state.job.id}
       jobSlug={state.job.slug}
-      companySlug={state.job.company?.slug ?? ''}
+      companySlug={
+        state.job.isConfidential
+          ? confidentialCompanySlug(board.language)
+          : (state.job.company?.slug ?? '')
+      }
       applicationUrl={state.job.applicationUrl}
       applyAction={state.job.applyAction}
       isSponsored={state.job.isSponsored}

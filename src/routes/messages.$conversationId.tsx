@@ -122,6 +122,7 @@ function ThreadPage() {
               initialMessages={messages}
               initialBlockStatus={blockStatus}
               companyHref={
+                !conversation.counterparty.isConfidential &&
                 conversation.counterparty.companySlug
                   ? companyPath(conversation.counterparty.companySlug)
                   : undefined

@@ -10,10 +10,17 @@
  * data; the form owns the create/update + checkout orchestration so the two
  * surfaces never drift.
  */
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { countryOptions } from '@cavuno/board/format';
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 
 import { awaitingReview } from '../lib/employer-checkout-outcome';
 import {
@@ -26,7 +33,12 @@ import {
 } from '../lib/post-form';
 import { salaryCurrencyOptions } from '../lib/salary-currencies';
 import { m } from '../paraglide/messages';
-import { checkoutJob, createJob, updateJob } from '../server/employers';
+import {
+  checkoutJob,
+  createJob,
+  searchAgencyClients,
+  updateJob,
+} from '../server/employers';
 import { getJobCollectionChoices } from '../server/form-fields';
 
 import { customFieldLabel } from '@/board/custom-field-labels';
@@ -84,8 +96,9 @@ import {
   RichTextEditor,
   RICH_TEXT_MAX_CHARACTERS,
 } from '@/components/rich-text-editor';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -104,6 +117,12 @@ import {
   FieldTitle,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
@@ -113,7 +132,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { boardErrorMessage } from '@/lib/board-error-message';
+import { agencyErrorMessage } from '@/lib/agency-error-message';
 import { enumLabel, salaryTimeframeLabel } from '@/lib/enum-labels';
 import {
   defaultBillingSelection,
@@ -121,6 +140,8 @@ import {
 } from '@/lib/job-posting-catalog';
 import { isMembershipRequiredCode } from '@/lib/membership-required';
 import type {
+  AgencyClientAccess,
+  AgencyClientCandidate,
   CreateEmployerJobBody,
   CustomFieldDefinition,
   EmployerBillingOption,
@@ -470,6 +491,15 @@ type EmployerJobFormState = {
   customFieldValues: CustomFieldValues;
   /** Collection field selections, keyed by field `key`. */
   collectionValues: CollectionSelections;
+  /** Recruitment agency: selected hiring organization id, or `null` when unlinked confidential. */
+  hiringCompanyId: string | null;
+  /** Trusted (`any_client`) agency inline new client creation. */
+  addingNewClient: boolean;
+  newClientName: string;
+  newClientWebsite: string;
+  /** Confidential listing flag and attribution mode. */
+  isConfidential: boolean;
+  confidentialDisplayMode: 'anonymous' | 'via_agency';
 };
 
 export type EmployerJobFormMode =
@@ -503,6 +533,20 @@ export type EmployerJobFormProps = {
    * application URL, so the form offers no on-board option.
    */
   nativeApplications?: boolean;
+  /** The active company workspace (used to enable agency hiring-org & confidential controls). */
+  company?: {
+    id: string;
+    name: string;
+    accountType?: 'employer' | 'recruitment_agency';
+    agencyApprovalStatus?: 'pending' | 'approved' | 'rejected' | null;
+    agencyClientPolicy?: 'approved_clients_only' | 'any_client' | null;
+  } | null;
+  /** Authorized clients for an approved recruitment agency. */
+  agencyClients?: AgencyClientAccess[];
+  /** Board confidential posting policy (`off` | `agencies_only` | `all`). */
+  confidentialPostingPolicy?: 'off' | 'agencies_only' | 'all';
+  /** Pre-selected client company ID when navigating from the Clients tab. */
+  initialHiringCompanyId?: string;
   /** Prefill for edit mode. */
   job?: EmployerJob;
   /**
@@ -533,6 +577,9 @@ export interface EmployerJobFormDependencies {
   checkoutJob: (
     input: Parameters<typeof checkoutJob>[0],
   ) => ReturnType<typeof checkoutJob>;
+  searchAgencyClients?: (
+    input: Parameters<typeof searchAgencyClients>[0],
+  ) => ReturnType<typeof searchAgencyClients>;
   invalidate: () => Promise<void>;
   navigate: (options: {
     to: '/employers/companies/$slug';
@@ -602,6 +649,7 @@ function initialForm(
     employmentType: string;
     remoteOption: RemoteOptionChoice;
     currency: string;
+    hiringCompanyId: string | null;
   },
 ): EmployerJobFormState {
   if (!job) {
@@ -621,6 +669,12 @@ function initialForm(
       applicationTarget: '',
       customFieldValues: {},
       collectionValues: {},
+      hiringCompanyId: defaults.hiringCompanyId,
+      addingNewClient: false,
+      newClientName: '',
+      newClientWebsite: '',
+      isConfidential: false,
+      confidentialDisplayMode: 'anonymous',
     };
   }
 
@@ -679,6 +733,13 @@ function initialForm(
     applicationTarget,
     customFieldValues: { ...job.customFieldValues },
     collectionValues: {},
+    hiringCompanyId: job.hiringCompany?.id ?? null,
+    addingNewClient: false,
+    newClientName: '',
+    newClientWebsite: '',
+    isConfidential: job.isConfidential === true,
+    confidentialDisplayMode:
+      job.confidentialDisplayMode === 'via_agency' ? 'via_agency' : 'anonymous',
   };
 }
 
@@ -704,11 +765,27 @@ function JobFormFields({
   jobForm: jobFormSource,
   customFields = [],
   nativeApplications = true,
+  company = null,
+  agencyClients = [],
+  confidentialPostingPolicy = 'off',
+  initialHiringCompanyId,
   membershipGate,
   plansUnavailable = false,
   contact = null,
   dependencies,
 }: EmployerJobFormProps) {
+  const isApprovedAgency =
+    company?.accountType === 'recruitment_agency' &&
+    company.agencyApprovalStatus === 'approved';
+  const isAnyClientAgency =
+    isApprovedAgency && company?.agencyClientPolicy === 'any_client';
+  const approvedClients = useMemo(
+    () => agencyClients.filter((entry) => entry.status === 'approved'),
+    [agencyClients],
+  );
+  const canPostConfidential =
+    confidentialPostingPolicy === 'all' ||
+    (confidentialPostingPolicy === 'agencies_only' && isApprovedAgency);
   // The operator's field order (or the pre-layout order on an older API).
   // Visibility and required state for salary, seniority and location come
   // from it; allow-lists and bounds still come from `jobForm`.
@@ -748,9 +825,12 @@ function JobFormFields({
     createJob,
     updateJob,
     checkoutJob,
+    searchAgencyClients,
     invalidate: () => router.invalidate(),
     navigate: (options) => router.navigate(options),
   };
+  const searchClientsAction =
+    actions.searchAgencyClients ?? searchAgencyClients;
   const countryChoices = useMemo(() => countryOptions(locale), [locale]);
   const countryName = useMemo(() => {
     const byCode = new Map<string, string>(
@@ -770,6 +850,25 @@ function JobFormFields({
   const showBilling = mode.kind === 'create' || needsPublishing;
   const canPublish = hasJobPostingProduct({ plans, billingOptions });
 
+  const defaultHiringCompanyId = useMemo(() => {
+    if (!isApprovedAgency || !company) return null;
+    if (
+      initialHiringCompanyId &&
+      (initialHiringCompanyId === company.id ||
+        isAnyClientAgency ||
+        approvedClients.some((c) => c.client.id === initialHiringCompanyId))
+    ) {
+      return initialHiringCompanyId;
+    }
+    return approvedClients[0]?.client.id ?? company.id;
+  }, [
+    approvedClients,
+    company,
+    initialHiringCompanyId,
+    isAnyClientAgency,
+    isApprovedAgency,
+  ]);
+
   const [form, setForm] = useState(() => ({
     ...initialForm(job, countryName, {
       employmentType: preferredDefault(
@@ -781,9 +880,74 @@ function JobFormFields({
         'USD',
         currencyOptions.map(({ value }) => value),
       ),
+      hiringCompanyId: defaultHiringCompanyId,
     }),
     collectionValues: initialCollections(job),
   }));
+  const [anyClientQuery, setAnyClientQuery] = useState('');
+  const [anyClientResults, setAnyClientResults] = useState<
+    AgencyClientCandidate[]
+  >([]);
+  const [selectedExtraClient, setSelectedExtraClient] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const anyClientSearchSeq = useRef(0);
+
+  useEffect(() => {
+    if (!isAnyClientAgency) return;
+    const q = anyClientQuery.trim();
+    const seq = ++anyClientSearchSeq.current;
+    if (q.length < 1) {
+      setAnyClientResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const result = await searchClientsAction({
+          data: { slug, query: { q, limit: 10 } },
+        });
+        if (seq !== anyClientSearchSeq.current) return;
+        setAnyClientResults(result.ok ? result.data.data : []);
+      } catch {
+        if (seq !== anyClientSearchSeq.current) return;
+        setAnyClientResults([]);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [anyClientQuery, isAnyClientAgency, searchClientsAction, slug]);
+
+  const hiringOrgItems = useMemo(() => {
+    if (!isApprovedAgency || !company) return [];
+    const map = new Map<string, string>();
+    if (form.isConfidential) {
+      map.set('__none__', m.postJob_hiringOrgNoneOption());
+    }
+    for (const entry of approvedClients) {
+      map.set(entry.client.id, entry.client.name);
+    }
+    if (job?.hiringCompany && !map.has(job.hiringCompany.id)) {
+      map.set(job.hiringCompany.id, job.hiringCompany.name);
+    }
+    if (selectedExtraClient && !map.has(selectedExtraClient.id)) {
+      map.set(selectedExtraClient.id, selectedExtraClient.name);
+    }
+    map.set(
+      company.id,
+      m.postJob_hiringOrgSelfOption({ agency: company.name }),
+    );
+    return Array.from(map.entries()).map(([value, label]) => ({
+      value,
+      label,
+    }));
+  }, [
+    approvedClients,
+    company,
+    form.isConfidential,
+    isApprovedAgency,
+    job?.hiringCompany,
+    selectedExtraClient,
+  ]);
   const loadCollectionChoices =
     actions.loadCollectionChoices ?? loadJobCollectionChoices;
   /** `option:{id}` (existing credit) or `plan:{planId}` (new purchase). */
@@ -1032,6 +1196,28 @@ function JobFormFields({
       body.salaryCurrency = form.currency;
       body.salaryTimeframe = form.salaryTimeframe;
     }
+    if (isApprovedAgency) {
+      const trimmedNewName = form.newClientName.trim();
+      if (isAnyClientAgency && form.addingNewClient && trimmedNewName) {
+        const trimmedWebsite = form.newClientWebsite.trim();
+        const newHiringCompany: NonNullable<
+          CreateEmployerJobBody['newHiringCompany']
+        > = { name: trimmedNewName };
+        if (trimmedWebsite) {
+          newHiringCompany.website = `https://${trimmedWebsite}`;
+        }
+        body.newHiringCompany = newHiringCompany;
+      } else {
+        body.hiringCompanyId = form.hiringCompanyId;
+      }
+    }
+    if (canPostConfidential) {
+      body.isConfidential = form.isConfidential;
+      body.confidentialDisplayMode =
+        form.isConfidential && isApprovedAgency
+          ? form.confidentialDisplayMode
+          : 'anonymous';
+    }
     return body;
   }
 
@@ -1088,11 +1274,11 @@ function JobFormFields({
       if (isMembershipRequiredCode(checkout.code)) {
         setMembershipRequired(true);
         setStatus('error');
-        setMessage(boardErrorMessage({ code: 'membership_required' }));
+        setMessage(agencyErrorMessage({ code: 'membership_required' }));
         return;
       }
       setStatus('committed');
-      setMessage(boardErrorMessage(checkout));
+      setMessage(agencyErrorMessage(checkout));
       return;
     }
     const outcome = checkout.data;
@@ -1245,7 +1431,7 @@ function JobFormFields({
             layoutCustomFields,
             jobForm,
             layoutCollectionFields,
-          ) ?? boardErrorMessage(result),
+          ) ?? agencyErrorMessage(result),
         );
         return;
       }
@@ -1289,7 +1475,7 @@ function JobFormFields({
       if (isMembershipRequiredCode(result.code)) {
         setMembershipRequired(true);
         setStatus('error');
-        setMessage(boardErrorMessage({ code: 'membership_required' }));
+        setMessage(agencyErrorMessage({ code: 'membership_required' }));
         return;
       }
       setStatus('error');
@@ -1299,7 +1485,7 @@ function JobFormFields({
           layoutCustomFields,
           jobForm,
           layoutCollectionFields,
-        ) ?? boardErrorMessage(result),
+        ) ?? agencyErrorMessage(result),
       );
       return;
     }
@@ -1689,6 +1875,11 @@ function JobFormFields({
                     set('applicationTarget', event.target.value)
                   }
                 />
+                {form.isConfidential ? (
+                  <FieldDescription>
+                    {m.postJob_confidentialExternalUrlHint()}
+                  </FieldDescription>
+                ) : null}
                 {fieldErrors.applicationTarget ? (
                   <FieldError>
                     {m.employerPostJob_applyTargetRequiredError()}
@@ -1825,6 +2016,229 @@ function JobFormFields({
     >
       <Card>
         <CardContent className="grid gap-5">
+          {isApprovedAgency && company ? (
+            <div className="border-border bg-muted/20 grid gap-4 rounded-xl border p-4">
+              {!isAnyClientAgency && approvedClients.length === 0 ? (
+                <Alert>
+                  <AlertTitle>
+                    {m.postJob_hiringOrgEmptyClientsTitle()}
+                  </AlertTitle>
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    <span>{m.postJob_hiringOrgEmptyClientsBody()}</span>
+                    <Link
+                      to="/employers/companies/$slug/clients"
+                      params={{ slug }}
+                      className={buttonVariants({
+                        variant: 'outline',
+                        size: 'sm',
+                      })}
+                    >
+                      {m.postJob_hiringOrgManageClientsLink()}
+                    </Link>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              <Field>
+                <FieldLabel htmlFor="job-hiring-org">
+                  {form.isConfidential
+                    ? m.postJob_hiringOrgOptionalLabel()
+                    : m.postJob_hiringOrgLabel()}
+                </FieldLabel>
+                {!form.addingNewClient ? (
+                  <Select
+                    items={hiringOrgItems}
+                    value={form.hiringCompanyId ?? '__none__'}
+                    onValueChange={(value) => {
+                      set(
+                        'hiringCompanyId',
+                        !value || value === '__none__' ? null : value,
+                      );
+                    }}
+                  >
+                    <SelectTrigger id="job-hiring-org" className="w-full">
+                      <SelectValue
+                        placeholder={m.postJob_hiringOrgPlaceholder()}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {hiringOrgItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
+              </Field>
+
+              {isAnyClientAgency && !form.addingNewClient ? (
+                <div className="space-y-2">
+                  <Input
+                    value={anyClientQuery}
+                    placeholder={m.postJob_hiringOrgSearchPlaceholder()}
+                    aria-label={m.postJob_hiringOrgSearchPlaceholder()}
+                    onChange={(event) =>
+                      setAnyClientQuery(event.currentTarget.value)
+                    }
+                  />
+                  {anyClientResults.length > 0 ? (
+                    <div className="border-border bg-background max-h-40 space-y-1 overflow-y-auto rounded-lg border p-1">
+                      {anyClientResults.map((candidate) => (
+                        <button
+                          key={candidate.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedExtraClient({
+                              id: candidate.id,
+                              name: candidate.name,
+                            });
+                            set('hiringCompanyId', candidate.id);
+                            setAnyClientQuery('');
+                            setAnyClientResults([]);
+                          }}
+                          className="hover:bg-accent flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-start text-sm"
+                        >
+                          <span className="font-medium">{candidate.name}</span>
+                          {candidate.website ? (
+                            <span className="text-muted-foreground text-xs">
+                              {candidate.website}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {isAnyClientAgency ? (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      set('addingNewClient', !form.addingNewClient)
+                    }
+                  >
+                    {form.addingNewClient
+                      ? m.employerOnboarding_cancelLabel()
+                      : m.postJob_hiringOrgAddNewToggle()}
+                  </Button>
+                  {form.addingNewClient ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field>
+                        <FieldLabel htmlFor="job-new-client-name">
+                          {m.postJob_hiringOrgNewNameLabel()}
+                        </FieldLabel>
+                        <Input
+                          id="job-new-client-name"
+                          value={form.newClientName}
+                          onChange={(event) =>
+                            set('newClientName', event.currentTarget.value)
+                          }
+                          required={form.addingNewClient}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="job-new-client-website">
+                          {m.postJob_hiringOrgNewWebsiteLabel()}
+                        </FieldLabel>
+                        <InputGroup>
+                          <InputGroupAddon>
+                            <InputGroupText>
+                              {m.employerDashboard_websiteProtocolPrefix()}
+                            </InputGroupText>
+                          </InputGroupAddon>
+                          <InputGroupInput
+                            id="job-new-client-website"
+                            value={form.newClientWebsite}
+                            placeholder={m.employerDashboard_websitePlaceholder()}
+                            onChange={(event) =>
+                              set(
+                                'newClientWebsite',
+                                event.currentTarget.value.replace(
+                                  /^https?:\/\//i,
+                                  '',
+                                ),
+                              )
+                            }
+                          />
+                        </InputGroup>
+                      </Field>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {canPostConfidential ? (
+            <div className="border-border bg-muted/20 grid gap-4 rounded-xl border p-4">
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="job-confidential"
+                  checked={form.isConfidential}
+                  onCheckedChange={(checked) => {
+                    const nextConfidential = checked === true;
+                    setForm((prev) => ({
+                      ...prev,
+                      isConfidential: nextConfidential,
+                      hiringCompanyId:
+                        !nextConfidential &&
+                        isApprovedAgency &&
+                        prev.hiringCompanyId === null
+                          ? defaultHiringCompanyId
+                          : prev.hiringCompanyId,
+                    }));
+                  }}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="job-confidential">
+                    {m.postJob_confidentialLabel()}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {isApprovedAgency
+                      ? m.postJob_confidentialAgencyHint()
+                      : m.postJob_confidentialEmployerHint()}
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+
+              {form.isConfidential && isApprovedAgency && company ? (
+                <Field>
+                  <FieldLabel>
+                    {m.postJob_confidentialDisplayModeLabel()}
+                  </FieldLabel>
+                  <RadioGroup
+                    value={form.confidentialDisplayMode}
+                    onValueChange={(value) =>
+                      set(
+                        'confidentialDisplayMode',
+                        value === 'via_agency' ? 'via_agency' : 'anonymous',
+                      )
+                    }
+                    className="gap-2"
+                  >
+                    <Label className="flex items-center gap-2 font-normal">
+                      <RadioGroupItem value="anonymous" />
+                      <span>{m.postJob_confidentialDisplayAnonymous()}</span>
+                    </Label>
+                    <Label className="flex items-center gap-2 font-normal">
+                      <RadioGroupItem value="via_agency" />
+                      <span>
+                        {m.postJob_confidentialDisplayViaAgency({
+                          agency: company.name,
+                        })}
+                      </span>
+                    </Label>
+                  </RadioGroup>
+                </Field>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* The operator's field order: built-ins, custom fields and
               collection fields each at their own position. Hidden fields are
               not rendered. */}

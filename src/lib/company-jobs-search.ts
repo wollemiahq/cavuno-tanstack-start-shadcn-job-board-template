@@ -15,6 +15,7 @@ export type CompanyJobsSearch = {
   review?: '1';
   job_id?: string;
   joined?: '1';
+  clientCompanyId?: string;
 };
 
 function flagEnabled(value: UrlSearchInput[string]): boolean {
@@ -25,11 +26,13 @@ export function parseCompanyJobsSearch(
   search: UrlSearchInput,
 ): CompanyJobsSearch {
   const jobId = searchString(search.job_id);
+  const clientCompanyId = searchString(search.clientCompanyId);
   const result: CompanyJobsSearch = {};
   if (flagEnabled(search.checkout_success)) result.checkout_success = '1';
   if (flagEnabled(search.posted)) result.posted = '1';
   if (flagEnabled(search.review)) result.review = '1';
   if (jobId) result.job_id = jobId;
   if (flagEnabled(search.joined)) result.joined = '1';
+  if (clientCompanyId) result.clientCompanyId = clientCompanyId;
   return result;
 }

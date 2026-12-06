@@ -150,6 +150,10 @@ const draftJob = {
   salaryCurrency: null,
   salaryTimeframe: null,
   isFeatured: false,
+  hiringCompany: null,
+  managingCompany: null,
+  isConfidential: false,
+  confidentialDisplayMode: 'anonymous',
   publishedAt: null,
   expiresAt: null,
   createdAt: '2026-07-01T00:00:00.000Z',
@@ -198,6 +202,9 @@ const employerCompany = {
   facebookUrl: null,
   instagramUrl: 'https://www.instagram.com/northstar/',
   logoUrl: null,
+  accountType: 'employer',
+  agencyApprovalStatus: null,
+  agencyClientPolicy: null,
 } satisfies CompanyProfileLoaderData['employerCompany'];
 
 const profileLoaderData = {

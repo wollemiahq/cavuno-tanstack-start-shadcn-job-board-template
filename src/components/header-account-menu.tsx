@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toastActionError } from '@/lib/action-toast';
+import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import { cn } from '@/lib/utils';
 import type { BoardUser, CompanyMembership } from '@cavuno/board';
 
@@ -59,9 +60,8 @@ export function HeaderAccountMenu({
   onSignOutPendingChange: (pending: boolean) => void;
   signOutAction?: SignOutAction;
 }) {
-  const companyWorkspaces = (employerCompanies ?? []).filter(
-    (membership) =>
-      membership.status === 'approved' && membership.company.slug !== null,
+  const companyWorkspaces = (employerCompanies ?? []).filter((membership) =>
+    isCompanyWorkspaceReady(membership),
   );
   const router = useRouter();
   // Matches, saved jobs and applications need a candidate profile (hosted

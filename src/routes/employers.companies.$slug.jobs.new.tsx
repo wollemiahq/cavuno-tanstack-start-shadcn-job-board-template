@@ -10,7 +10,7 @@
  * The form itself lives in `EmployerJobForm`, shared with the per-job edit
  * page so the two never drift.
  */
-import { createFileRoute, getRouteApi } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router';
 
 import { incomingAuthSearch } from '../lib/board-datalayer-events';
 import {
@@ -34,9 +34,15 @@ import {
 import { EmployerJobForm } from '@/components/employer-job-form';
 import { Page, PageContent } from '@/components/layout/page';
 import { Text } from '@/components/text';
+import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import { headTitle } from '@/lib/page-title';
+import { searchString, type UrlSearchInput } from '@/lib/pagination';
 
 export const Route = createFileRoute('/employers/companies/$slug/jobs/new')({
+  validateSearch: (search: UrlSearchInput): { clientCompanyId?: string } => {
+    const clientCompanyId = searchString(search.clientCompanyId);
+    return clientCompanyId ? { clientCompanyId } : {};
+  },
   loader: async ({ params, location }) => {
     try {
       const [workspace, remotePermits, seo, membershipPlans] =
@@ -50,6 +56,15 @@ export const Route = createFileRoute('/employers/companies/$slug/jobs/new')({
           // linking to /memberships instead.
           getPostingMembershipPlans().catch(() => []),
         ]);
+      if (
+        workspace.membership &&
+        !isCompanyWorkspaceReady(workspace.membership)
+      ) {
+        throw redirect({
+          to: '/employers/onboarding/$slug',
+          params: { slug: params.slug },
+        });
+      }
       return { workspace, remotePermits, seo, membershipPlans };
     } catch (error) {
       return await handleEmployerLoaderError(
@@ -80,6 +95,7 @@ const rootApi = getRouteApi('__root__');
 
 function NewJobPage() {
   const { workspace, remotePermits, membershipPlans } = Route.useLoaderData();
+  const { clientCompanyId } = Route.useSearch();
   const membershipOffer = useMembershipOffer(membershipPlans);
   const { board, offerGate, contactEnabled } = rootApi.useLoaderData();
   const locale = getLocale();
@@ -124,6 +140,12 @@ function NewJobPage() {
             jobForm={board}
             customFields={board.customFields.job}
             nativeApplications={board.features.nativeApplications}
+            company={workspace.membership?.company ?? null}
+            agencyClients={workspace.agencyClients}
+            confidentialPostingPolicy={
+              board.features.confidentialPostingPolicy ?? 'off'
+            }
+            initialHiringCompanyId={clientCompanyId}
             mode={{ kind: 'create' }}
             canPost={canPost}
             plansUnavailable={workspace.plansUnavailable}

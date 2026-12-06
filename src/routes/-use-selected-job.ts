@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isConfidentialCompanySlug } from '@cavuno/board/paths';
+
 import {
   createSelectedJobCache,
   defaultSelectedJobCache,
@@ -137,7 +139,9 @@ export function useSelectedJob(
           .catch(() => ({ status: 'unknown' }) as const)
       : Promise.resolve({ status: 'not-requested' } as const);
 
-    const knownCompany = companySlug?.trim() || null;
+    const rawCompany = companySlug?.trim() || null;
+    const knownCompany =
+      rawCompany && !isConfidentialCompanySlug(rawCompany) ? rawCompany : null;
 
     void (async () => {
       try {
@@ -150,12 +154,17 @@ export function useSelectedJob(
             applicationP,
           ]);
           if (cancelled) return;
+          const isConfidential = job.isConfidential === true;
           const nextState: CachedSelectedJobState = {
             status: 'ready',
             job,
-            companySummary: company?.summary ?? null,
-            companyMembershipPlanName: company?.membership?.planName ?? null,
-            companyHasSalaries: (company?.salarySampleCount ?? 0) > 0,
+            companySummary: isConfidential ? null : (company?.summary ?? null),
+            companyMembershipPlanName: isConfidential
+              ? null
+              : (company?.membership?.planName ?? null),
+            companyHasSalaries: isConfidential
+              ? false
+              : (company?.salarySampleCount ?? 0) > 0,
             applicationState: application.status,
           };
           if (application.status !== 'unknown') {
@@ -169,7 +178,10 @@ export function useSelectedJob(
           dependencies.getJob({ data: { jobSlug } }),
           applicationP,
         ]);
-        const resolvedCompanySlug = job.company?.slug ?? null;
+        const isConfidential = job.isConfidential === true;
+        const resolvedCompanySlug = isConfidential
+          ? null
+          : (job.company?.slug ?? null);
         const company = resolvedCompanySlug
           ? await dependencies
               .getCompany({
@@ -181,9 +193,13 @@ export function useSelectedJob(
         const nextState: CachedSelectedJobState = {
           status: 'ready',
           job,
-          companySummary: company?.summary ?? null,
-          companyMembershipPlanName: company?.membership?.planName ?? null,
-          companyHasSalaries: (company?.salarySampleCount ?? 0) > 0,
+          companySummary: isConfidential ? null : (company?.summary ?? null),
+          companyMembershipPlanName: isConfidential
+            ? null
+            : (company?.membership?.planName ?? null),
+          companyHasSalaries: isConfidential
+            ? false
+            : (company?.salarySampleCount ?? 0) > 0,
           applicationState: application.status,
         };
         if (application.status !== 'unknown') {

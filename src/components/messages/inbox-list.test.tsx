@@ -26,6 +26,9 @@ const conversation: Conversation = {
     companyName: 'Cavuno',
     handle: 'hue',
     companySlug: 'cavuno',
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
   },
 };
 

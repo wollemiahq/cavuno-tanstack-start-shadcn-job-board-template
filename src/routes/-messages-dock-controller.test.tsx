@@ -61,6 +61,9 @@ const conversation: Conversation = {
     companyName: null,
     handle: 'hue',
     companySlug: null,
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
   },
 };
 

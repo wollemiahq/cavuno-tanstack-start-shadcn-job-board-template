@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import type { UrlSearchInput } from '@/lib/pagination';
 import { textActionClass } from '@/lib/text-link';
 import type { CompanyMembership } from '@cavuno/board';
@@ -77,7 +78,7 @@ export function createEmployerOnboardingLoader(
       (candidate) => candidate.company.slug === params.slug,
     );
     if (!membership) throw redirect({ to: '/employers/dashboard' });
-    if (membership.status === 'approved') {
+    if (isCompanyWorkspaceReady(membership)) {
       throw redirect({
         to: '/employers/companies/$slug',
         params: { slug: params.slug },
@@ -122,6 +123,32 @@ export function EmployerOnboardingPageView({
                 membership={membership}
                 dependencies={dependencies}
               />
+            ) : membership.status === 'approved' &&
+              membership.company.accountType === 'recruitment_agency' ? (
+              <div className="space-y-5">
+                <StepHeading
+                  title={
+                    membership.company.agencyApprovalStatus === 'rejected'
+                      ? m.employerOnboarding_agencyRejectedTitle()
+                      : m.employerOnboarding_agencyPendingTitle()
+                  }
+                  body={
+                    membership.company.agencyApprovalStatus === 'rejected'
+                      ? m.employerOnboarding_agencyRejectedBody({
+                          company: membership.company.name,
+                        })
+                      : m.employerOnboarding_agencyPendingBody({
+                          company: membership.company.name,
+                        })
+                  }
+                />
+                <Button
+                  variant="outline"
+                  onClick={() => void dependencies.navigateToDashboard()}
+                >
+                  {m.employerOnboarding_backLabel()}
+                </Button>
+              </div>
             ) : membership.status === 'awaiting_admin' ? (
               <div className="space-y-5">
                 <StepHeading

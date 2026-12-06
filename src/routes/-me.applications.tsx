@@ -6,6 +6,7 @@
 import { useState } from 'react';
 
 import { formatDate } from '@cavuno/board/format';
+import { confidentialCompanySlug } from '@cavuno/board/paths';
 import { Link } from '@tanstack/react-router';
 import { Send } from 'lucide-react';
 
@@ -32,6 +33,7 @@ import {
   toastActionError,
   toastActionSuccess,
 } from '@/lib/action-toast';
+import { confidentialCompanyLabel } from '@/lib/confidential-label';
 import type { Application } from '@cavuno/board';
 
 const STATUS_LABEL = {
@@ -78,81 +80,91 @@ export function ApplicationsPageView({
           />
         ) : (
           <ul className="space-y-3" data-test="applications-list">
-            {applications.data.map((application) => (
-              <li key={application.id}>
-                <Item variant="outline">
-                  <ItemContent>
-                    <ItemTitle className="flex-wrap">
-                      {application.job?.slug && application.job.companySlug ? (
-                        <Link
-                          to="/companies/$companySlug/jobs/$jobSlug"
-                          params={{
-                            companySlug: application.job.companySlug,
-                            jobSlug: application.job.slug,
-                          }}
-                          className="font-medium underline"
-                        >
-                          {application.job.title}
-                        </Link>
-                      ) : (
-                        <span className="font-medium">
-                          {application.job?.title ??
-                            m.meApplications_jobFallbackLabel()}
-                        </span>
-                      )}
-                      <Badge
-                        variant={
-                          application.status === 'archived'
-                            ? 'secondary'
-                            : 'default'
-                        }
-                      >
-                        {STATUS_LABEL[application.status]()}
-                      </Badge>
-                    </ItemTitle>
-                    {application.job?.companyName ? (
-                      <ItemDescription>
-                        {application.job.companyName}
-                      </ItemDescription>
-                    ) : null}
-                    <p className="text-muted-foreground text-xs">
-                      {m.meApplications_appliedOn({
-                        date:
-                          formatDate(getLocale(), application.appliedAt) ??
-                          application.appliedAt.slice(0, 10),
-                      })}
-                    </p>
-                  </ItemContent>
-                  {application.status !== 'archived' ? (
-                    <ItemActions className="self-start">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        data-test="application-withdraw"
-                        disabled={pendingId === application.id}
-                        onClick={async () => {
-                          setPendingId(application.id);
-                          try {
-                            await dependencies.withdrawApplication({
-                              data: { id: application.id },
-                            });
-                          } catch {
-                            void toastActionError();
-                            setPendingId(null);
-                            return;
+            {applications.data.map((application) => {
+              const isConfidential = application.job?.isConfidential === true;
+              const jobCompanySlug = isConfidential
+                ? confidentialCompanySlug(getLocale())
+                : application.job?.companySlug;
+              const jobCompanyName = isConfidential
+                ? confidentialCompanyLabel(
+                    application.job?.confidentialAgencyName,
+                    getLocale(),
+                  )
+                : application.job?.companyName;
+              return (
+                <li key={application.id}>
+                  <Item variant="outline">
+                    <ItemContent>
+                      <ItemTitle className="flex-wrap">
+                        {application.job?.slug && jobCompanySlug ? (
+                          <Link
+                            to="/companies/$companySlug/jobs/$jobSlug"
+                            params={{
+                              companySlug: jobCompanySlug,
+                              jobSlug: application.job.slug,
+                            }}
+                            className="font-medium underline"
+                          >
+                            {application.job.title}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">
+                            {application.job?.title ??
+                              m.meApplications_jobFallbackLabel()}
+                          </span>
+                        )}
+                        <Badge
+                          variant={
+                            application.status === 'archived'
+                              ? 'secondary'
+                              : 'default'
                           }
-                          void toastActionSuccess();
-                          await reconcileCommittedAction(invalidate);
-                          setPendingId(null);
-                        }}
-                      >
-                        {m.meApplications_withdrawLabel()}
-                      </Button>
-                    </ItemActions>
-                  ) : null}
-                </Item>
-              </li>
-            ))}
+                        >
+                          {STATUS_LABEL[application.status]()}
+                        </Badge>
+                      </ItemTitle>
+                      {jobCompanyName ? (
+                        <ItemDescription>{jobCompanyName}</ItemDescription>
+                      ) : null}
+                      <p className="text-muted-foreground text-xs">
+                        {m.meApplications_appliedOn({
+                          date:
+                            formatDate(getLocale(), application.appliedAt) ??
+                            application.appliedAt.slice(0, 10),
+                        })}
+                      </p>
+                    </ItemContent>
+                    {application.status !== 'archived' ? (
+                      <ItemActions className="self-start">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          data-test="application-withdraw"
+                          disabled={pendingId === application.id}
+                          onClick={async () => {
+                            setPendingId(application.id);
+                            try {
+                              await dependencies.withdrawApplication({
+                                data: { id: application.id },
+                              });
+                            } catch {
+                              void toastActionError();
+                              setPendingId(null);
+                              return;
+                            }
+                            void toastActionSuccess();
+                            await reconcileCommittedAction(invalidate);
+                            setPendingId(null);
+                          }}
+                        >
+                          {m.meApplications_withdrawLabel()}
+                        </Button>
+                      </ItemActions>
+                    ) : null}
+                  </Item>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

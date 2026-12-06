@@ -41,6 +41,9 @@ function features(
     helpCenter: false,
     tipJar: false,
     products: false,
+    offline: false,
+    recruitmentAgenciesEnabled: false,
+    confidentialPostingPolicy: 'off',
     ...extra,
   };
 }

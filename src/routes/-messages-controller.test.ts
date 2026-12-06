@@ -24,6 +24,9 @@ function conversation(
       companyName: null,
       handle: null,
       companySlug: null,
+      isConfidential: false,
+      confidentialDisplayMode: 'anonymous',
+      confidentialAgencyName: null,
     },
   };
 }

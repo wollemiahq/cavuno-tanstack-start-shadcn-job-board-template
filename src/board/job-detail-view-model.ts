@@ -16,10 +16,14 @@ import {
 } from '@cavuno/board/format';
 import {
   companyPath,
+  confidentialCompanySlug,
   jobDetailPath,
   jobsCategoryPath,
   jobsSkillPath,
 } from '@cavuno/board/paths';
+
+import { m } from '../paraglide/messages';
+import { isLocale } from '../paraglide/runtime';
 
 import {
   resolveFieldDisplay,
@@ -87,6 +91,7 @@ export interface JobDetailVM {
 
   // Header
   title: string;
+  isConfidential: boolean;
   companyName: string | null;
   companyLogoUrl: string | null;
   /** Avatar fallback name (company name, else the job title). */
@@ -321,25 +326,43 @@ export function toJobDetailVM(
     displayLocale,
   );
 
-  const website = company?.website
-    ? /^https?:\/\//i.test(company.website)
-      ? company.website
-      : `https://${company.website}`
-    : null;
+  const isConfidential = job.isConfidential === true;
+  const displayLocaleOpt = isLocale(displayLocale)
+    ? { locale: displayLocale }
+    : undefined;
+  const resolvedCompanyName = isConfidential
+    ? job.confidentialAgencyName
+      ? m.jobCard_confidentialVia(
+          { agency: job.confidentialAgencyName },
+          displayLocaleOpt,
+        )
+      : m.jobCard_confidential({}, displayLocaleOpt)
+    : (company?.name ?? null);
+  const resolvedDetailCompanySlug = isConfidential
+    ? confidentialCompanySlug(language)
+    : (company?.slug ?? null);
 
-  const companyVm: JobDetailCompanyVM | null = company?.slug
-    ? {
-        name: company.name ?? null,
-        logoUrl: company.logoUrl ?? null,
-        websiteHref: website,
-        websiteLabel: website ? website.replace(/^https?:\/\//, '') : null,
-        slug: company.slug,
-        href: companyPath(company.slug),
-        intro: companyIntro,
-        viewProfileLabel: copy.viewCompanyProfileLabel,
-        membershipPlanName: companyMembershipPlanName,
-      }
-    : null;
+  const website =
+    !isConfidential && company?.website
+      ? /^https?:\/\//i.test(company.website)
+        ? company.website
+        : `https://${company.website}`
+      : null;
+
+  const companyVm: JobDetailCompanyVM | null =
+    !isConfidential && company?.slug
+      ? {
+          name: company.name ?? null,
+          logoUrl: company.logoUrl ?? null,
+          websiteHref: website,
+          websiteLabel: website ? website.replace(/^https?:\/\//, '') : null,
+          slug: company.slug,
+          href: companyPath(company.slug),
+          intro: companyIntro,
+          viewProfileLabel: copy.viewCompanyProfileLabel,
+          membershipPlanName: companyMembershipPlanName,
+        }
+      : null;
 
   const salaryLabel = resolveJobForm(jobForm).salary.visible
     ? formatJobSalary(
@@ -399,9 +422,10 @@ export function toJobDetailVM(
     breadcrumbAriaLabel: copy.breadcrumbAriaLabel,
 
     title: job.title,
-    companyName: company?.name ?? null,
-    companyLogoUrl: company?.logoUrl ?? null,
-    companyAvatarName: company?.name ?? job.title,
+    isConfidential,
+    companyName: resolvedCompanyName,
+    companyLogoUrl: isConfidential ? null : (company?.logoUrl ?? null),
+    companyAvatarName: resolvedCompanyName ?? job.title,
     sector: job.categories[0]?.displayName ?? null,
     locationLabel: location,
     workplaceLabel: job.remoteOption ? enumLabel(job.remoteOption) : null,
@@ -411,7 +435,9 @@ export function toJobDetailVM(
     publishedLabel: published ? copy.posted(published) : null,
     canonicalUrl: job.links?.public ?? null,
     detailHref:
-      company?.slug && job.slug ? jobDetailPath(company.slug, job.slug) : null,
+      resolvedDetailCompanySlug && job.slug
+        ? jobDetailPath(resolvedDetailCompanySlug, job.slug)
+        : null,
 
     descriptionHtml: job.description ?? null,
     noDescriptionText: copy.noDescriptionText,
@@ -424,25 +450,38 @@ export function toJobDetailVM(
     additionalDetailsHeading: copy.additionalDetailsHeading,
     company: companyVm,
 
-    similar: similar.map((s) => ({
-      id: s.id,
-      title: s.title,
-      companySlug: s.company?.slug ?? null,
-      jobSlug: s.slug ?? null,
-      meta:
-        [
-          s.company?.name,
-          formatJobSalary(
-            displayLocale,
-            s.salaryMin,
-            s.salaryMax,
-            s.salaryTimeframe,
-            s.salaryCurrency,
-          ),
-        ]
-          .filter(Boolean)
-          .join(' · ') || null,
-    })),
+    similar: similar.map((s) => {
+      const similarConfidential = s.isConfidential === true;
+      const similarCompanyName = similarConfidential
+        ? s.confidentialAgencyName
+          ? m.jobCard_confidentialVia(
+              { agency: s.confidentialAgencyName },
+              displayLocaleOpt,
+            )
+          : m.jobCard_confidential({}, displayLocaleOpt)
+        : s.company?.name;
+      return {
+        id: s.id,
+        title: s.title,
+        companySlug: similarConfidential
+          ? confidentialCompanySlug(language)
+          : (s.company?.slug ?? null),
+        jobSlug: s.slug ?? null,
+        meta:
+          [
+            similarCompanyName,
+            formatJobSalary(
+              displayLocale,
+              s.salaryMin,
+              s.salaryMax,
+              s.salaryTimeframe,
+              s.salaryCurrency,
+            ),
+          ]
+            .filter(Boolean)
+            .join(' · ') || null,
+      };
+    }),
     similarJobsHeading: copy.similarJobsHeading,
   };
 }

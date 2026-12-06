@@ -119,6 +119,7 @@ import { Route as CompaniesCompanySlugSalariesCategorySlugRouteImport } from './
 import { Route as EmployerSlugJobsIndexRouteImport } from './routes/employer.$slug.jobs.index'
 import { Route as EmployerSlugJobsNewRouteImport } from './routes/employer.$slug.jobs.new'
 import { Route as EmployersCompaniesSlugIndexRouteImport } from './routes/employers.companies.$slug.index'
+import { Route as EmployersCompaniesSlugClientsRouteImport } from './routes/employers.companies.$slug.clients'
 import { Route as EmployersCompaniesSlugMembersRouteImport } from './routes/employers.companies.$slug.members'
 import { Route as EmployersCompaniesSlugProfileRouteImport } from './routes/employers.companies.$slug.profile'
 import { Route as JobsLocationsLocationIndexRouteImport } from './routes/jobs.locations.$location.index'
@@ -703,6 +704,12 @@ const EmployersCompaniesSlugIndexRoute =
     path: '/employers/companies/$slug/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const EmployersCompaniesSlugClientsRoute =
+  EmployersCompaniesSlugClientsRouteImport.update({
+    id: '/employers/companies/$slug/clients',
+    path: '/employers/companies/$slug/clients',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EmployersCompaniesSlugMembersRoute =
   EmployersCompaniesSlugMembersRouteImport.update({
     id: '/employers/companies/$slug/members',
@@ -923,6 +930,7 @@ export interface FileRoutesByFullPath {
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
   '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
+  '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
@@ -1054,6 +1062,7 @@ export interface FileRoutesByTo {
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
   '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
+  '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
@@ -1186,6 +1195,7 @@ export interface FileRoutesById {
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
   '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
+  '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
@@ -1319,6 +1329,7 @@ export interface FileRouteTypes {
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
     | '/employer/$slug/jobs/new'
+    | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
     | '/jobs/locations/$location/$keyword'
@@ -1450,6 +1461,7 @@ export interface FileRouteTypes {
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
     | '/employer/$slug/jobs/new'
+    | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
     | '/jobs/locations/$location/$keyword'
@@ -1581,6 +1593,7 @@ export interface FileRouteTypes {
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
     | '/employer/$slug/jobs/new'
+    | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
     | '/jobs/locations/$location/$keyword'
@@ -1711,6 +1724,7 @@ export interface RootRouteChildren {
   CompaniesCompanySlugJobsJobSlugRoute: typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
   CompaniesCompanySlugSalariesCategorySlugRoute: typeof CompaniesCompanySlugSalariesCategorySlugRoute
   EmployerSlugJobsNewRoute: typeof EmployerSlugJobsNewRoute
+  EmployersCompaniesSlugClientsRoute: typeof EmployersCompaniesSlugClientsRoute
   EmployersCompaniesSlugMembersRoute: typeof EmployersCompaniesSlugMembersRoute
   EmployersCompaniesSlugProfileRoute: typeof EmployersCompaniesSlugProfileRoute
   JobsLocationsLocationKeywordRoute: typeof JobsLocationsLocationKeywordRoute
@@ -2507,6 +2521,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployersCompaniesSlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/employers/companies/$slug/clients': {
+      id: '/employers/companies/$slug/clients'
+      path: '/employers/companies/$slug/clients'
+      fullPath: '/employers/companies/$slug/clients'
+      preLoaderRoute: typeof EmployersCompaniesSlugClientsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/employers/companies/$slug/members': {
       id: '/employers/companies/$slug/members'
       path: '/employers/companies/$slug/members'
@@ -2793,6 +2814,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompaniesCompanySlugSalariesCategorySlugRoute:
     CompaniesCompanySlugSalariesCategorySlugRoute,
   EmployerSlugJobsNewRoute: EmployerSlugJobsNewRoute,
+  EmployersCompaniesSlugClientsRoute: EmployersCompaniesSlugClientsRoute,
   EmployersCompaniesSlugMembersRoute: EmployersCompaniesSlugMembersRoute,
   EmployersCompaniesSlugProfileRoute: EmployersCompaniesSlugProfileRoute,
   JobsLocationsLocationKeywordRoute: JobsLocationsLocationKeywordRoute,

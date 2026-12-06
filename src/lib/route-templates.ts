@@ -122,6 +122,7 @@ export const ROUTE_TEMPLATES = [
   '/companies/$companySlug/jobs/$jobSlug',
   '/companies/$companySlug/salaries/$categorySlug',
   '/employer/$slug/jobs/new',
+  '/employers/companies/$slug/clients',
   '/employers/companies/$slug/members',
   '/employers/companies/$slug/profile',
   '/jobs/locations/$location/$keyword',

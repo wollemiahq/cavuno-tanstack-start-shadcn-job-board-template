@@ -43,4 +43,34 @@ describe('employerPostDestination', () => {
       ]),
     ).toEqual({ kind: 'stay' });
   });
+
+  it('routes a pending recruitment agency to onboarding instead of posting', () => {
+    expect(
+      employerPostDestination(verified, [
+        {
+          status: 'approved',
+          company: {
+            slug: 'jobelephant',
+            accountType: 'recruitment_agency',
+            agencyApprovalStatus: 'pending',
+          },
+        },
+      ]),
+    ).toEqual({ kind: 'onboarding', slug: 'jobelephant' });
+  });
+
+  it('routes an approved recruitment agency to its posting form', () => {
+    expect(
+      employerPostDestination(verified, [
+        {
+          status: 'approved',
+          company: {
+            slug: 'jobelephant',
+            accountType: 'recruitment_agency',
+            agencyApprovalStatus: 'approved',
+          },
+        },
+      ]),
+    ).toEqual({ kind: 'company', slug: 'jobelephant' });
+  });
 });

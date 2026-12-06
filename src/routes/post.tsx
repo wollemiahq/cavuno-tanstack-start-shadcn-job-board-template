@@ -56,6 +56,15 @@ function PostJobPage() {
       />
     );
   }
+  if (handoff.kind === 'onboarding') {
+    return (
+      <Navigate
+        to="/employers/onboarding/$slug"
+        params={{ slug: handoff.slug }}
+        replace
+      />
+    );
+  }
   if (handoff.kind === 'dashboard') {
     return <Navigate to="/employers/dashboard" replace />;
   }

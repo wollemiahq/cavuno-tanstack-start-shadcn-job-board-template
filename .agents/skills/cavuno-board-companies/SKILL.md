@@ -78,6 +78,41 @@ employer's bank debit or transfer for the job has not cleared. The job stays a
 payment-processing state rather than an unpaid draft: in the job list, label it
 "Payment processing" instead of "Draft".
 
+## Recruitment agencies and client authorizations
+
+When `board.context().features.recruitmentAgenciesEnabled` is `true`, an
+employer user can register a recruitment agency via
+`board.me.companies.create({ name, website, accountType: 'recruitment_agency' })`.
+Check `membership.company.accountType === 'recruitment_agency'` and
+`membership.company.agencyApprovalStatus` (`'pending' | 'approved' | 'rejected'`)
+before entering the posting workspace.
+
+Approved agencies manage client authorizations via `board.me.companies.clients.*`:
+
+```ts snippet
+const { data: clients } = await board.me.companies.clients.list('acme-agency', {
+  status: 'approved',
+});
+const { data: candidates } = await board.me.companies.clients.search(
+  'acme-agency',
+  { q: 'foundation' },
+);
+const { publicUrl } = await board.me.companies.clients.uploadLogo(
+  'acme-agency',
+  file,
+);
+await board.me.companies.clients.request('acme-agency', {
+  clientCompanyIds: [candidates[0].id],
+  newClients: [{ name: 'New Client Org', website: 'https://client.org', logoUrl: publicUrl }],
+});
+```
+
+When creating or editing a job from an agency workspace, pass `hiringCompanyId`
+(or `newHiringCompany` when `agencyClientPolicy === 'any_client'`) and optionally
+`isConfidential` / `confidentialDisplayMode` (`'anonymous' | 'via_agency'`).
+Filter agency jobs by client via `board.me.companies.jobs.list(slug, { clientCompanyId })`.
+Billing options, credits, slots, and checkout remain scoped to the agency `:slug`.
+
 ## Render the company profile form
 
 `board.context().forms.company` is the company profile form as one ordered list, set by the operator. Use it for `board.me.companies.create` and `update`: render in order, skip entries with `visible: false`, and validate `required` in the form before saving.
@@ -191,7 +226,8 @@ overview.bySeniority[0]?.diffPercent;
 const category = await board.companies.salaries.category(
   'acme',
   'software-engineer',
-  { locale: 'de' });
+  { locale: 'de' },
+);
 category.categorySourceSlug;
 category.categoryCanonicalSlug;
 ```

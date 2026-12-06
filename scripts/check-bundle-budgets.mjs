@@ -215,6 +215,10 @@ const BUDGETS = {
     // 38.9. English-only compile dropped it to 103.5 / 35.5. Charge the
     // members surface here instead of the default.
     '/employers/companies/$slug/members': { raw: 210_000, gzip: 81_000 },
+    // Recruitment agencies Clients workspace (approved/pending clients list +
+    // Request client access dialog): measured 108.2 KiB raw / 41.1 KiB gzip,
+    // half the sibling members route's budget.
+    '/employers/companies/$slug/clients': { raw: 120_000, gzip: 46_000 },
     // Talent lists picker + Save-to-job menu (#95/#96) are charged here with
     // the All-filters sheet, not the shared shell. Anti-slop replaced
     // module mocks with injected list/save seams on those controls;
@@ -260,10 +264,12 @@ const BUDGETS = {
     // budget below this line, and the values of the ones above that it
     // exceeded, are the complete measurement plus ~3% (2026-10-15).
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    '/employers/companies/$slug/jobs/new': { raw: 725_000, gzip: 252_000 },
+    // Recruitment agency hiring-org picker + confidential posting controls on
+    // EmployerJobForm: measured 709.6 / 705.5 KiB raw, 244.1 / 242.2 KiB gzip.
+    '/employers/companies/$slug/jobs/new': { raw: 740_000, gzip: 256_000 },
     '/employers/companies/$slug/jobs/$jobId/edit': {
-      raw: 716_000,
-      gzip: 248_000,
+      raw: 735_000,
+      gzip: 254_000,
     },
     // Custom field display on the job search detail pane (see /talent/):
     // measured +10,572 / +4,605 on the location listings, +10,565 / +4,618 on
@@ -274,10 +280,12 @@ const BUDGETS = {
     '/jobs/$keyword': { raw: 246_065, gzip: 97_117 },
     '/jobs/skills/$skill': { raw: 246_065, gzip: 97_117 },
     '/jobs/': { raw: 244_065, gzip: 95_618 },
-    '/messages': { raw: 244_000, gzip: 87_500 },
+    // Confidential counterparty label masking (+0.2 KiB gzip): measured 85.6 KiB gzip.
+    '/messages': { raw: 244_000, gzip: 90_000 },
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
     '/me/alerts': { raw: 194_000, gzip: 76_000 },
-    '/employers/dashboard': { raw: 188_000, gzip: 73_000 },
+    // Recruitment agency organization-type selector + agency badges: measured 184.1 KiB raw.
+    '/employers/dashboard': { raw: 196_000, gzip: 75_000 },
     // Custom field display (see /talent/): +9,893 / +4,131; shell→route
     // reassignment after public-route loader splitting.
     '/matches': { raw: 191_000, gzip: 77_500 },

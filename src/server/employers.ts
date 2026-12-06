@@ -2,6 +2,9 @@ import {
   isBoardApiError,
   isNotFound,
   type AcceptCompanyMemberInviteBody,
+  type AgencyClientAccess,
+  type AgencyClientsListQuery,
+  type AgencyClientsSearchQuery,
   type ConfirmWorkEmailBody,
   type CreateCompanyBody,
   type CreateCompanyMemberInviteBody,
@@ -10,6 +13,7 @@ import {
   type CompanyMemberInvitePreview,
   type EmployerCheckoutBody,
   type EmployerCompanySearchQuery,
+  type RequestAgencyClientsBody,
   type SendWorkEmailBody,
   type TalentListMember,
   type UpdateCompanyMemberRoleBody,
@@ -492,21 +496,98 @@ export const confirmWorkEmail = createServerFn({ method: 'POST' })
   .validator((input: { body: ConfirmWorkEmailBody }) => input)
   .handler(({ data }) => run(() => getBoard().auth.verifyWorkEmail(data.body)));
 
+// ── Agency clients ──────────────────────────────────────────────────────────
+
+export const listAgencyClients = createServerFn({ method: 'GET' })
+  .validator((input: { slug: string; query?: AgencyClientsListQuery }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    gatedRead(context, () =>
+      getBoard().me.companies.clients.list(data.slug, data.query, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const searchAgencyClients = createServerFn({ method: 'GET' })
+  .validator(
+    (input: { slug: string; query: AgencyClientsSearchQuery }) => input,
+  )
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().me.companies.clients.search(data.slug, data.query, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const uploadAgencyClientLogo = createServerFn({ method: 'POST' })
+  .validator((data) => {
+    if (!(data instanceof FormData)) {
+      throw new Error('Expected FormData');
+    }
+    const slug = searchString(data.get('slug'));
+    if (!slug) {
+      throw new Error('Expected a company slug');
+    }
+    const file = data.get('file');
+    if (!(file instanceof File)) {
+      throw new Error('Expected a logo file');
+    }
+    return { slug, file };
+  })
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().me.companies.clients.uploadLogo(data.slug, data.file, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const requestAgencyClients = createServerFn({ method: 'POST' })
+  .validator((input: { slug: string; body: RequestAgencyClientsBody }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().me.companies.clients.request(data.slug, data.body, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const cancelAgencyClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { slug: string; accessId: string }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard()
+        .me.companies.clients.cancelRequest(data.slug, data.accessId, {
+          headers: authedHeaders(context),
+        })
+        .then(() => null),
+    ),
+  );
+
 // ── Jobs ────────────────────────────────────────────────────────────────────
 
 /** The company-management page payload: the membership (company header +
- * edit-form prefill), the company's jobs (all statuses), and its reusable
- * billing options. */
+ * edit-form prefill), the company's jobs (all statuses), its reusable
+ * billing options, and (for approved recruitment agencies) authorized clients. */
 export const getCompanyWorkspace = createServerFn({ method: 'GET' })
-  .validator((input: { slug: string }) => input)
+  .validator((input: { slug: string; clientCompanyId?: string }) => input)
   .middleware([verifiedBoardUserMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async () => {
       const headers = authedHeaders(context);
       const board = getBoard();
+      const jobsQuery = data.clientCompanyId
+        ? { clientCompanyId: data.clientCompanyId }
+        : undefined;
       const [memberships, jobs, billingOptions, plans] = await Promise.all([
         board.me.companies.list({ headers }),
-        board.me.companies.jobs.list(data.slug, undefined, { headers }),
+        board.me.companies.jobs.list(data.slug, jobsQuery, { headers }),
         board.me.companies.billingOptions.list(data.slug, { headers }),
         // The public job-posting plans (the `billing.type: 'new'` checkout
         // options). Resilient: null if the catalog read fails, so the page
@@ -519,6 +600,15 @@ export const getCompanyWorkspace = createServerFn({ method: 'GET' })
       ]);
       const membership =
         memberships.data.find((m) => m.company.slug === data.slug) ?? null;
+      const isApprovedAgency =
+        membership?.company.accountType === 'recruitment_agency' &&
+        membership.company.agencyApprovalStatus === 'approved';
+      const agencyClients: AgencyClientAccess[] = isApprovedAgency
+        ? await board.me.companies.clients
+            .list(data.slug, undefined, { headers })
+            .then((result) => result.data)
+            .catch(() => [])
+        : [];
       return {
         slug: data.slug,
         membership,
@@ -528,6 +618,7 @@ export const getCompanyWorkspace = createServerFn({ method: 'GET' })
         // A failed read is not a board without plans: only this one is
         // worth retrying.
         plansUnavailable: plans === null,
+        agencyClients,
       };
     }),
   );

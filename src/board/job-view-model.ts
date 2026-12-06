@@ -14,6 +14,7 @@ import {
   type DistanceUnit,
 } from '@cavuno/board/format';
 import {
+  confidentialCompanySlug,
   jobDetailPath,
   jobsCategoryPath,
   jobsSkillPath,
@@ -77,6 +78,7 @@ export interface JobCardVM {
   /** Honest one-line teaser from the API card `summary` (or derived), or `null`. */
   summary: string | null;
   isFeatured: boolean;
+  isConfidential: boolean;
   featuredLabel: string;
   /** Relative published label ("5d ago"), hosted-board parity, or `null`. */
   postedAtLabel: string | null;
@@ -144,16 +146,31 @@ export function toJobCardVM(
       .filter(Boolean)
       .join(' · ') || null;
 
+  const isConfidential = job.isConfidential === true;
+  const resolvedCompanySlug = isConfidential
+    ? confidentialCompanySlug(language)
+    : (company?.slug ?? null);
+  const resolvedCompanyName = isConfidential
+    ? job.confidentialAgencyName
+      ? m.jobCard_confidentialVia(
+          { agency: job.confidentialAgencyName },
+          localeOpt,
+        )
+      : m.jobCard_confidential({}, localeOpt)
+    : (company?.name ?? null);
+
   return {
     id: job.id,
     title: job.title,
-    companySlug: company?.slug ?? null,
+    companySlug: resolvedCompanySlug,
     jobSlug: job.slug ?? null,
     detailHref:
-      company?.slug && job.slug ? jobDetailPath(company.slug, job.slug) : null,
-    companyName: company?.name ?? null,
-    companyLogoUrl: company?.logoUrl ?? null,
-    companyAvatarName: company?.name ?? job.title,
+      resolvedCompanySlug && job.slug
+        ? jobDetailPath(resolvedCompanySlug, job.slug)
+        : null,
+    companyName: resolvedCompanyName,
+    companyLogoUrl: isConfidential ? null : (company?.logoUrl ?? null),
+    companyAvatarName: resolvedCompanyName ?? job.title,
     compLine,
     salaryLabel,
     salaryMin: job.salaryMin ?? null,
@@ -166,6 +183,7 @@ export function toJobCardVM(
     // Platform card teaser only — never re-derive from description HTML.
     summary: cardSummary(job),
     isFeatured: job.isFeatured,
+    isConfidential,
     featuredLabel: jobCardCopy().featuredLabel,
     postedAtLabel: formatPublishedRelativeDate(language, job.publishedAt),
     tags: [

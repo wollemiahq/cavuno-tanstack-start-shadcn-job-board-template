@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { formatDate } from '@cavuno/board/format';
-import { Await, Link } from '@tanstack/react-router';
+import { Await, Link, redirect } from '@tanstack/react-router';
 import { MoreHorizontalIcon, PlusIcon } from 'lucide-react';
 
 import { incomingAuthSearch } from '../lib/board-datalayer-events';
@@ -78,6 +78,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -88,11 +92,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { navCopy } from '@/copy-groups/nav';
-import { boardErrorMessage } from '@/lib/board-error-message';
+import { agencyErrorMessage } from '@/lib/agency-error-message';
 import type { CompanyJobsSearch } from '@/lib/company-jobs-search';
+import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import { hasJobPostingProduct } from '@/lib/job-posting-catalog';
 import type { UrlSearchInput } from '@/lib/pagination';
 import type {
+  AgencyClientAccess,
+  EmployerBillingOption,
   EmployerJobStat,
   EmployerJobStatsPoint,
   EmployerJobSummary,
@@ -127,9 +134,11 @@ export function createCompanyJobsLoader(
 ) {
   return async ({
     params,
+    deps = {},
     location,
   }: {
     params: { slug: string };
+    deps?: { clientCompanyId?: string };
     location: { search?: UrlSearchInput; searchStr?: string };
   }) => {
     const loaderDependencies = dependencies ?? companyJobsLoaderDependencies;
@@ -149,9 +158,20 @@ export function createCompanyJobsLoader(
         .then((result) => result.data)
         .catch(noTimeseries);
       const [workspace, seo] = await Promise.all([
-        loaderDependencies.getCompanyWorkspace({ data: { slug: params.slug } }),
+        loaderDependencies.getCompanyWorkspace({
+          data: { slug: params.slug, clientCompanyId: deps.clientCompanyId },
+        }),
         loaderDependencies.getSeoBase(),
       ]);
+      if (
+        workspace.membership &&
+        !isCompanyWorkspaceReady(workspace.membership)
+      ) {
+        throw redirect({
+          to: '/employers/onboarding/$slug',
+          params: { slug: params.slug },
+        });
+      }
       return {
         ...workspace,
         seo,
@@ -195,6 +215,11 @@ export type CompanyJobsViewActions = {
   navigateToEdit: (slug: string, jobId: string) => Promise<void>;
   /** Drop the one-shot `joined=1` flag from the URL after greeting. */
   dismissJoined: (slug: string) => Promise<void>;
+  /** Update `?clientCompanyId=` when filtering agency jobs by client. */
+  onClientFilterChange?: (
+    slug: string,
+    clientCompanyId: string | undefined,
+  ) => Promise<void>;
   toastError: (message: string) => void;
   toastSuccess: (message: string) => void;
 };
@@ -205,8 +230,24 @@ export type CompanyJobsLoaderData = Awaited<
 
 export type CompanyJobsViewData = {
   slug: string;
-  membership: { company: { name: string } } | null;
+  membership: {
+    company: {
+      id?: string;
+      name: string;
+      accountType?: 'employer' | 'recruitment_agency';
+      agencyApprovalStatus?: 'pending' | 'approved' | 'rejected' | null;
+    };
+  } | null;
   jobs: { data: EmployerJobSummary[] };
+  billingOptions?: {
+    data: EmployerBillingOption[];
+    capabilities?: {
+      canPost: boolean;
+      activeJobLimit?: number | null;
+      activeJobsCount?: number | null;
+    };
+  };
+  agencyClients?: AgencyClientAccess[];
   statsIndex: Promise<Map<string, EmployerJobStat>>;
   timeseries: Promise<EmployerJobStatsPoint[]>;
   /** False when the board has no job-posting SKU and no leftover credits. */
@@ -266,6 +307,8 @@ export function CompanyJobsPageView({
     slug,
     membership,
     jobs,
+    billingOptions,
+    agencyClients = [],
     statsIndex,
     timeseries,
     canPost,
@@ -276,6 +319,41 @@ export function CompanyJobsPageView({
   };
   const company = membership?.company;
   const companyName = company?.name ?? slug;
+  const isAgency = company?.accountType === 'recruitment_agency';
+  const hasUnlimitedOption = (billingOptions?.data ?? []).some(
+    (option) => option.jobsUnlimited === true,
+  );
+  const totalCreditsRemaining = (billingOptions?.data ?? []).reduce(
+    (sum, option) =>
+      option.jobsUnlimited ? sum : sum + Math.max(0, option.jobsRemaining),
+    0,
+  );
+  const showAgencyCapacityBanner =
+    isAgency &&
+    (hasUnlimitedOption ||
+      totalCreditsRemaining > 0 ||
+      (billingOptions?.data.length ?? 0) > 0);
+  const clientFilterOptions = (() => {
+    if (!isAgency) return [];
+    const seen = new Map<string, string>();
+    if (company?.id) {
+      seen.set(company.id, companyName);
+    }
+    for (const entry of agencyClients) {
+      if (entry.status === 'approved') {
+        seen.set(entry.client.id, entry.client.name);
+      }
+    }
+    for (const job of jobs.data) {
+      if (job.hiringCompany) {
+        seen.set(job.hiringCompany.id, job.hiringCompany.name);
+      }
+    }
+    return [
+      { value: '__all__', label: m.employerJobs_allClientsOption() },
+      ...Array.from(seen.entries()).map(([value, label]) => ({ value, label })),
+    ];
+  })();
   // "Active" = live on the public board (published and not past expiry).
   const activeCount = jobs.data.filter(
     (job) => job.status === 'published' && !isEmployerJobExpired(job),
@@ -332,6 +410,51 @@ export function CompanyJobsPageView({
             </Alert>
           ) : null}
 
+          {showAgencyCapacityBanner ? (
+            <Alert>
+              <AlertTitle>{m.employerJobs_agencyCapacityHeading()}</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {m.employerJobs_agencyCapacitySummary({
+                    agency: companyName,
+                  })}
+                </span>
+                <Badge variant="secondary">
+                  {hasUnlimitedOption
+                    ? m.employerJobs_agencyUnlimitedSlots()
+                    : m.employerJobs_agencyCreditsRemaining({
+                        count: totalCreditsRemaining,
+                      })}
+                </Badge>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {isAgency &&
+          clientFilterOptions.length > 1 &&
+          actions.onClientFilterChange ? (
+            <div className="flex items-center justify-end gap-2">
+              <NativeSelect
+                aria-label={m.employerJobs_clientColumn()}
+                className="w-56"
+                value={search.clientCompanyId ?? '__all__'}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  void actions.onClientFilterChange?.(
+                    slug,
+                    !value || value === '__all__' ? undefined : value,
+                  );
+                }}
+              >
+                {clientFilterOptions.map((option) => (
+                  <NativeSelectOption key={option.value} value={option.value}>
+                    {option.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+          ) : null}
+
           {jobs.data.length === 0 ? (
             <Empty className="min-h-96 border-0">
               <EmptyHeader>
@@ -374,6 +497,9 @@ export function CompanyJobsPageView({
                   <TableHeader>
                     <TableRow>
                       <TableHead>{m.employerJobs_roleColumn()}</TableHead>
+                      {isAgency ? (
+                        <TableHead>{m.employerJobs_clientColumn()}</TableHead>
+                      ) : null}
                       <TableHead>{m.employerJobs_typeColumn()}</TableHead>
                       <TableHead>{m.employerJobs_statusColumn()}</TableHead>
                       <TableHead className="text-end">
@@ -396,6 +522,7 @@ export function CompanyJobsPageView({
                         key={job.id}
                         slug={slug}
                         job={job}
+                        isAgency={isAgency}
                         language={getLocale()}
                         statsIndex={statsIndex}
                         actions={actions}
@@ -521,6 +648,7 @@ function postingOutcome(
 function JobRow({
   slug,
   job,
+  isAgency,
   language,
   statsIndex,
   actions,
@@ -528,6 +656,7 @@ function JobRow({
 }: {
   slug: string;
   job: EmployerJobSummary;
+  isAgency: boolean;
   language: string;
   statsIndex: Promise<Map<string, EmployerJobStat>>;
   actions: CompanyJobsViewActions;
@@ -564,7 +693,7 @@ function JobRow({
       return;
     }
     if (!result.ok) {
-      actions.toastError(boardErrorMessage(result));
+      actions.toastError(agencyErrorMessage(result));
       setPendingAction(null);
       return;
     }
@@ -618,7 +747,7 @@ function JobRow({
       return;
     }
     if (!result.ok) {
-      actions.toastError(boardErrorMessage(result));
+      actions.toastError(agencyErrorMessage(result));
       setPendingAction(null);
       deletePendingRef.current = false;
       return;
@@ -646,18 +775,31 @@ function JobRow({
     <TableRow data-state={highlighted ? 'selected' : undefined}>
       <TableCell>
         <div className="min-w-48">
-          <Link
-            to="/employers/companies/$slug/jobs/$jobId/edit"
-            params={{ slug, jobId: job.id }}
-            className="text-foreground font-medium underline-offset-4 hover:underline"
-          >
-            {job.title}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/employers/companies/$slug/jobs/$jobId/edit"
+              params={{ slug, jobId: job.id }}
+              className="text-foreground font-medium underline-offset-4 hover:underline"
+            >
+              {job.title}
+            </Link>
+            {job.isConfidential ? (
+              <Badge variant="outline">
+                {m.employerJobs_confidentialBadge()}
+              </Badge>
+            ) : null}
+          </div>
           {dateLine ? (
             <p className="text-muted-foreground text-xs">{dateLine}</p>
           ) : null}
         </div>
       </TableCell>
+      {isAgency ? (
+        <TableCell className="text-muted-foreground">
+          {job.hiringCompany?.name ??
+            (job.isConfidential ? m.employerJobs_confidentialBadge() : '—')}
+        </TableCell>
+      ) : null}
       <TableCell className="text-muted-foreground">
         {employerJobTypeLabel(language, job)}
       </TableCell>

@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import { redirect } from '@tanstack/react-router';
-import { ChevronRight, Plus, Search, XIcon } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  Plus,
+  Search,
+  Users,
+  XIcon,
+} from 'lucide-react';
 
+import { agencyErrorMessage } from '../lib/agency-error-message';
 import { incomingAuthSearch } from '../lib/board-datalayer-events';
-import { boardErrorMessage } from '../lib/board-error-message';
 import {
   handleEmployerLoaderErrorUsing,
   isReauthRetry,
@@ -58,7 +65,9 @@ import {
   ItemTitle,
 } from '@/components/ui/item';
 import { Spinner } from '@/components/ui/spinner';
+import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import type { UrlSearchInput } from '@/lib/pagination';
+import { cn } from '@/lib/utils';
 import type { CompanyMembership } from '@cavuno/board';
 
 type CompanyStatusLabels = Record<CompanyMembership['status'], () => string>;
@@ -106,11 +115,17 @@ export function createEmployerDashboardLoader(
       );
     }
     const [companies, seo] = loaded;
-    const slug = singleCompanySlug(companies.data, deps);
-    if (slug) {
+    const target = singleCompanyRedirect(companies.data, deps);
+    if (target) {
+      if (target.kind === 'onboarding') {
+        throw redirect({
+          to: '/employers/onboarding/$slug',
+          params: { slug: target.slug },
+        });
+      }
       throw redirect({
         to: '/employers/companies/$slug',
-        params: { slug },
+        params: { slug: target.slug },
         // A work-email approval greets the new member on their company.
         search: deps.verified === 'approved' ? { joined: '1' } : {},
       });
@@ -124,22 +139,32 @@ export type EmployerDashboardLoaderDeps = {
   add?: boolean;
   verified?: WorkEmailVerificationOutcome;
   returnTo?: string;
+  type?: 'agency';
 };
 
 /**
- * The company whose workspace opens instead of the list, when the list would
- * only offer one approved company to pick. Undefined while the employer is
- * adding a company, has somewhere else to continue, or holds a claim that is
- * not approved yet.
+ * The single company destination when the list would only offer one company.
+ * Approved ready workspaces open directly; an approved member of a pending or
+ * rejected recruitment agency lands on `/employers/onboarding/$slug` instead
+ * of entering the posting workspace prematurely.
  */
-function singleCompanySlug(
+function singleCompanyRedirect(
   memberships: CompanyMembership[],
-  { add, returnTo }: EmployerDashboardLoaderDeps,
-): string | undefined {
-  if (add || returnTo || memberships.length !== 1) return undefined;
+  { add, returnTo, type }: EmployerDashboardLoaderDeps,
+): { kind: 'workspace' | 'onboarding'; slug: string } | undefined {
+  if (add || returnTo || type === 'agency' || memberships.length !== 1) {
+    return undefined;
+  }
   const [only] = memberships;
-  if (only.status !== 'approved') return undefined;
-  return only.company.slug ?? undefined;
+  const slug = only.company.slug ?? undefined;
+  if (!slug || only.status !== 'approved') return undefined;
+  if (isCompanyWorkspaceReady(only)) {
+    return { kind: 'workspace', slug };
+  }
+  if (only.company.accountType === 'recruitment_agency') {
+    return { kind: 'onboarding', slug };
+  }
+  return undefined;
 }
 
 const STATUS_LABEL = {
@@ -167,20 +192,28 @@ export type EmployerDashboardViewDependencies = {
   }) => ReactElement;
 };
 
+export type OrganizationAccountType = 'employer' | 'recruitment_agency';
+
 export function EmployerDashboardView({
   companies,
   add,
   verified,
+  initialAccountType = 'employer',
+  recruitmentAgenciesEnabled = false,
   consumeVerificationOutcome,
   dependencies,
 }: {
   companies: CompanyMembership[];
   add?: boolean;
   verified?: WorkEmailVerificationOutcome;
+  initialAccountType?: OrganizationAccountType;
+  recruitmentAgenciesEnabled?: boolean;
   consumeVerificationOutcome?: () => void;
   dependencies: EmployerDashboardViewDependencies;
 }) {
-  const [adding, setAdding] = useState(add === true);
+  const [adding, setAdding] = useState(
+    add === true || initialAccountType === 'recruitment_agency',
+  );
   const [verificationOutcome] = useState(verified);
 
   useEffect(() => {
@@ -192,6 +225,8 @@ export function EmployerDashboardView({
       <ConnectCompany
         onBack={companies.length > 0 ? () => setAdding(false) : undefined}
         verificationOutcome={verificationOutcome}
+        initialAccountType={initialAccountType}
+        recruitmentAgenciesEnabled={recruitmentAgenciesEnabled}
         dependencies={dependencies}
       />
     );
@@ -260,21 +295,48 @@ function CompanyRow({
   dependencies: EmployerDashboardViewDependencies;
 }) {
   const { company } = membership;
-  const approved = membership.status === 'approved';
+  const approved = isCompanyWorkspaceReady(membership);
+  const isAgency = company.accountType === 'recruitment_agency';
+  const agencyBadge = isAgency
+    ? company.agencyApprovalStatus === 'approved'
+      ? m.employerOnboarding_agencyBadge()
+      : company.agencyApprovalStatus === 'rejected'
+        ? m.employerOnboarding_agencyRejectedBadge()
+        : m.employerOnboarding_agencyPendingBadge()
+    : null;
   const content = (
     <>
       <ItemMedia>
         <EmployerIdentityAvatar name={company.name} logoUrl={company.logoUrl} />
       </ItemMedia>
       <ItemContent>
-        <ItemTitle>{company.name}</ItemTitle>
+        <ItemTitle className="flex flex-wrap items-center gap-2">
+          <span>{company.name}</span>
+          {agencyBadge ? (
+            <Badge
+              variant={
+                company.agencyApprovalStatus === 'approved'
+                  ? 'secondary'
+                  : 'outline'
+              }
+            >
+              {agencyBadge}
+            </Badge>
+          ) : null}
+        </ItemTitle>
         {company.website ? (
           <ItemDescription>{company.website}</ItemDescription>
         ) : null}
       </ItemContent>
       <ItemActions>
         <Badge variant={approved ? 'default' : 'outline'}>
-          {approved ? membership.role : STATUS_LABEL[membership.status]()}
+          {approved
+            ? membership.role
+            : membership.status === 'approved' && isAgency
+              ? company.agencyApprovalStatus === 'rejected'
+                ? m.employerDashboard_statusRejected()
+                : m.employerDashboard_statusAwaitingAdmin()
+              : STATUS_LABEL[membership.status]()}
         </Badge>
         <ChevronRight
           className="text-muted-foreground size-4 shrink-0 rtl:rotate-180"
@@ -320,13 +382,20 @@ type ConnectCompanyState = {
 function ConnectCompany({
   onBack,
   verificationOutcome,
+  initialAccountType = 'employer',
+  recruitmentAgenciesEnabled = false,
   dependencies,
 }: {
   onBack?: () => void;
   verificationOutcome?: WorkEmailVerificationOutcome;
+  initialAccountType?: OrganizationAccountType;
+  recruitmentAgenciesEnabled?: boolean;
   dependencies: EmployerDashboardViewDependencies;
 }) {
   const anchorRef = useComboboxAnchor();
+  const [accountType, setAccountType] = useState<OrganizationAccountType>(
+    recruitmentAgenciesEnabled ? initialAccountType : 'employer',
+  );
   const [state, setState] = useState<ConnectCompanyState>({
     query: '',
     results: [],
@@ -339,6 +408,8 @@ function ConnectCompany({
   const updateState = (next: Partial<ConnectCompanyState>) => {
     setState((current) => ({ ...current, ...next }));
   };
+  const isAgencySelected =
+    recruitmentAgenciesEnabled && accountType === 'recruitment_agency';
 
   useEffect(() => {
     const q = query.trim();
@@ -384,7 +455,7 @@ function ConnectCompany({
         setState((current) => ({
           ...current,
           results: [],
-          message: boardErrorMessage(result),
+          message: agencyErrorMessage(result),
           open: true,
         }));
       }
@@ -402,7 +473,7 @@ function ConnectCompany({
       return;
     }
     if (!result.ok) {
-      updateState({ message: boardErrorMessage(result) });
+      updateState({ message: agencyErrorMessage(result) });
       return;
     }
     try {
@@ -420,12 +491,74 @@ function ConnectCompany({
           <PageHeader
             align="center"
             title={m.employerOnboarding_connectTitle()}
-            description={m.employerOnboarding_connectSubtitle()}
+            description={
+              isAgencySelected
+                ? m.employerOnboarding_agencyConnectSubtitle()
+                : m.employerOnboarding_connectSubtitle()
+            }
           />
         }
       >
         <VerificationOutcomeAlert outcome={verificationOutcome} />
         <div className="mx-auto flex w-full max-w-md flex-col items-center gap-6">
+          {recruitmentAgenciesEnabled ? (
+            <fieldset className="w-full space-y-2.5">
+              <legend className="text-foreground text-sm font-medium">
+                {m.employerOnboarding_accountTypeLabel()}
+              </legend>
+              <div
+                role="radiogroup"
+                aria-label={m.employerOnboarding_accountTypeLabel()}
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+              >
+                {(
+                  [
+                    {
+                      value: 'employer' as const,
+                      title: m.employerOnboarding_accountTypeEmployerTitle(),
+                      description:
+                        m.employerOnboarding_accountTypeEmployerDescription(),
+                      icon: Building2,
+                    },
+                    {
+                      value: 'recruitment_agency' as const,
+                      title: m.employerOnboarding_accountTypeAgencyTitle(),
+                      description:
+                        m.employerOnboarding_accountTypeAgencyDescription(),
+                      icon: Users,
+                    },
+                  ] as const
+                ).map((option) => {
+                  const selected = accountType === option.value;
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setAccountType(option.value)}
+                      className={cn(
+                        'border-border bg-card hover:border-foreground/30 flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-start transition-colors',
+                        selected && 'border-primary ring-primary/20 ring-2',
+                      )}
+                    >
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <Icon
+                          className="text-muted-foreground size-4 shrink-0"
+                          aria-hidden
+                        />
+                        {option.title}
+                      </span>
+                      <span className="text-muted-foreground text-xs leading-relaxed">
+                        {option.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
           <Field className="w-full" data-invalid={Boolean(message)}>
             <FieldLabel htmlFor="company-search" className="sr-only">
               {m.employerOnboarding_searchPlaceholder()}
@@ -543,6 +676,7 @@ function ConnectCompany({
         {modalOpen ? (
           <CreateCompanyModal
             initialName={query.trim()}
+            accountType={isAgencySelected ? 'recruitment_agency' : 'employer'}
             onClose={() => updateState({ modalOpen: false })}
             dependencies={dependencies}
           />
@@ -575,13 +709,16 @@ function VerificationOutcomeAlert({
 
 function CreateCompanyModal({
   initialName,
+  accountType = 'employer',
   onClose,
   dependencies,
 }: {
   initialName: string;
+  accountType?: OrganizationAccountType;
   onClose: () => void;
   dependencies: EmployerDashboardViewDependencies;
 }) {
+  const isAgency = accountType === 'recruitment_agency';
   const [form, setForm] = useState({ name: initialName, website: '' });
   const [status, setStatus] = useState<
     'idle' | 'saving' | 'error' | 'committed'
@@ -616,9 +753,11 @@ function CreateCompanyModal({
             const website = form.website.trim();
             let result: Awaited<ReturnType<typeof dependencies.createCompany>>;
             try {
-              const body = website
-                ? { name: form.name.trim(), website: `https://${website}` }
-                : { name: form.name.trim() };
+              const body: Parameters<
+                typeof dependencies.createCompany
+              >[0]['data'] = { name: form.name.trim() };
+              if (website) body.website = `https://${website}`;
+              if (isAgency) body.accountType = 'recruitment_agency';
               result = await dependencies.createCompany({ data: body });
             } catch {
               setStatus('error');
@@ -627,14 +766,14 @@ function CreateCompanyModal({
             }
             if (!result.ok) {
               setStatus('error');
-              setMessage(boardErrorMessage(result));
+              setMessage(agencyErrorMessage(result));
               return;
             }
             setStatus('committed');
             try {
               await dependencies.invalidate();
               const slug = result.data.company.slug;
-              if (slug && result.data.status !== 'approved') {
+              if (slug && !isCompanyWorkspaceReady(result.data)) {
                 await dependencies.navigateToOnboarding(slug);
               } else if (dependencies.continueWithCompany) {
                 await dependencies.continueWithCompany();
@@ -647,7 +786,11 @@ function CreateCompanyModal({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{m.employerOnboarding_modalTitle()}</DialogTitle>
+            <DialogTitle>
+              {isAgency
+                ? m.employerOnboarding_agencyModalTitle()
+                : m.employerOnboarding_modalTitle()}
+            </DialogTitle>
             <DialogDescription>
               {m.employerOnboarding_modalSubtitle()}
             </DialogDescription>
@@ -655,7 +798,9 @@ function CreateCompanyModal({
           <div className="space-y-5">
             <Field>
               <FieldLabel htmlFor="company-name">
-                {m.employerDashboard_nameLabel()}
+                {isAgency
+                  ? m.employerOnboarding_agencyNameLabel()
+                  : m.employerDashboard_nameLabel()}
               </FieldLabel>
               <Input
                 id="company-name"

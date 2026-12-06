@@ -55,6 +55,10 @@ function createJob(overrides: Partial<PublicJob> = {}): PublicJob {
     salaryTimeframe: 'per_year',
     isFeatured: false,
     isSponsored: false,
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
+    detailCompanySlug: 'acme-co',
     applicationUrl: null,
     applyAction: 'native',
     experienceMonths: 60,
@@ -148,6 +152,10 @@ const similar: PublicJobCard[] = [
     salaryTimeframe: 'year',
     isFeatured: false,
     isSponsored: false,
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
+    detailCompanySlug: 'beta-co',
     summary: null,
     categories: [],
     skills: [],
@@ -580,6 +588,37 @@ describe('template-side custom-field localization', () => {
     const vm = toJobDetailVM(j, unmapped, [], null, 'de').customFields[0]!;
     expect(vm.label).toBe('Quest preference');
     expect(vm.value).toEqual({ kind: 'chips', items: ['Dragons'] });
+  });
+
+  it('masks confidential job details, breadcrumbs, and company card', () => {
+    const confidentialJob = createJob({
+      company: null,
+      companyId: null,
+      isConfidential: true,
+      confidentialDisplayMode: 'via_agency',
+      confidentialAgencyName: 'JobElephant',
+      detailCompanySlug: 'confidential',
+    });
+    const confidentialVm = toJobDetailVM(
+      confidentialJob,
+      customFields,
+      [],
+      'Should never appear',
+      'en',
+      'en',
+    );
+    expect(confidentialVm.isConfidential).toBe(true);
+    expect(confidentialVm.company).toBeNull();
+    expect(confidentialVm.companyLogoUrl).toBeNull();
+    expect(confidentialVm.companyName).toBe(
+      m.jobCard_confidentialVia({ agency: 'JobElephant' }, { locale: 'en' }),
+    );
+    expect(confidentialVm.detailHref).toBe(
+      '/companies/confidential/jobs/senior-engineer',
+    );
+    expect(
+      confidentialVm.breadcrumbs.some((c) => c.href?.startsWith('/companies/')),
+    ).toBe(false);
   });
 });
 
