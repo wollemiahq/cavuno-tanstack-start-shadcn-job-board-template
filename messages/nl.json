@@ -3727,5 +3727,6 @@
   "employerClients_messageRequiredError": "Voeg een bericht toe.",
   "employerOnboarding_wrongCompanyPrompt": "Verkeerd bedrijf?",
   "employerOnboarding_chooseAnotherAction": "Kies een ander",
-  "employerClients_viaContactNewClient": "Niet beschikbaar voor een nieuwe klant."
+  "employerClients_viaContactNewClient": "Niet beschikbaar voor een nieuwe klant.",
+  "employerClients_viaContactUnavailable": "Niet beschikbaar voor {client}."
 }

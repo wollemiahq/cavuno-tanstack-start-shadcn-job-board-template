@@ -324,6 +324,7 @@ describe('CompanyClientsPageView', () => {
             website: 'https://www.rockefellerfoundation.org',
             logoUrl: null,
             accessStatus: null,
+            contactCanConfirm: true,
           },
         ],
         hasMore: false,
@@ -374,5 +375,65 @@ describe('CompanyClientsPageView', () => {
         },
       });
     });
+  });
+
+  it('leaves only the message when the board decides every request', async () => {
+    const actions = makeActions();
+    vi.mocked(actions.searchAgencyClients).mockResolvedValue({
+      ok: true,
+      data: {
+        object: 'list',
+        url: '/v1/me/companies/jobelephant/clients/search',
+        data: [
+          {
+            id: 'client-rf',
+            object: 'agency_client_candidate',
+            name: 'Rockefeller Foundation',
+            slug: 'rockefeller-foundation',
+            website: 'https://www.rockefellerfoundation.org',
+            logoUrl: null,
+            accessStatus: null,
+            contactCanConfirm: false,
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      },
+    });
+    await renderClients(makeData(), actions);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_requestButton() }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText(m.employerClients_searchPlaceholder()),
+      { target: { value: 'Rocke' } },
+    );
+    fireEvent.click(await screen.findByText('Rockefeller Foundation'));
+
+    expect(
+      await screen.findByRole('radio', {
+        name: new RegExp(
+          m.employerClients_viaContactTitle({
+            client: 'Rockefeller Foundation',
+          }),
+        ),
+      }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.getByText(
+        m.employerClients_viaContactUnavailable({
+          client: 'Rockefeller Foundation',
+        }),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(m.employerClients_contactLabel()),
+    ).toBeNull();
+    expect(
+      screen.getByLabelText(
+        m.employerClients_messageLabel({ board: 'Philanthropy Jobs' }),
+      ),
+    ).toBeInTheDocument();
   });
 });

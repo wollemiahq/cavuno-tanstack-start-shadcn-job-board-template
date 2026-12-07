@@ -312,10 +312,13 @@ function ClientRequestDetails({
   const [submitting, setSubmitting] = useState(false);
 
   // A contact vouches for the client, so their address must be on the
-  // domain the board already has for it. A new client's website is the
-  // agency's own word, so only the board can approve it.
+  // domain the board already has for it. The board says when that can't
+  // work, such as when it approves employers by hand. A new client's
+  // website is the agency's own word, so only the board can approve it.
   const contactDomain =
-    client.kind === 'existing' ? websiteDomain(client.company.website) : null;
+    client.kind === 'existing' && client.company.contactCanConfirm
+      ? websiteDomain(client.company.website)
+      : null;
   const confirmVia: ConfirmVia = contactDomain ? via : 'message';
   const clientName =
     client.kind === 'existing' ? client.company.name : name.trim();
@@ -460,7 +463,13 @@ function ClientRequestDetails({
               ? m.employerClients_viaContactBody()
               : client.kind === 'new'
                 ? m.employerClients_viaContactNewClient()
-                : m.employerClients_viaContactNoWebsite({ client: clientName })
+                : client.company.website
+                  ? m.employerClients_viaContactUnavailable({
+                      client: clientName,
+                    })
+                  : m.employerClients_viaContactNoWebsite({
+                      client: clientName,
+                    })
           }
         />
         <ConfirmViaOption

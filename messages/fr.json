@@ -3727,5 +3727,6 @@
   "employerClients_messageRequiredError": "Ajoutez un message.",
   "employerOnboarding_wrongCompanyPrompt": "Mauvaise entreprise ?",
   "employerOnboarding_chooseAnotherAction": "En choisir une autre",
-  "employerClients_viaContactNewClient": "Indisponible pour un nouveau client."
+  "employerClients_viaContactNewClient": "Indisponible pour un nouveau client.",
+  "employerClients_viaContactUnavailable": "Indisponible pour {client}."
 }

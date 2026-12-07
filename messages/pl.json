@@ -3889,5 +3889,6 @@
   "employerClients_messageRequiredError": "Dodaj wiadomość.",
   "employerOnboarding_wrongCompanyPrompt": "Niewłaściwa firma?",
   "employerOnboarding_chooseAnotherAction": "Wybierz inną",
-  "employerClients_viaContactNewClient": "Niedostępne dla nowego klienta."
+  "employerClients_viaContactNewClient": "Niedostępne dla nowego klienta.",
+  "employerClients_viaContactUnavailable": "Niedostępne dla {client}."
 }
