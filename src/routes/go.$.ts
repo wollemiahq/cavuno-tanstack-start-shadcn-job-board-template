@@ -11,12 +11,14 @@
  * verified job links continue to use their direct public URLs.
  */
 import { createGoHandler } from '@cavuno/board/go';
+import { BOARD_PATHS } from '@cavuno/board/paths';
 import { createFileRoute } from '@tanstack/react-router';
 
 // The site serves its own preferences page, so footer links land here
 // rather than on the Cavuno-hosted one.
 const goHandler = createGoHandler({
   emailPreferencesPath: '/email-preferences',
+  subscribeConfirmPath: BOARD_PATHS.subscribeConfirm,
 });
 
 export const Route = createFileRoute('/go/$')({

@@ -1,8 +1,8 @@
 /**
- * /alerts/confirm?token=… — the double-opt-in landing the confirmation email
- * links to (the board's canonical domain, which this starter serves). Confirms
- * server-side in the loader and renders the outcome by status, worded for a
- * job alert or a newsletter sign-up.
+ * /alerts/confirm?token=… — where confirmation emails sent before
+ * /subscribe/confirm link (the board's canonical domain, which this starter
+ * serves). Kept working for those links; it renders the same page as
+ * /subscribe/confirm.
  */
 import { createFileRoute } from '@tanstack/react-router';
 
