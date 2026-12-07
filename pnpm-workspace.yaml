@@ -29,6 +29,7 @@ overrides:
   '@ts-morph/common>minimatch': 11.0.9
   sharp: 0.35.5
   ws: 8.21.1
+  'cross-spawn@>=7.0.0 <7.1.2': ^7.1.2
 
 # esbuild/sharp/workerd all ship prebuilt binaries as optional
 # dependencies — their postinstall scripts are fallbacks we don't need.
