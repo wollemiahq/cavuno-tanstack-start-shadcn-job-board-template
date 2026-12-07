@@ -3881,7 +3881,6 @@
   "employerClients_viaContactTitle": "Poproś mój kontakt w {client}",
   "employerClients_viaContactTitleNoName": "Poproś mój kontakt w tej firmie",
   "employerClients_viaContactBody": "Potwierdzenie przychodzi e-mailem.",
-  "employerClients_viaContactNeedsWebsite": "Dodaj stronę internetową powyżej, aby z tego skorzystać.",
   "employerClients_viaContactNoWebsite": "{client} nie ma strony internetowej, więc nie możemy sprawdzić e-maila kontaktu.",
   "employerClients_viaMessageTitle": "Napisz do {board}",
   "employerClients_viaMessageBody": "Wiadomość zostanie sprawdzona i może otrzymać odpowiedź.",
@@ -3889,5 +3888,6 @@
   "employerClients_messagePlaceholder": "Jak współpracujesz z tym klientem i z kim się tam kontaktujesz.",
   "employerClients_messageRequiredError": "Dodaj wiadomość.",
   "employerOnboarding_wrongCompanyPrompt": "Niewłaściwa firma?",
-  "employerOnboarding_chooseAnotherAction": "Wybierz inną"
+  "employerOnboarding_chooseAnotherAction": "Wybierz inną",
+  "employerClients_viaContactNewClient": "Niedostępne dla nowego klienta."
 }

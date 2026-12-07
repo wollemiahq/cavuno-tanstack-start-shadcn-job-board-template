@@ -3719,7 +3719,6 @@
   "employerClients_viaContactTitle": "Preguntar a mi contacto en {client}",
   "employerClients_viaContactTitleNoName": "Preguntar a mi contacto allí",
   "employerClients_viaContactBody": "Confirma por correo.",
-  "employerClients_viaContactNeedsWebsite": "Añade el sitio web arriba para usar esta opción.",
   "employerClients_viaContactNoWebsite": "{client} no tiene sitio web, así que no podemos comprobar el correo de un contacto.",
   "employerClients_viaMessageTitle": "Enviar un mensaje a {board}",
   "employerClients_viaMessageBody": "Lo revisan y pueden responder.",
@@ -3727,5 +3726,6 @@
   "employerClients_messagePlaceholder": "Cómo trabajas con este cliente y con quién hablas allí.",
   "employerClients_messageRequiredError": "Añade un mensaje.",
   "employerOnboarding_wrongCompanyPrompt": "¿Empresa equivocada?",
-  "employerOnboarding_chooseAnotherAction": "Elegir otra"
+  "employerOnboarding_chooseAnotherAction": "Elegir otra",
+  "employerClients_viaContactNewClient": "No disponible para un cliente nuevo."
 }

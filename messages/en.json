@@ -3719,7 +3719,6 @@
   "employerClients_viaContactTitle": "Ask my contact at {client}",
   "employerClients_viaContactTitleNoName": "Ask my contact there",
   "employerClients_viaContactBody": "They confirm by email.",
-  "employerClients_viaContactNeedsWebsite": "Add the website above to use this.",
   "employerClients_viaContactNoWebsite": "{client} has no website, so we can't check a contact's email.",
   "employerClients_viaMessageTitle": "Message {board}",
   "employerClients_viaMessageBody": "They review it and may reply.",
@@ -3727,5 +3726,6 @@
   "employerClients_messagePlaceholder": "How you work with this client, and who you talk to there.",
   "employerClients_messageRequiredError": "Add a message.",
   "employerOnboarding_wrongCompanyPrompt": "Wrong company?",
-  "employerOnboarding_chooseAnotherAction": "Choose another"
+  "employerOnboarding_chooseAnotherAction": "Choose another",
+  "employerClients_viaContactNewClient": "Not available for a new client."
 }

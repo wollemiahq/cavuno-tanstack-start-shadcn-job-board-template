@@ -3719,7 +3719,6 @@
   "employerClients_viaContactTitle": "Mijn contactpersoon bij {client} vragen",
   "employerClients_viaContactTitleNoName": "Mijn contactpersoon daar vragen",
   "employerClients_viaContactBody": "Ze bevestigen per e-mail.",
-  "employerClients_viaContactNeedsWebsite": "Vul hierboven de website in om dit te gebruiken.",
   "employerClients_viaContactNoWebsite": "{client} heeft geen website, dus we kunnen het e-mailadres van een contactpersoon niet controleren.",
   "employerClients_viaMessageTitle": "{board} een bericht sturen",
   "employerClients_viaMessageBody": "Ze bekijken het en reageren mogelijk.",
@@ -3727,5 +3726,6 @@
   "employerClients_messagePlaceholder": "Hoe je met deze klant werkt en met wie je daar contact hebt.",
   "employerClients_messageRequiredError": "Voeg een bericht toe.",
   "employerOnboarding_wrongCompanyPrompt": "Verkeerd bedrijf?",
-  "employerOnboarding_chooseAnotherAction": "Kies een ander"
+  "employerOnboarding_chooseAnotherAction": "Kies een ander",
+  "employerClients_viaContactNewClient": "Niet beschikbaar voor een nieuwe klant."
 }

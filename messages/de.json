@@ -3719,7 +3719,6 @@
   "employerClients_viaContactTitle": "Meinen Kontakt bei {client} fragen",
   "employerClients_viaContactTitleNoName": "Meinen Kontakt dort fragen",
   "employerClients_viaContactBody": "Die Bestätigung erfolgt per E-Mail.",
-  "employerClients_viaContactNeedsWebsite": "Geben Sie oben die Website an, um dies zu nutzen.",
   "employerClients_viaContactNoWebsite": "{client} hat keine Website, daher können wir die E-Mail eines Kontakts nicht prüfen.",
   "employerClients_viaMessageTitle": "{board} eine Nachricht senden",
   "employerClients_viaMessageBody": "Die Nachricht wird geprüft und eventuell beantwortet.",
@@ -3727,5 +3726,6 @@
   "employerClients_messagePlaceholder": "Wie Sie mit diesem Kunden zusammenarbeiten und wer Ihr Ansprechpartner ist.",
   "employerClients_messageRequiredError": "Fügen Sie eine Nachricht hinzu.",
   "employerOnboarding_wrongCompanyPrompt": "Falsches Unternehmen?",
-  "employerOnboarding_chooseAnotherAction": "Anderes wählen"
+  "employerOnboarding_chooseAnotherAction": "Anderes wählen",
+  "employerClients_viaContactNewClient": "Für einen neuen Kunden nicht verfügbar."
 }

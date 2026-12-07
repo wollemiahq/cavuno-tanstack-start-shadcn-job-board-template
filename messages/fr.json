@@ -3719,7 +3719,6 @@
   "employerClients_viaContactTitle": "Demander à mon contact chez {client}",
   "employerClients_viaContactTitleNoName": "Demander à mon contact sur place",
   "employerClients_viaContactBody": "La confirmation se fait par e-mail.",
-  "employerClients_viaContactNeedsWebsite": "Ajoutez le site web ci-dessus pour utiliser cette option.",
   "employerClients_viaContactNoWebsite": "{client} n'a pas de site web, nous ne pouvons donc pas vérifier l'e-mail d'un contact.",
   "employerClients_viaMessageTitle": "Écrire à {board}",
   "employerClients_viaMessageBody": "Le message est examiné et peut recevoir une réponse.",
@@ -3727,5 +3726,6 @@
   "employerClients_messagePlaceholder": "Comment vous travaillez avec ce client, et qui est votre interlocuteur.",
   "employerClients_messageRequiredError": "Ajoutez un message.",
   "employerOnboarding_wrongCompanyPrompt": "Mauvaise entreprise ?",
-  "employerOnboarding_chooseAnotherAction": "En choisir une autre"
+  "employerOnboarding_chooseAnotherAction": "En choisir une autre",
+  "employerClients_viaContactNewClient": "Indisponible pour un nouveau client."
 }

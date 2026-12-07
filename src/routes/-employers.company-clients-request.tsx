@@ -311,12 +311,11 @@ function ClientRequestDetails({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
-  // A contact vouches for the client, so their address must be on its
-  // domain: the one on the board, or the website typed for a new client.
+  // A contact vouches for the client, so their address must be on the
+  // domain the board already has for it. A new client's website is the
+  // agency's own word, so only the board can approve it.
   const contactDomain =
-    client.kind === 'existing'
-      ? websiteDomain(client.company.website)
-      : websiteDomain(website.trim() ? `https://${website.trim()}` : null);
+    client.kind === 'existing' ? websiteDomain(client.company.website) : null;
   const confirmVia: ConfirmVia = contactDomain ? via : 'message';
   const clientName =
     client.kind === 'existing' ? client.company.name : name.trim();
@@ -460,7 +459,7 @@ function ClientRequestDetails({
             contactDomain
               ? m.employerClients_viaContactBody()
               : client.kind === 'new'
-                ? m.employerClients_viaContactNeedsWebsite()
+                ? m.employerClients_viaContactNewClient()
                 : m.employerClients_viaContactNoWebsite({ client: clientName })
           }
         />

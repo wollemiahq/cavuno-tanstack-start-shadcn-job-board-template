@@ -249,7 +249,7 @@ describe('CompanyClientsPageView', () => {
     );
   });
 
-  it('lets a new client with a website be confirmed by a contact there', async () => {
+  it('sends a new client with a website to the board, never to a contact', async () => {
     const { actions } = await renderClients();
 
     fireEvent.click(
@@ -268,9 +268,24 @@ describe('CompanyClientsPageView', () => {
       screen.getByLabelText(m.employerDashboard_websiteOptionalLabel()),
       { target: { value: 'https://www.hewlett.org/about' } },
     );
-    fireEvent.change(screen.getByLabelText(m.employerClients_contactLabel()), {
-      target: { value: 'sam@hewlett.org' },
-    });
+    // The website is the agency's own word, so it cannot vouch for a contact.
+    expect(
+      screen.getByRole('radio', {
+        name: new RegExp(
+          m.employerClients_viaContactTitle({ client: 'Hewlett Foundation' }),
+        ),
+      }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.queryByLabelText(m.employerClients_contactLabel()),
+    ).toBeNull();
+
+    fireEvent.change(
+      screen.getByLabelText(
+        m.employerClients_messageLabel({ board: 'Philanthropy Jobs' }),
+      ),
+      { target: { value: 'We run their programme officer searches.' } },
+    );
     fireEvent.click(
       screen.getByRole('button', { name: m.employerClients_submitAction() }),
     );
@@ -286,14 +301,11 @@ describe('CompanyClientsPageView', () => {
                 website: 'https://www.hewlett.org/about',
               },
             ],
-            contactEmail: 'sam@hewlett.org',
+            note: 'We run their programme officer searches.',
           },
         },
       });
     });
-    expect(actions.toastSuccess).toHaveBeenCalledWith(
-      m.employerClients_requestSentToContact({ email: 'sam@hewlett.org' }),
-    );
   });
 
   it('sends a request for an existing client to a contact on its domain', async () => {
