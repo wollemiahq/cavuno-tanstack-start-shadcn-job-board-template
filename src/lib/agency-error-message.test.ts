@@ -17,9 +17,6 @@ describe('agencyErrorMessage', () => {
   });
 
   it('resolves agency and confidential error codes and falls through otherwise', () => {
-    expect(agencyErrorMessage({ code: 'agency_not_approved' })).toBe(
-      m.boardError_agencyNotApprovedText(),
-    );
     expect(agencyErrorMessage({ code: 'client_access_required' })).toBe(
       m.boardError_clientAccessRequiredText(),
     );

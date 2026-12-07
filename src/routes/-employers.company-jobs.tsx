@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { formatDate } from '@cavuno/board/format';
-import { Await, Link, redirect } from '@tanstack/react-router';
+import { Await, Link } from '@tanstack/react-router';
 import { MoreHorizontalIcon, PlusIcon } from 'lucide-react';
 
 import { incomingAuthSearch } from '../lib/board-datalayer-events';
@@ -94,7 +94,6 @@ import {
 import { navCopy } from '@/copy-groups/nav';
 import { agencyErrorMessage } from '@/lib/agency-error-message';
 import type { CompanyJobsSearch } from '@/lib/company-jobs-search';
-import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import { hasJobPostingProduct } from '@/lib/job-posting-catalog';
 import type { UrlSearchInput } from '@/lib/pagination';
 import type {
@@ -163,15 +162,6 @@ export function createCompanyJobsLoader(
         }),
         loaderDependencies.getSeoBase(),
       ]);
-      if (
-        workspace.membership &&
-        !isCompanyWorkspaceReady(workspace.membership)
-      ) {
-        throw redirect({
-          to: '/employers/onboarding/$slug',
-          params: { slug: params.slug },
-        });
-      }
       return {
         ...workspace,
         seo,
@@ -235,7 +225,6 @@ export type CompanyJobsViewData = {
       id?: string;
       name: string;
       accountType?: 'employer' | 'recruitment_agency';
-      agencyApprovalStatus?: 'pending' | 'approved' | 'rejected' | null;
     };
   } | null;
   jobs: { data: EmployerJobSummary[] };

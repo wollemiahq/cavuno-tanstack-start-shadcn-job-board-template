@@ -538,10 +538,9 @@ export type EmployerJobFormProps = {
     id: string;
     name: string;
     accountType?: 'employer' | 'recruitment_agency';
-    agencyApprovalStatus?: 'pending' | 'approved' | 'rejected' | null;
     agencyClientPolicy?: 'approved_clients_only' | 'any_client' | null;
   } | null;
-  /** Authorized clients for an approved recruitment agency. */
+  /** Authorized clients for a recruitment agency. */
   agencyClients?: AgencyClientAccess[];
   /** Board confidential posting policy (`off` | `agencies_only` | `all`). */
   confidentialPostingPolicy?: 'off' | 'agencies_only' | 'all';
@@ -774,18 +773,16 @@ function JobFormFields({
   contact = null,
   dependencies,
 }: EmployerJobFormProps) {
-  const isApprovedAgency =
-    company?.accountType === 'recruitment_agency' &&
-    company.agencyApprovalStatus === 'approved';
+  const isAgency = company?.accountType === 'recruitment_agency';
   const isAnyClientAgency =
-    isApprovedAgency && company?.agencyClientPolicy === 'any_client';
+    isAgency && company?.agencyClientPolicy === 'any_client';
   const approvedClients = useMemo(
     () => agencyClients.filter((entry) => entry.status === 'approved'),
     [agencyClients],
   );
   const canPostConfidential =
     confidentialPostingPolicy === 'all' ||
-    (confidentialPostingPolicy === 'agencies_only' && isApprovedAgency);
+    (confidentialPostingPolicy === 'agencies_only' && isAgency);
   // The operator's field order (or the pre-layout order on an older API).
   // Visibility and required state for salary, seniority and location come
   // from it; allow-lists and bounds still come from `jobForm`.
@@ -851,7 +848,7 @@ function JobFormFields({
   const canPublish = hasJobPostingProduct({ plans, billingOptions });
 
   const defaultHiringCompanyId = useMemo(() => {
-    if (!isApprovedAgency || !company) return null;
+    if (!isAgency || !company) return null;
     if (
       initialHiringCompanyId &&
       (initialHiringCompanyId === company.id ||
@@ -866,7 +863,7 @@ function JobFormFields({
     company,
     initialHiringCompanyId,
     isAnyClientAgency,
-    isApprovedAgency,
+    isAgency,
   ]);
 
   const [form, setForm] = useState(() => ({
@@ -918,7 +915,7 @@ function JobFormFields({
   }, [anyClientQuery, isAnyClientAgency, searchClientsAction, slug]);
 
   const hiringOrgItems = useMemo(() => {
-    if (!isApprovedAgency || !company) return [];
+    if (!isAgency || !company) return [];
     const map = new Map<string, string>();
     if (form.isConfidential) {
       map.set('__none__', m.postJob_hiringOrgNoneOption());
@@ -944,7 +941,7 @@ function JobFormFields({
     approvedClients,
     company,
     form.isConfidential,
-    isApprovedAgency,
+    isAgency,
     job?.hiringCompany,
     selectedExtraClient,
   ]);
@@ -1196,13 +1193,15 @@ function JobFormFields({
       body.salaryCurrency = form.currency;
       body.salaryTimeframe = form.salaryTimeframe;
     }
-    if (isApprovedAgency) {
+    if (isAgency) {
       const trimmedNewName = form.newClientName.trim();
       if (isAnyClientAgency && form.addingNewClient && trimmedNewName) {
         const trimmedWebsite = form.newClientWebsite.trim();
         const newHiringCompany: NonNullable<
           CreateEmployerJobBody['newHiringCompany']
-        > = { name: trimmedNewName };
+        > = {
+          name: trimmedNewName,
+        };
         if (trimmedWebsite) {
           newHiringCompany.website = `https://${trimmedWebsite}`;
         }
@@ -1214,7 +1213,7 @@ function JobFormFields({
     if (canPostConfidential) {
       body.isConfidential = form.isConfidential;
       body.confidentialDisplayMode =
-        form.isConfidential && isApprovedAgency
+        form.isConfidential && isAgency
           ? form.confidentialDisplayMode
           : 'anonymous';
     }
@@ -2016,7 +2015,7 @@ function JobFormFields({
     >
       <Card>
         <CardContent className="grid gap-5">
-          {isApprovedAgency && company ? (
+          {isAgency && company ? (
             <div className="border-border bg-muted/20 grid gap-4 rounded-xl border p-4">
               {!isAnyClientAgency && approvedClients.length === 0 ? (
                 <Alert>
@@ -2187,7 +2186,7 @@ function JobFormFields({
                       isConfidential: nextConfidential,
                       hiringCompanyId:
                         !nextConfidential &&
-                        isApprovedAgency &&
+                        isAgency &&
                         prev.hiringCompanyId === null
                           ? defaultHiringCompanyId
                           : prev.hiringCompanyId,
@@ -2199,14 +2198,14 @@ function JobFormFields({
                     {m.postJob_confidentialLabel()}
                   </FieldLabel>
                   <FieldDescription>
-                    {isApprovedAgency
+                    {isAgency
                       ? m.postJob_confidentialAgencyHint()
                       : m.postJob_confidentialEmployerHint()}
                   </FieldDescription>
                 </FieldContent>
               </Field>
 
-              {form.isConfidential && isApprovedAgency && company ? (
+              {form.isConfidential && isAgency && company ? (
                 <Field>
                   <FieldLabel>
                     {m.postJob_confidentialDisplayModeLabel()}

@@ -100,6 +100,7 @@ import { Route as BlogTagTagSlugRouteImport } from './routes/blog.tag.$tagSlug'
 import { Route as CompaniesCompanySlugIndexRouteImport } from './routes/companies.$companySlug.index'
 import { Route as CompaniesMarketsMarketRouteImport } from './routes/companies.markets.$market'
 import { Route as EmployerInvitesAcceptRouteImport } from './routes/employer.invites.accept'
+import { Route as EmployersClientRequestsConfirmRouteImport } from './routes/employers.client-requests.confirm'
 import { Route as EmployersInvitesAcceptRouteImport } from './routes/employers.invites.accept'
 import { Route as EmployersOnboardingSlugRouteImport } from './routes/employers.onboarding.$slug'
 import { Route as HelpArticlesHelpArticleSlugRouteImport } from './routes/help.articles.$helpArticleSlug'
@@ -602,6 +603,12 @@ const EmployerInvitesAcceptRoute = EmployerInvitesAcceptRouteImport.update({
   path: '/employer/invites/accept',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmployersClientRequestsConfirmRoute =
+  EmployersClientRequestsConfirmRouteImport.update({
+    id: '/employers/client-requests/confirm',
+    path: '/employers/client-requests/confirm',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EmployersInvitesAcceptRoute = EmployersInvitesAcceptRouteImport.update({
   id: '/employers/invites/accept',
   path: '/employers/invites/accept',
@@ -913,6 +920,7 @@ export interface FileRoutesByFullPath {
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
+  '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
   '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
@@ -1045,6 +1053,7 @@ export interface FileRoutesByTo {
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
+  '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
   '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
@@ -1178,6 +1187,7 @@ export interface FileRoutesById {
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
+  '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
   '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
@@ -1312,6 +1322,7 @@ export interface FileRouteTypes {
     | '/blog/tag/$tagSlug'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
+    | '/employers/client-requests/confirm'
     | '/employers/invites/accept'
     | '/employers/onboarding/$slug'
     | '/help/articles/$helpArticleSlug'
@@ -1444,6 +1455,7 @@ export interface FileRouteTypes {
     | '/blog/tag/$tagSlug'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
+    | '/employers/client-requests/confirm'
     | '/employers/invites/accept'
     | '/employers/onboarding/$slug'
     | '/help/articles/$helpArticleSlug'
@@ -1576,6 +1588,7 @@ export interface FileRouteTypes {
     | '/blog/tag/$tagSlug'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
+    | '/employers/client-requests/confirm'
     | '/employers/invites/accept'
     | '/employers/onboarding/$slug'
     | '/help/articles/$helpArticleSlug'
@@ -1707,6 +1720,7 @@ export interface RootRouteChildren {
   BlogTagTagSlugRoute: typeof BlogTagTagSlugRoute
   CompaniesMarketsMarketRoute: typeof CompaniesMarketsMarketRoute
   EmployerInvitesAcceptRoute: typeof EmployerInvitesAcceptRoute
+  EmployersClientRequestsConfirmRoute: typeof EmployersClientRequestsConfirmRoute
   EmployersInvitesAcceptRoute: typeof EmployersInvitesAcceptRoute
   EmployersOnboardingSlugRoute: typeof EmployersOnboardingSlugRoute
   HelpArticlesHelpArticleSlugRoute: typeof HelpArticlesHelpArticleSlugRoute
@@ -2388,6 +2402,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployerInvitesAcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/employers/client-requests/confirm': {
+      id: '/employers/client-requests/confirm'
+      path: '/employers/client-requests/confirm'
+      fullPath: '/employers/client-requests/confirm'
+      preLoaderRoute: typeof EmployersClientRequestsConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/employers/invites/accept': {
       id: '/employers/invites/accept'
       path: '/employers/invites/accept'
@@ -2794,6 +2815,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogTagTagSlugRoute: BlogTagTagSlugRoute,
   CompaniesMarketsMarketRoute: CompaniesMarketsMarketRoute,
   EmployerInvitesAcceptRoute: EmployerInvitesAcceptRoute,
+  EmployersClientRequestsConfirmRoute: EmployersClientRequestsConfirmRoute,
   EmployersInvitesAcceptRoute: EmployersInvitesAcceptRoute,
   EmployersOnboardingSlugRoute: EmployersOnboardingSlugRoute,
   HelpArticlesHelpArticleSlugRoute: HelpArticlesHelpArticleSlugRoute,

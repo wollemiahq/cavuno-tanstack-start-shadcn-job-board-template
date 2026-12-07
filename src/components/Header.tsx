@@ -40,10 +40,7 @@ import type { LocationSearchState } from '@/components/location-combobox';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { navCopy } from '@/copy-groups/nav';
 import { useLastEmployerCompany } from '@/hooks/use-last-employer-company';
-import {
-  employerPostDestination,
-  isCompanyWorkspaceReady,
-} from '@/lib/employer-post-destination';
+import { employerPostDestination } from '@/lib/employer-post-destination';
 import type {
   HeaderSearchLocation,
   HeaderSearchMarket,
@@ -100,15 +97,15 @@ function employerSectionOf(
 }
 
 /**
- * The employer's links: their company's jobs, clients (for approved
- * recruitment agencies), the candidate database when the board has one, the
+ * The employer's links: their company's jobs, clients (for recruitment
+ * agencies), the candidate database when the board has one, the
  * company profile, the team, and Memberships when the board sells them.
  */
 function employerNavItems(
   slug: string,
   section: ReturnType<typeof employerSectionOf>,
   publicLinks: ReadonlyMap<string, { label: string }>,
-  isApprovedAgency: boolean,
+  isAgency: boolean,
 ): HeaderNavItem[] {
   const params = { slug };
   const talent = publicLinks.get('talent');
@@ -122,7 +119,7 @@ function employerNavItems(
       icon: BriefcaseBusiness,
       current: section === 'jobs',
     },
-    ...(isApprovedAgency
+    ...(isAgency
       ? [
           {
             id: 'clients',
@@ -302,9 +299,7 @@ export default function Header({
   // (React's adjust-state-during-render pattern).
   const searchKey = `${search.scope}:${search.query}:${
     search.location?.slug ?? ''
-  }:${search.term?.type ?? ''}:${search.term?.slug ?? ''}:${
-    search.market?.slug ?? ''
-  }`;
+  }:${search.term?.type ?? ''}:${search.term?.slug ?? ''}:${search.market?.slug ?? ''}`;
   const [lastSearchKey, setLastSearchKey] = useState(searchKey);
   if (lastSearchKey !== searchKey) {
     setLastSearchKey(searchKey);
@@ -419,8 +414,9 @@ export default function Header({
     employerSection && employerSection !== 'talent'
       ? routeParams.slug
       : undefined;
-  const companyWorkspaces = (employerCompanies ?? []).filter((membership) =>
-    isCompanyWorkspaceReady(membership),
+  const companyWorkspaces = (employerCompanies ?? []).filter(
+    (membership) =>
+      membership.status === 'approved' && membership.company.slug !== null,
   );
   const [lastCompanySlug, rememberCompany] = useLastEmployerCompany();
   const routeCompany = companyWorkspaces.find(
@@ -437,16 +433,9 @@ export default function Header({
       )?.company ??
       (companyWorkspaces.length === 1 ? companyWorkspaces[0]?.company : null))
     : null;
-  const isApprovedAgency =
-    activeCompany?.accountType === 'recruitment_agency' &&
-    activeCompany.agencyApprovalStatus === 'approved';
+  const isAgency = activeCompany?.accountType === 'recruitment_agency';
   const navItems: HeaderNavItem[] = activeCompany?.slug
-    ? employerNavItems(
-        activeCompany.slug,
-        employerSection,
-        navById,
-        isApprovedAgency,
-      )
+    ? employerNavItems(activeCompany.slug, employerSection, navById, isAgency)
     : visibleNavLinks.map((item) => ({ ...item }));
   const postRemoved = removedNav.has('post');
   const signInLabel = m.siteHeader_signInLabel();

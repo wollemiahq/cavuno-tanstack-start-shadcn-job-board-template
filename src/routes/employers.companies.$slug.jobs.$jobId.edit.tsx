@@ -10,7 +10,7 @@
  * first client render agrees with the server about whether the billing card
  * exists. It is the same rule the jobs list applies to offer Republish.
  */
-import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 
 import { incomingAuthSearch } from '../lib/board-datalayer-events';
 import {
@@ -28,7 +28,6 @@ import { EmployerJobForm } from '@/components/employer-job-form';
 import { Page, PageContent } from '@/components/layout/page';
 import { Text } from '@/components/text';
 import { isEmployerJobExpired } from '@/lib/employer-job-labels';
-import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import { headTitle } from '@/lib/page-title';
 
 export const Route = createFileRoute(
@@ -42,15 +41,6 @@ export const Route = createFileRoute(
         getRemotePermits().catch(() => null),
         getSeoBase(),
       ]);
-      if (
-        workspace.membership &&
-        !isCompanyWorkspaceReady(workspace.membership)
-      ) {
-        throw redirect({
-          to: '/employers/onboarding/$slug',
-          params: { slug: params.slug },
-        });
-      }
       return {
         workspace,
         job,

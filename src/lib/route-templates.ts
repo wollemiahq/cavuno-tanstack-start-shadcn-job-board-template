@@ -110,6 +110,7 @@ export const ROUTE_TEMPLATES = [
   '/help/categories/$helpCategorySlug',
   '/employer/invites/accept',
   '/employers/invites/accept',
+  '/employers/client-requests/confirm',
   '/employers/onboarding/$slug',
   '/jobs/skills/$skill',
   '/companies/$companySlug/',

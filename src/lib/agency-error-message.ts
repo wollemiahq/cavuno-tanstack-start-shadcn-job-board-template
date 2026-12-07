@@ -9,7 +9,6 @@ import { boardErrorMessage } from './board-error-message';
 
 export const AGENCY_CODE_MESSAGES = {
   recruitment_agencies_disabled: m.boardError_recruitmentAgenciesDisabledText,
-  agency_not_approved: m.boardError_agencyNotApprovedText,
   client_access_required: m.boardError_clientAccessRequiredText,
   confidential_posting_disabled: m.boardError_confidentialPostingDisabledText,
   confidential_posting_agencies_only:

@@ -1,4 +1,5 @@
 import {
+  type ClientRequestPreview,
   isBoardApiError,
   isNotFound,
   type AcceptCompanyMemberInviteBody,
@@ -440,6 +441,39 @@ export const previewCompanyInvite = createServerFn({ method: 'POST' })
   );
 
 /**
+ * The agency request behind a `/employers/client-requests/confirm?token=…`
+ * link, for the client contact who was emailed it
+ * (`board.clientRequests.preview`). No session needed: holding the link is
+ * the proof. `null` when the token matches no request.
+ */
+export const previewClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { token: string }) => input)
+  .middleware([boardAccessMiddleware])
+  .handler(async ({ data, context }): Promise<ClientRequestPreview | null> => {
+    try {
+      return await getBoard().clientRequests.preview(
+        { token: data.token },
+        { headers: context.boardAccessHeaders },
+      );
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  });
+
+/** The client contact confirms or declines (`board.clientRequests.answer`). */
+export const answerClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { token: string; answer: 'confirm' | 'decline' }) => input)
+  .middleware([boardAccessMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().clientRequests.answer(data, {
+        headers: context.boardAccessHeaders,
+      }),
+    ),
+  );
+
+/**
  * Company logo upload — the client posts FormData with a `slug` and a `logo`
  * file, mirroring the candidate avatar flow (`uploadAvatar`). Wraps
  * `board.me.companies.uploadLogo(slug, file)`, which returns the updated
@@ -522,30 +556,6 @@ export const searchAgencyClients = createServerFn({ method: 'GET' })
     ),
   );
 
-export const uploadAgencyClientLogo = createServerFn({ method: 'POST' })
-  .validator((data) => {
-    if (!(data instanceof FormData)) {
-      throw new Error('Expected FormData');
-    }
-    const slug = searchString(data.get('slug'));
-    if (!slug) {
-      throw new Error('Expected a company slug');
-    }
-    const file = data.get('file');
-    if (!(file instanceof File)) {
-      throw new Error('Expected a logo file');
-    }
-    return { slug, file };
-  })
-  .middleware([verifiedBoardUserMiddleware])
-  .handler(({ data, context }) =>
-    run(() =>
-      getBoard().me.companies.clients.uploadLogo(data.slug, data.file, {
-        headers: authedHeaders(context),
-      }),
-    ),
-  );
-
 export const requestAgencyClients = createServerFn({ method: 'POST' })
   .validator((input: { slug: string; body: RequestAgencyClientsBody }) => input)
   .middleware([verifiedBoardUserMiddleware])
@@ -600,10 +610,8 @@ export const getCompanyWorkspace = createServerFn({ method: 'GET' })
       ]);
       const membership =
         memberships.data.find((m) => m.company.slug === data.slug) ?? null;
-      const isApprovedAgency =
-        membership?.company.accountType === 'recruitment_agency' &&
-        membership.company.agencyApprovalStatus === 'approved';
-      const agencyClients: AgencyClientAccess[] = isApprovedAgency
+      const isAgency = membership?.company.accountType === 'recruitment_agency';
+      const agencyClients: AgencyClientAccess[] = isAgency
         ? await board.me.companies.clients
             .list(data.slug, undefined, { headers })
             .then((result) => result.data)
@@ -917,7 +925,9 @@ export const updateTalentList = createServerFn({ method: 'POST' })
         data.slug,
         data.listId,
         body,
-        { headers: authedHeaders(context) },
+        {
+          headers: authedHeaders(context),
+        },
       );
     }),
   );

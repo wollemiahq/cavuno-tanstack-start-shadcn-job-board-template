@@ -627,7 +627,6 @@ describe('Header — employer navigation', () => {
         website: null,
         logoUrl: null,
         accountType: 'employer',
-        agencyApprovalStatus: null,
         agencyClientPolicy: null,
       },
     }) as const;

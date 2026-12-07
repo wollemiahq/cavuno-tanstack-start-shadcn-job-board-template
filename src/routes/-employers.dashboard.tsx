@@ -65,7 +65,6 @@ import {
   ItemTitle,
 } from '@/components/ui/item';
 import { Spinner } from '@/components/ui/spinner';
-import { isCompanyWorkspaceReady } from '@/lib/employer-post-destination';
 import type { UrlSearchInput } from '@/lib/pagination';
 import { cn } from '@/lib/utils';
 import type { CompanyMembership } from '@cavuno/board';
@@ -115,17 +114,11 @@ export function createEmployerDashboardLoader(
       );
     }
     const [companies, seo] = loaded;
-    const target = singleCompanyRedirect(companies.data, deps);
-    if (target) {
-      if (target.kind === 'onboarding') {
-        throw redirect({
-          to: '/employers/onboarding/$slug',
-          params: { slug: target.slug },
-        });
-      }
+    const slug = singleCompanySlug(companies.data, deps);
+    if (slug) {
       throw redirect({
         to: '/employers/companies/$slug',
-        params: { slug: target.slug },
+        params: { slug },
         // A work-email approval greets the new member on their company.
         search: deps.verified === 'approved' ? { joined: '1' } : {},
       });
@@ -143,28 +136,21 @@ export type EmployerDashboardLoaderDeps = {
 };
 
 /**
- * The single company destination when the list would only offer one company.
- * Approved ready workspaces open directly; an approved member of a pending or
- * rejected recruitment agency lands on `/employers/onboarding/$slug` instead
- * of entering the posting workspace prematurely.
+ * The company whose workspace opens instead of the list, when the list would
+ * only offer one approved company to pick. Undefined while the employer is
+ * adding a company or an agency, has somewhere else to continue, or holds a
+ * claim that is not approved yet.
  */
-function singleCompanyRedirect(
+function singleCompanySlug(
   memberships: CompanyMembership[],
   { add, returnTo, type }: EmployerDashboardLoaderDeps,
-): { kind: 'workspace' | 'onboarding'; slug: string } | undefined {
+): string | undefined {
   if (add || returnTo || type === 'agency' || memberships.length !== 1) {
     return undefined;
   }
   const [only] = memberships;
-  const slug = only.company.slug ?? undefined;
-  if (!slug || only.status !== 'approved') return undefined;
-  if (isCompanyWorkspaceReady(only)) {
-    return { kind: 'workspace', slug };
-  }
-  if (only.company.accountType === 'recruitment_agency') {
-    return { kind: 'onboarding', slug };
-  }
-  return undefined;
+  if (only.status !== 'approved') return undefined;
+  return only.company.slug ?? undefined;
 }
 
 const STATUS_LABEL = {
@@ -295,15 +281,8 @@ function CompanyRow({
   dependencies: EmployerDashboardViewDependencies;
 }) {
   const { company } = membership;
-  const approved = isCompanyWorkspaceReady(membership);
+  const approved = membership.status === 'approved';
   const isAgency = company.accountType === 'recruitment_agency';
-  const agencyBadge = isAgency
-    ? company.agencyApprovalStatus === 'approved'
-      ? m.employerOnboarding_agencyBadge()
-      : company.agencyApprovalStatus === 'rejected'
-        ? m.employerOnboarding_agencyRejectedBadge()
-        : m.employerOnboarding_agencyPendingBadge()
-    : null;
   const content = (
     <>
       <ItemMedia>
@@ -312,15 +291,9 @@ function CompanyRow({
       <ItemContent>
         <ItemTitle className="flex flex-wrap items-center gap-2">
           <span>{company.name}</span>
-          {agencyBadge ? (
-            <Badge
-              variant={
-                company.agencyApprovalStatus === 'approved'
-                  ? 'secondary'
-                  : 'outline'
-              }
-            >
-              {agencyBadge}
+          {isAgency ? (
+            <Badge variant="secondary">
+              {m.employerOnboarding_agencyBadge()}
             </Badge>
           ) : null}
         </ItemTitle>
@@ -330,13 +303,7 @@ function CompanyRow({
       </ItemContent>
       <ItemActions>
         <Badge variant={approved ? 'default' : 'outline'}>
-          {approved
-            ? membership.role
-            : membership.status === 'approved' && isAgency
-              ? company.agencyApprovalStatus === 'rejected'
-                ? m.employerDashboard_statusRejected()
-                : m.employerDashboard_statusAwaitingAdmin()
-              : STATUS_LABEL[membership.status]()}
+          {approved ? membership.role : STATUS_LABEL[membership.status]()}
         </Badge>
         <ChevronRight
           className="text-muted-foreground size-4 shrink-0 rtl:rotate-180"
@@ -755,7 +722,9 @@ function CreateCompanyModal({
             try {
               const body: Parameters<
                 typeof dependencies.createCompany
-              >[0]['data'] = { name: form.name.trim() };
+              >[0]['data'] = {
+                name: form.name.trim(),
+              };
               if (website) body.website = `https://${website}`;
               if (isAgency) body.accountType = 'recruitment_agency';
               result = await dependencies.createCompany({ data: body });
@@ -773,7 +742,7 @@ function CreateCompanyModal({
             try {
               await dependencies.invalidate();
               const slug = result.data.company.slug;
-              if (slug && !isCompanyWorkspaceReady(result.data)) {
+              if (slug && result.data.status !== 'approved') {
                 await dependencies.navigateToOnboarding(slug);
               } else if (dependencies.continueWithCompany) {
                 await dependencies.continueWithCompany();

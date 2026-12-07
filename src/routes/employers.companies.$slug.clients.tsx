@@ -5,7 +5,6 @@ import {
   cancelAgencyClientRequest,
   requestAgencyClients,
   searchAgencyClients,
-  uploadAgencyClientLogo,
 } from '../server/employers';
 import {
   CompanyClientsPageView,
@@ -37,7 +36,6 @@ function CompanyClientsPage() {
       data={data}
       actions={{
         searchAgencyClients,
-        uploadAgencyClientLogo,
         requestAgencyClients,
         cancelAgencyClientRequest,
         invalidate: () => router.invalidate(),

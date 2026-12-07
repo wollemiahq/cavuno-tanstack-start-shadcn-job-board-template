@@ -159,7 +159,6 @@ const membership = {
     website: 'acme.test',
     logoUrl: null,
     accountType: 'employer',
-    agencyApprovalStatus: null,
     agencyClientPolicy: null,
   },
 } satisfies CompanyMembership;
@@ -895,10 +894,15 @@ describe('employer entry surfaces', () => {
         m.employerOnboarding_awaitingAdminBody({ company: 'Acme Ventures' }),
       ),
     ).toBeVisible();
-    // The step's single escape hatch withdraws the claim (no Back link).
+    // The step's single escape hatch: picked the wrong company.
+    expect(
+      screen.getByText(m.employerOnboarding_wrongCompanyPrompt(), {
+        exact: false,
+      }),
+    ).toBeVisible();
     expect(
       screen.getByRole('button', {
-        name: m.employerDashboard_cancelClaimLabel(),
+        name: m.employerOnboarding_chooseAnotherAction(),
       }),
     ).toBeEnabled();
   });
@@ -1060,7 +1064,7 @@ describe('employer entry surfaces', () => {
       />,
     );
     const cancel = screen.getByRole('button', {
-      name: m.employerDashboard_cancelClaimLabel(),
+      name: m.employerOnboarding_chooseAnotherAction(),
     });
     fireEvent.click(cancel);
 

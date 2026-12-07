@@ -1,7 +1,7 @@
 /**
  * Pages where a visitor types a password or arrives with a one-time token in
  * the URL (reset, verification, magic link, sign-in completion, email change,
- * purchase, invite and alert links).
+ * purchase, invite, client-request and alert links).
  * The root shell loads no third-party analytics, tag manager, ad scripts or
  * Cavuno Analytics on them: any script on the page can read the full URL and
  * the password fields.
@@ -27,6 +27,7 @@ export const CREDENTIAL_ROUTE_IDS: ReadonlySet<string> = new Set([
   '/auth/verify-work-email',
   '/alerts/confirm',
   '/authorize',
+  '/employers/client-requests/confirm',
   '/employers/invites/accept',
   '/password',
   '/purchases/$purchaseToken',

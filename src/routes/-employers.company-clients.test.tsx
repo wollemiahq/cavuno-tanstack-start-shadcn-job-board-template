@@ -42,7 +42,6 @@ function makeData(
       website: 'https://jobelephant.com',
       logoUrl: null,
       accountType: 'recruitment_agency',
-      agencyApprovalStatus: 'approved',
       agencyClientPolicy: 'approved_clients_only',
     },
     clients: [
@@ -51,6 +50,8 @@ function makeData(
         object: 'agency_client_access',
         status: 'approved',
         note: null,
+        contactEmail: null,
+        awaitingContact: false,
         createdAt: '2026-07-01T00:00:00.000Z',
         updatedAt: '2026-07-01T00:00:00.000Z',
         client: {
@@ -67,6 +68,8 @@ function makeData(
         object: 'agency_client_access',
         status: 'pending',
         note: null,
+        contactEmail: null,
+        awaitingContact: false,
         createdAt: '2026-07-02T00:00:00.000Z',
         updatedAt: '2026-07-02T00:00:00.000Z',
         client: {
@@ -100,7 +103,6 @@ function makeActions(): CompanyClientsActions {
         nextCursor: null,
       },
     }),
-    uploadAgencyClientLogo: vi.fn(),
     requestAgencyClients: vi.fn().mockResolvedValue({
       ok: true,
       data: {
@@ -183,19 +185,49 @@ describe('CompanyClientsPageView', () => {
     ).toBeInTheDocument();
   });
 
-  it('submits a proposed new client via requestAgencyClients', async () => {
+  it('requests a new client without a website through a message to the board', async () => {
     const { actions } = await renderClients();
 
     fireEvent.click(
       screen.getByRole('button', { name: m.employerClients_requestButton() }),
     );
     fireEvent.change(
-      await screen.findByLabelText(m.employerClients_proposeNameLabel()),
+      await screen.findByLabelText(m.employerClients_searchPlaceholder()),
       { target: { value: 'Hewlett Foundation' } },
     );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: m.employerClients_addAsNewClient({ query: 'Hewlett Foundation' }),
+      }),
+    );
+    expect(screen.getByLabelText(m.employerDashboard_nameLabel())).toHaveValue(
+      'Hewlett Foundation',
+    );
+    // No website, so no domain to check a contact against.
+    expect(
+      screen.getByRole('radio', {
+        name: new RegExp(
+          m.employerClients_viaContactTitle({ client: 'Hewlett Foundation' }),
+        ),
+      }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.queryByLabelText(m.employerClients_contactLabel()),
+    ).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_submitAction() }),
+    );
+    expect(
+      await screen.findByText(m.employerClients_messageRequiredError()),
+    ).toBeInTheDocument();
+    expect(actions.requestAgencyClients).not.toHaveBeenCalled();
+
     fireEvent.change(
-      screen.getByLabelText(m.employerClients_proposeWebsiteLabel()),
-      { target: { value: 'hewlett.org' } },
+      screen.getByLabelText(
+        m.employerClients_messageLabel({ board: 'Philanthropy Jobs' }),
+      ),
+      { target: { value: 'We run their programme officer searches.' } },
     );
     fireEvent.click(
       screen.getByRole('button', { name: m.employerClients_submitAction() }),
@@ -206,9 +238,8 @@ describe('CompanyClientsPageView', () => {
         data: {
           slug: 'jobelephant',
           body: {
-            newClients: [
-              { name: 'Hewlett Foundation', website: 'https://hewlett.org' },
-            ],
+            newClients: [{ name: 'Hewlett Foundation' }],
+            note: 'We run their programme officer searches.',
           },
         },
       });
@@ -216,5 +247,120 @@ describe('CompanyClientsPageView', () => {
     expect(actions.toastSuccess).toHaveBeenCalledWith(
       m.employerClients_requestSubmitted(),
     );
+  });
+
+  it('lets a new client with a website be confirmed by a contact there', async () => {
+    const { actions } = await renderClients();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_requestButton() }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText(m.employerClients_searchPlaceholder()),
+      { target: { value: 'Hewlett Foundation' } },
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: m.employerClients_addAsNewClient({ query: 'Hewlett Foundation' }),
+      }),
+    );
+    fireEvent.change(
+      screen.getByLabelText(m.employerDashboard_websiteOptionalLabel()),
+      { target: { value: 'https://www.hewlett.org/about' } },
+    );
+    fireEvent.change(screen.getByLabelText(m.employerClients_contactLabel()), {
+      target: { value: 'sam@hewlett.org' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_submitAction() }),
+    );
+
+    await waitFor(() => {
+      expect(actions.requestAgencyClients).toHaveBeenCalledWith({
+        data: {
+          slug: 'jobelephant',
+          body: {
+            newClients: [
+              {
+                name: 'Hewlett Foundation',
+                website: 'https://www.hewlett.org/about',
+              },
+            ],
+            contactEmail: 'sam@hewlett.org',
+          },
+        },
+      });
+    });
+    expect(actions.toastSuccess).toHaveBeenCalledWith(
+      m.employerClients_requestSentToContact({ email: 'sam@hewlett.org' }),
+    );
+  });
+
+  it('sends a request for an existing client to a contact on its domain', async () => {
+    const actions = makeActions();
+    vi.mocked(actions.searchAgencyClients).mockResolvedValue({
+      ok: true,
+      data: {
+        object: 'list',
+        url: '/v1/me/companies/jobelephant/clients/search',
+        data: [
+          {
+            id: 'client-rf',
+            object: 'agency_client_candidate',
+            name: 'Rockefeller Foundation',
+            slug: 'rockefeller-foundation',
+            website: 'https://www.rockefellerfoundation.org',
+            logoUrl: null,
+            accessStatus: null,
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      },
+    });
+    await renderClients(makeData(), actions);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_requestButton() }),
+    );
+    fireEvent.change(
+      await screen.findByLabelText(m.employerClients_searchPlaceholder()),
+      { target: { value: 'Rocke' } },
+    );
+    fireEvent.click(await screen.findByText('Rockefeller Foundation'));
+
+    const contact = await screen.findByLabelText(
+      m.employerClients_contactLabel(),
+    );
+    fireEvent.change(contact, { target: { value: 'maria@gmail.com' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_submitAction() }),
+    );
+    expect(
+      await screen.findByText(
+        m.employerClients_contactDomainError({
+          domain: 'rockefellerfoundation.org',
+        }),
+      ),
+    ).toBeInTheDocument();
+    expect(actions.requestAgencyClients).not.toHaveBeenCalled();
+
+    fireEvent.change(contact, {
+      target: { value: 'maria@rockefellerfoundation.org' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerClients_submitAction() }),
+    );
+    await waitFor(() => {
+      expect(actions.requestAgencyClients).toHaveBeenCalledWith({
+        data: {
+          slug: 'jobelephant',
+          body: {
+            clientCompanyIds: ['client-rf'],
+            contactEmail: 'maria@rockefellerfoundation.org',
+          },
+        },
+      });
+    });
   });
 });
