@@ -9,6 +9,7 @@ import { getLocale } from '../paraglide/runtime';
 import { candidatePlanBenefits } from './candidate-plan-benefits';
 import { customAttributeLines, planBenefitLines } from './plan-benefits';
 
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type { Plan } from '@cavuno/board';
 
 export type PlanAudience = 'employers' | 'candidates' | 'all';
@@ -17,11 +18,12 @@ export function formatPlanPrice(price: Plan['price']): string {
   if (!price) return m.employerLanding_freeLabel();
   // Chrome-locale figure inside chrome-locale sentences (same rule as the
   // salary FAQ): the price agrees with the copy around it.
+  const amount = fromStripeAmount(price.amountCents, price.currency);
   return new Intl.NumberFormat(getLocale(), {
     style: 'currency',
     currency: price.currency.toUpperCase(),
-    minimumFractionDigits: price.amountCents % 100 === 0 ? 0 : 2,
-  }).format(price.amountCents / 100);
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount);
 }
 
 export const planIntervalSuffix = (interval: Plan['billingInterval']) =>

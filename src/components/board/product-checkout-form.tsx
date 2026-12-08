@@ -45,6 +45,7 @@ import {
 } from '@/components/ui/native-select';
 import { Spinner } from '@/components/ui/spinner';
 import { productErrorMessage } from '@/lib/product-error-message';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type { Product, ProductCheckoutBody } from '@cavuno/board';
 
 export type ProductCheckoutValues = {
@@ -102,7 +103,9 @@ export function ProductCheckoutForm({
   const minimumCents = minimumAmountCents(price);
   const [email, setEmail] = useState(defaultEmail ?? '');
   const [amount, setAmount] = useState(() =>
-    payWhatYouWant ? String((price.suggestedCents ?? minimumCents) / 100) : '',
+    payWhatYouWant
+      ? String(fromStripeAmount(price.suggestedCents ?? minimumCents, currency))
+      : '',
   );
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
@@ -141,7 +144,7 @@ export function ProductCheckoutForm({
     const nextErrors: Partial<Record<FieldKey, string>> = {};
     let amountCents: number | undefined;
     if (payWhatYouWant) {
-      const parsed = parseAmountCents(amount);
+      const parsed = parseAmountCents(amount, currency);
       if (parsed === null) {
         nextErrors.amount = m.boardError_productAmountInvalidText();
       } else if (parsed < minimumCents) {

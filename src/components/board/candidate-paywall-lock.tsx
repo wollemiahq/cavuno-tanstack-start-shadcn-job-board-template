@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import { cn } from '@/lib/utils';
 
 /** Configured plan details describe the offer; the board's 403 owns access. */
@@ -94,7 +95,9 @@ export function CandidatePaywallLock({
                   {new Intl.NumberFormat(locale, {
                     style: 'currency',
                     currency: offer.currency.toUpperCase(),
-                  }).format(offer.amountCents / 100)}
+                  }).format(
+                    fromStripeAmount(offer.amountCents, offer.currency),
+                  )}
                 </Text>
                 <Text as="span" variant="secondary" size="sm">
                   {offerBillingLabel(offer)}

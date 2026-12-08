@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  formatMoney,
+  formatMoneyExact,
   moneyParts,
+  parseAmountCents,
   productFactRows,
   ratingHistogramRows,
 } from './product-view-model';
@@ -117,5 +120,36 @@ describe('moneyParts', () => {
       fraction: '',
       after: '',
     });
+    // ISK is whole, but Stripe counts it in hundredths: 50000 is 500 kr.
+    expect(moneyParts('en-US', 50_000, 'isk').whole).toBe('500');
+  });
+});
+
+describe('formatMoney', () => {
+  // Stripe amounts are in each currency's smallest unit, which is not
+  // always cents (Intl output normalised to plain spaces).
+  const show = (text: string) => text.replace(/\s+/gu, ' ');
+
+  it('reads the amount in the currency’s own unit', () => {
+    expect(show(formatMoney('en-US', 4_900, 'usd'))).toBe('$49');
+    expect(show(formatMoney('en-US', 1_425, 'usd'))).toBe('$14.25');
+    expect(show(formatMoney('en-US', 5_000, 'jpy'))).toBe('¥5,000');
+    expect(show(formatMoney('en-US', 5_120, 'kwd'))).toBe('KWD 5.12');
+    expect(show(formatMoney('en-US', 500, 'isk'))).toBe('ISK 5');
+    expect(show(formatMoneyExact('en-US', 5_000, 'jpy'))).toBe('¥5,000');
+    expect(show(formatMoneyExact('en-US', 5_120, 'kwd'))).toBe('KWD 5.120');
+  });
+});
+
+describe('parseAmountCents', () => {
+  // What the buyer types is in the same units formatMoney shows, so a
+  // JPY buyer who types the shown minimum of ¥500 is charged ¥500.
+  it('reads a typed amount in the currency’s own unit', () => {
+    expect(parseAmountCents('12,50', 'usd')).toBe(1_250);
+    expect(parseAmountCents('500', 'jpy')).toBe(500);
+    expect(parseAmountCents('5.12', 'kwd')).toBe(5_120);
+    expect(parseAmountCents('5', 'isk')).toBe(500);
+    expect(parseAmountCents('5.5', 'jpy')).toBeNull();
+    expect(parseAmountCents('12.505', 'usd')).toBeNull();
   });
 });

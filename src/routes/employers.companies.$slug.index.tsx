@@ -7,6 +7,7 @@ import {
 import { parseCompanyJobsSearch } from '../lib/company-jobs-search';
 import { m } from '../paraglide/messages';
 import { deleteJob, publishJob, unpublishJob } from '../server/employers';
+import { getJobPostingCheckout } from '../server/post';
 import {
   CompanyJobsPageView,
   createCompanyJobsLoader,
@@ -83,6 +84,7 @@ function CompanyJobsPage() {
           }),
         toastError: (message) => void toastActionError(message),
         toastSuccess: (message) => void toastActionSuccess(message),
+        getJobPostingCheckout,
       }}
     />
   );

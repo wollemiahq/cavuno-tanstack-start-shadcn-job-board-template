@@ -75,7 +75,7 @@ describe('sitemap XML cache headers', () => {
     expect(file && 'GET' in file && file.GET).toEqual(expect.any(Function));
   });
 
-  it('sends browser and gateway edge cache headers on the index 200', async () => {
+  it('sends browser, edge cache, and X-Robots-Tag noindex headers on the index 200', async () => {
     const res = await getIndex();
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe(
@@ -84,9 +84,10 @@ describe('sitemap XML cache headers', () => {
     expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toBe(
       SITEMAP_EDGE_CACHE_CONTROL,
     );
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
-  it('sends browser and gateway edge cache headers on a bucket 200', async () => {
+  it('sends browser, edge cache, and X-Robots-Tag noindex headers on a bucket 200', async () => {
     const res = await getFile({ params: { file: 'marketing.xml' } });
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe(
@@ -95,6 +96,7 @@ describe('sitemap XML cache headers', () => {
     expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toBe(
       SITEMAP_EDGE_CACHE_CONTROL,
     );
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
   it('stamps <lastmod> on the index from the bucket and on the urlset from each entry', async () => {

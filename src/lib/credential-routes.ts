@@ -32,6 +32,7 @@ export const CREDENTIAL_ROUTE_IDS: ReadonlySet<string> = new Set([
   '/password',
   '/purchases/$purchaseToken',
   '/settings',
+  '/subscribe/confirm',
 ] as const satisfies readonly (keyof FileRoutesById)[]);
 
 /** True when any rendered match is a credential page. */

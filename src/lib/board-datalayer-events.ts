@@ -10,6 +10,8 @@ import { safeRedirectPath } from './safe-redirect-path';
 
 export const CAVUNO_AUTH_PARAM = 'cavuno_auth';
 export const CAVUNO_AUTH_METHOD_PARAM = 'cavuno_auth_method';
+/** `sign_up` only: whether the new account is a candidate or an employer. */
+export const CAVUNO_AUTH_ACCOUNT_TYPE_PARAM = 'cavuno_auth_account_type';
 /** Staged on returnTo during OAuth/magic-link for rollout compatibility only. */
 export const CAVUNO_AUTH_INTENT_PARAM = 'cavuno_auth_intent';
 /** Staged on returnTo during OAuth so the completion redirect knows the provider. */
@@ -18,12 +20,14 @@ export const CAVUNO_OAUTH_PROVIDER_PARAM = 'cavuno_oauth_provider';
 export const AUTH_CONVERSION_PARAMS = [
   CAVUNO_AUTH_PARAM,
   CAVUNO_AUTH_METHOD_PARAM,
+  CAVUNO_AUTH_ACCOUNT_TYPE_PARAM,
   CAVUNO_AUTH_INTENT_PARAM,
   CAVUNO_OAUTH_PROVIDER_PARAM,
 ] as const;
 
 export type BoardAuthMethod = 'password' | 'google' | 'linkedin' | 'magic_link';
 export type BoardAuthEvent = 'sign_up' | 'login';
+export type BoardAccountType = 'candidate' | 'employer';
 
 export type BoardConversionEvent =
   | 'sign_up'
@@ -38,6 +42,7 @@ export interface SignUpDataLayerEvent {
   event: 'sign_up';
   method: BoardAuthMethod;
   board_slug: string;
+  account_type?: BoardAccountType;
 }
 
 export interface LoginDataLayerEvent {
@@ -90,6 +95,12 @@ function isBoardAuthMethod(value: string): value is BoardAuthMethod {
   return BOARD_AUTH_METHODS.has(value);
 }
 
+function isBoardAccountType(
+  value: string | null | undefined,
+): value is BoardAccountType {
+  return value === 'candidate' || value === 'employer';
+}
+
 function ensureDataLayer(): unknown[] {
   // SAFETY: GTM attaches an optional dataLayer array to window; we create it
   // when missing and only push typed BoardDataLayerEvent values onto it.
@@ -104,14 +115,72 @@ export function pushBoardDataLayerEvent(event: BoardDataLayerEvent): void {
   ensureDataLayer().push(event);
 }
 
+/**
+ * GA4 ecommerce `purchase` for a paid job post. Not part of the Meta /
+ * LinkedIn conversion map: GTM routes it to GA4 (and anything else).
+ */
+export interface PurchaseDataLayerEvent {
+  event: 'purchase';
+  board_slug: string;
+  ecommerce: {
+    /** The Stripe Checkout Session id, so GA4 drops a repeat. */
+    transaction_id: string;
+    /** In the currency's normal units (49 for $49), not Stripe's minor units. */
+    value: number;
+    /** Uppercase ISO 4217, as GA4 expects. */
+    currency: string;
+    items: Array<{
+      item_id: string;
+      item_name: string;
+      item_category: 'job_post';
+      price: number;
+      quantity: 1;
+    }>;
+  };
+}
+
+const PURCHASE_SENT_PREFIX = 'cavuno_purchase_sent:';
+
+/**
+ * Push a `purchase` once per transaction in this browser. GA4 already
+ * dedupes on `transaction_id`, but tags GTM fans out to (Meta, Ads) do not,
+ * and a reload or a revisited confirmation page would push it again.
+ * Returns whether it pushed.
+ */
+export function pushPurchaseDataLayerEvent(
+  event: PurchaseDataLayerEvent,
+): boolean {
+  if (import.meta.env.SSR) return false;
+  const key = `${PURCHASE_SENT_PREFIX}${event.ecommerce.transaction_id}`;
+  try {
+    if (window.localStorage.getItem(key)) return false;
+    window.localStorage.setItem(key, '1');
+  } catch {
+    // Storage blocked: GA4's own transaction_id dedupe still applies.
+  }
+  const layer = ensureDataLayer();
+  // Google's guidance: clear the previous ecommerce object before a new one,
+  // or GTM merges stale items into this event.
+  layer.push({ ecommerce: null });
+  layer.push(event);
+  return true;
+}
+
 export function appendAuthConversionQuery(
   href: string,
   event: BoardAuthEvent,
   method: BoardAuthMethod,
+  accountType?: BoardAccountType | null,
 ): string {
   const url = new URL(safeRedirectPath(href), 'https://example.com');
   url.searchParams.set(CAVUNO_AUTH_PARAM, event);
   url.searchParams.set(CAVUNO_AUTH_METHOD_PARAM, method);
+  // A login can be into an account that is both; only sign_up says which.
+  if (event === 'sign_up' && accountType) {
+    url.searchParams.set(CAVUNO_AUTH_ACCOUNT_TYPE_PARAM, accountType);
+  } else {
+    url.searchParams.delete(CAVUNO_AUTH_ACCOUNT_TYPE_PARAM);
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -133,19 +202,26 @@ export function appendOAuthProviderHint(
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export function parseAuthConversionSearchParams(
-  search: URLSearchParams,
-): { event: BoardAuthEvent; method: BoardAuthMethod } | null {
+export function parseAuthConversionSearchParams(search: URLSearchParams): {
+  event: BoardAuthEvent;
+  method: BoardAuthMethod;
+  accountType?: BoardAccountType;
+} | null {
   const event = search.get(CAVUNO_AUTH_PARAM);
   const method = search.get(CAVUNO_AUTH_METHOD_PARAM);
   if (event !== 'sign_up' && event !== 'login') return null;
   if (!method || !isBoardAuthMethod(method)) return null;
-  return { event, method };
+  // An unknown account type is dropped, not a reason to lose the conversion.
+  const accountType = search.get(CAVUNO_AUTH_ACCOUNT_TYPE_PARAM);
+  return event === 'sign_up' && isBoardAccountType(accountType)
+    ? { event, method, accountType }
+    : { event, method };
 }
 
 export type AuthConversionSearch = {
   cavuno_auth: BoardAuthEvent;
   cavuno_auth_method: BoardAuthMethod;
+  cavuno_auth_account_type?: BoardAccountType;
 };
 
 export type AuthConversionSearchInput =
@@ -170,6 +246,9 @@ function toAuthConversionSearchParams(
     if ('cavuno_auth_method' in auth && auth.cavuno_auth_method) {
       params.set(CAVUNO_AUTH_METHOD_PARAM, auth.cavuno_auth_method);
     }
+    if ('cavuno_auth_account_type' in auth && auth.cavuno_auth_account_type) {
+      params.set(CAVUNO_AUTH_ACCOUNT_TYPE_PARAM, auth.cavuno_auth_account_type);
+    }
     return params;
   }
   // SAFETY: remaining union members are string query/href values after
@@ -193,10 +272,12 @@ export function pickAuthConversionSearch(
     toAuthConversionSearchParams(search),
   );
   if (!parsed) return {};
-  return {
+  const picked: AuthConversionSearch = {
     cavuno_auth: parsed.event,
     cavuno_auth_method: parsed.method,
   };
+  if (parsed.accountType) picked.cavuno_auth_account_type = parsed.accountType;
+  return picked;
 }
 
 export function mergeAuthConversionSearch(
@@ -232,6 +313,8 @@ export function resolvePostAuthConversionRedirect(
   input: {
     isNewUser: boolean;
     fallbackMethod: BoardAuthMethod;
+    /** The account's role from the exchange; inferred from `returnTo` when absent. */
+    accountType?: BoardAccountType | null;
   },
 ): string {
   const url = new URL(safeRedirectPath(returnTo), 'https://example.com');
@@ -250,7 +333,10 @@ export function resolvePostAuthConversionRedirect(
           ? 'google'
           : input.fallbackMethod;
   const destination = `${url.pathname}${url.search}${url.hash}`;
-  if (event === 'sign_up' && !isEmployerReturnPath(url.pathname)) {
+  const employerReturn = isEmployerReturnPath(url.pathname);
+  const accountType: BoardAccountType =
+    input.accountType ?? (employerReturn ? 'employer' : 'candidate');
+  if (event === 'sign_up' && !employerReturn) {
     const search = new URLSearchParams({
       returnTo: localizePath(destination),
     });
@@ -258,9 +344,10 @@ export function resolvePostAuthConversionRedirect(
       `${localizePath('/auth/verify-email-required')}?${search}`,
       'sign_up',
       method,
+      accountType,
     );
   }
-  return appendAuthConversionQuery(destination, event, method);
+  return appendAuthConversionQuery(destination, event, method, accountType);
 }
 
 export function stripAuthConversionSearchParams(

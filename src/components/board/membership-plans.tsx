@@ -34,6 +34,7 @@ import {
   NativeSelectOption,
 } from '@/components/ui/native-select';
 import { boardErrorMessage } from '@/lib/board-error-message';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import { cn } from '@/lib/utils';
 import type { MembershipCheckoutResult } from '@/server/membership-checkout';
 import type {
@@ -102,7 +103,7 @@ function priceLabel(plan: Plan): string {
     style: 'currency',
     currency: plan.price.currency.toUpperCase(),
     maximumFractionDigits: 0,
-  }).format(plan.price.amountCents / 100);
+  }).format(fromStripeAmount(plan.price.amountCents, plan.price.currency));
 }
 
 function intervalSuffix(plan: Plan): string {

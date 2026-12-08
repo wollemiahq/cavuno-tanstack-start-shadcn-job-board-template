@@ -48,10 +48,10 @@ describe('/go/* mount — createGoHandler', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
-  it('GET /go/alerts-confirm?token=t → 302 /alerts/confirm?token=t', async () => {
+  it('GET /go/alerts-confirm?token=t → 302 /subscribe/confirm?token=t', async () => {
     const res = await getGo('/go/alerts-confirm?token=t');
     expect(res.status).toBe(302);
-    expect(locationPathAndSearch(res)).toBe('/alerts/confirm?token=t');
+    expect(locationPathAndSearch(res)).toBe('/subscribe/confirm?token=t');
   });
 
   it("GET /go/email-preferences?token=t → 302 the site's own /email-preferences?token=t", async () => {

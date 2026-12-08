@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
 import { toastActionError } from '@/lib/action-toast';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import { cn } from '@/lib/utils';
 import type {
   AccessCheckoutSession,
@@ -64,7 +65,7 @@ function formatPrice(amountCents: number, currency: string) {
   return new Intl.NumberFormat(getLocale(), {
     style: 'currency',
     currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
+  }).format(fromStripeAmount(amountCents, currency));
 }
 
 /** A button-styled "Browse jobs" navigation link, shared by the entitled states. */

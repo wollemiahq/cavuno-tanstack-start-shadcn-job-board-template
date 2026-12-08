@@ -89,6 +89,7 @@ import { Route as ProductsProductSlugRouteImport } from './routes/products.$prod
 import { Route as PurchasesPurchaseTokenRouteImport } from './routes/purchases.$purchaseToken'
 import { Route as SalariesIndexRouteImport } from './routes/salaries.index'
 import { Route as SitemapFileRouteImport } from './routes/sitemap.$file'
+import { Route as SubscribeConfirmRouteImport } from './routes/subscribe.confirm'
 import { Route as TalentIndexRouteImport } from './routes/talent.index'
 import { Route as DotwellKnownOauthProtectedResourceIndexRouteImport } from './routes/[.]well-known.oauth-protected-resource.index'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp'
@@ -544,6 +545,11 @@ const SitemapFileRoute = SitemapFileRouteImport.update({
   path: '/sitemap/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubscribeConfirmRoute = SubscribeConfirmRouteImport.update({
+  id: '/subscribe/confirm',
+  path: '/subscribe/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TalentIndexRoute = TalentIndexRouteImport.update({
   id: '/talent/',
   path: '/talent/',
@@ -902,6 +908,7 @@ export interface FileRoutesByFullPath {
   '/products/$productSlug': typeof ProductsProductSlugRoute
   '/purchases/$purchaseToken': typeof PurchasesPurchaseTokenRoute
   '/sitemap/$file': typeof SitemapFileRoute
+  '/subscribe/confirm': typeof SubscribeConfirmRoute
   '/blog/': typeof BlogIndexRoute
   '/companies/': typeof CompaniesIndexRoute
   '/employer/': typeof EmployerIndexRoute
@@ -1035,6 +1042,7 @@ export interface FileRoutesByTo {
   '/products/$productSlug': typeof ProductsProductSlugRoute
   '/purchases/$purchaseToken': typeof PurchasesPurchaseTokenRoute
   '/sitemap/$file': typeof SitemapFileRoute
+  '/subscribe/confirm': typeof SubscribeConfirmRoute
   '/blog': typeof BlogIndexRoute
   '/companies': typeof CompaniesIndexRoute
   '/employer': typeof EmployerIndexRoute
@@ -1169,6 +1177,7 @@ export interface FileRoutesById {
   '/products/$productSlug': typeof ProductsProductSlugRoute
   '/purchases/$purchaseToken': typeof PurchasesPurchaseTokenRoute
   '/sitemap/$file': typeof SitemapFileRoute
+  '/subscribe/confirm': typeof SubscribeConfirmRoute
   '/blog/': typeof BlogIndexRoute
   '/companies/': typeof CompaniesIndexRoute
   '/employer/': typeof EmployerIndexRoute
@@ -1304,6 +1313,7 @@ export interface FileRouteTypes {
     | '/products/$productSlug'
     | '/purchases/$purchaseToken'
     | '/sitemap/$file'
+    | '/subscribe/confirm'
     | '/blog/'
     | '/companies/'
     | '/employer/'
@@ -1437,6 +1447,7 @@ export interface FileRouteTypes {
     | '/products/$productSlug'
     | '/purchases/$purchaseToken'
     | '/sitemap/$file'
+    | '/subscribe/confirm'
     | '/blog'
     | '/companies'
     | '/employer'
@@ -1570,6 +1581,7 @@ export interface FileRouteTypes {
     | '/products/$productSlug'
     | '/purchases/$purchaseToken'
     | '/sitemap/$file'
+    | '/subscribe/confirm'
     | '/blog/'
     | '/companies/'
     | '/employer/'
@@ -1703,6 +1715,7 @@ export interface RootRouteChildren {
   ProductsProductSlugRoute: typeof ProductsProductSlugRoute
   PurchasesPurchaseTokenRoute: typeof PurchasesPurchaseTokenRoute
   SitemapFileRoute: typeof SitemapFileRoute
+  SubscribeConfirmRoute: typeof SubscribeConfirmRoute
   BlogIndexRoute: typeof BlogIndexRoute
   CompaniesIndexRoute: typeof CompaniesIndexRoute
   EmployerIndexRoute: typeof EmployerIndexRoute
@@ -2325,6 +2338,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/subscribe/confirm': {
+      id: '/subscribe/confirm'
+      path: '/subscribe/confirm'
+      fullPath: '/subscribe/confirm'
+      preLoaderRoute: typeof SubscribeConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/talent/': {
       id: '/talent/'
       path: '/talent'
@@ -2796,6 +2816,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsProductSlugRoute: ProductsProductSlugRoute,
   PurchasesPurchaseTokenRoute: PurchasesPurchaseTokenRoute,
   SitemapFileRoute: SitemapFileRoute,
+  SubscribeConfirmRoute: SubscribeConfirmRoute,
   BlogIndexRoute: BlogIndexRoute,
   CompaniesIndexRoute: CompaniesIndexRoute,
   EmployerIndexRoute: EmployerIndexRoute,

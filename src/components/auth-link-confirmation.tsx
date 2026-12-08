@@ -65,6 +65,7 @@ export function AuthLinkConfirmation({
           resolvePostAuthConversionRedirect(destination, {
             isNewUser: result.isNewUser,
             fallbackMethod: method,
+            accountType: result.boardUser?.role,
           }),
         );
       } else setError(m.candidateAction_errorText());

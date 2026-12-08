@@ -269,7 +269,9 @@ async function acceptAndOpenCompany(
     ? joinedCompanyPath(result.data.companySlug)
     : inviteAcceptPath(token);
   actions.assignLocation(
-    localizePath(appendAuthConversionQuery(destination, event, 'password')),
+    localizePath(
+      appendAuthConversionQuery(destination, event, 'password', 'employer'),
+    ),
   );
 }
 

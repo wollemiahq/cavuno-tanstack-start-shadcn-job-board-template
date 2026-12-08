@@ -184,7 +184,7 @@ export function resolveTipAmount(
     const suggested = tipJar.suggestedCents[Number(choice)];
     if (suggested !== undefined) return { ok: true, amountCents: suggested };
   }
-  const parsed = parseAmountCents(otherText);
+  const parsed = parseAmountCents(otherText, tipJar.currency);
   if (parsed === null) return { ok: false, error: m.tip_amountInvalidText() };
   if (parsed < tipJar.minimumCents) {
     return {

@@ -338,11 +338,12 @@ boards — [operator docs](https://cavuno.com/docs/analytics/connect-google-tag-
 
 | Event | When | Key fields |
 | --- | --- | --- |
-| `sign_up` | Account created (password/OAuth/magic-link). Password: auto-redirect to verify-email landing with `cavuno_auth*`, not after OTP | `method`, `board_slug` |
+| `sign_up` | Account created (password/OAuth/magic-link). Password: auto-redirect to verify-email landing with `cavuno_auth*`, not after OTP | `method`, `account_type` (`candidate` or `employer`), `board_slug` |
 | `login` | Successful sign-in | `method`, `board_slug` |
 | `apply_click` | Apply flow opened (not the registration wall) | `job_id`, `job_slug`, `company_slug`, `apply_type`, `board_slug` |
 | `apply_submit` | Native application submitted | `job_id`, `application_id`, `job_slug`, `company_slug`, `board_slug` |
 | `job_alert_subscribe` | Job alert confirmed (double opt-in) | `board_slug`, `source` (`confirm`) |
+| `purchase` | Paid job post confirmed (`/post/success` or the employer jobs page after Stripe) — once per Checkout Session per browser | GA4 `ecommerce`: `transaction_id` (Stripe session id), `value` (normal units, e.g. `49`), `currency`, `items[0]` (the job); `board_slug` |
 
 Auth methods: `password`, `google`, `linkedin`, `magic_link`.
 

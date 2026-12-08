@@ -89,6 +89,7 @@ export const ROUTE_TEMPLATES = [
   '/p/$handle',
   '/post/checkout-canceled',
   '/post/success',
+  '/subscribe/confirm',
   '/sitemap/$file',
   '/blog/',
   '/companies/',

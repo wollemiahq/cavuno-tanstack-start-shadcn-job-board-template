@@ -3,6 +3,8 @@
  * and star ratings. Pure functions over the Board API wire shapes so the
  * listing, product page, download page and library word them the same way.
  */
+
+import { fromStripeAmount, toStripeAmount } from '@/lib/stripe-currency';
 import type {
   BoardUser,
   Product,
@@ -16,13 +18,14 @@ export function formatMoney(
   amountCents: number,
   currency: string,
 ): string {
-  const whole = amountCents % 100 === 0;
+  const amount = fromStripeAmount(amountCents, currency);
+  const whole = Number.isInteger(amount);
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
-  }).format(amountCents / 100);
+  }).format(amount);
 }
 
 /** Exact amount with cents, for receipts and order summaries. */
@@ -34,7 +37,7 @@ export function formatMoneyExact(
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
+  }).format(fromStripeAmount(amountCents, currency));
 }
 
 /**
@@ -51,8 +54,7 @@ export function moneyParts(
     style: 'currency',
     currency: currency.toUpperCase(),
   });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  const parts = format.formatToParts(amountCents / 10 ** digits);
+  const parts = format.formatToParts(fromStripeAmount(amountCents, currency));
   const result = { before: '', whole: '', fraction: '', after: '' };
   let seenNumber = false;
   for (const part of parts) {
@@ -108,11 +110,15 @@ export function minimumAmountCents(price: ProductPrice): number {
     : price.amountCents;
 }
 
-/** Whole currency units the buyer typed ("12", "12.50", "12,50") → cents. */
-export function parseAmountCents(input: string): number | null {
-  const normalized = input.trim().replace(/\s/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100);
+/**
+ * The amount the buyer typed, in the currency's normal units ("12", "12.50",
+ * "12,50") → Stripe's unit for it, the same unit `formatMoney` reads.
+ */
+export function parseAmountCents(
+  input: string,
+  currency: string,
+): number | null {
+  return toStripeAmount(input, currency);
 }
 
 /** `12.4 MB` in the viewer's locale; null when the size is unknown. */

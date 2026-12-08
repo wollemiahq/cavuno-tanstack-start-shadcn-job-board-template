@@ -109,7 +109,7 @@ describe('/auth/employer/sign-up continuation', () => {
       name: m.authEmployerSignUp_goToDashboardLabel(),
     });
     expect(action.getAttribute('href')).toBe(
-      buildVerifyEmailRedirectPath('/employers/dashboard'),
+      buildVerifyEmailRedirectPath('/employers/dashboard', 'employer'),
     );
     const url = new URL(action.getAttribute('href')!, 'https://board.example');
     expect(url.pathname).toBe(localizePath('/auth/verify-email-required'));

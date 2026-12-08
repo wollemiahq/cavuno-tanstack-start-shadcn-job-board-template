@@ -47,6 +47,10 @@ import {
   EmployerStatsChart,
   EmployerStatsChartPending,
 } from '@/components/employer/employer-stats-chart';
+import {
+  JobPostPurchaseTracker,
+  type GetJobPostingCheckoutAction,
+} from '@/components/job-post-purchase-tracker';
 import { Page, PageContent } from '@/components/layout/page';
 import { Text } from '@/components/text';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -212,6 +216,8 @@ export type CompanyJobsViewActions = {
   ) => Promise<void>;
   toastError: (message: string) => void;
   toastSuccess: (message: string) => void;
+  /** Reads a paid return's checkout so the page can push GA4 `purchase`. */
+  getJobPostingCheckout?: GetJobPostingCheckoutAction;
 };
 
 export type CompanyJobsLoaderData = Awaited<
@@ -371,6 +377,12 @@ export function CompanyJobsPageView({
   return (
     <Page width="content">
       <PageContent>
+        {search.checkout_success && actions.getJobPostingCheckout ? (
+          <JobPostPurchaseTracker
+            sessionId={search.session_id}
+            getCheckoutAction={actions.getJobPostingCheckout}
+          />
+        ) : null}
         <JoinedToast
           joined={search.joined === '1'}
           slug={slug}

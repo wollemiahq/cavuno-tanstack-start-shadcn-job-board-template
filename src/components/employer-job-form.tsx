@@ -139,6 +139,7 @@ import {
   hasJobPostingProduct,
 } from '@/lib/job-posting-catalog';
 import { isMembershipRequiredCode } from '@/lib/membership-required';
+import { fromStripeAmount } from '@/lib/stripe-currency';
 import type {
   AgencyClientAccess,
   AgencyClientCandidate,
@@ -610,11 +611,12 @@ function formatPrice(
 ) {
   if (currency === undefined || amountCents === undefined) return '';
   if (amountCents === 0) return m.employerCompany_freeLabel();
+  const amount = fromStripeAmount(amountCents, currency);
   return new Intl.NumberFormat(language, {
     style: 'currency',
     currency: currency.toUpperCase(),
-    maximumFractionDigits: amountCents % 100 === 0 ? 0 : 2,
-  }).format(amountCents / 100);
+    maximumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount);
 }
 
 function initialCollections(job: EmployerJob | undefined) {
