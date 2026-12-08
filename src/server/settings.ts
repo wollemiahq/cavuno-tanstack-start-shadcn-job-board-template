@@ -80,8 +80,8 @@ export const updateNotificationPreference = createServerFn({ method: 'POST' })
   .validator((input: StarterUpdateNotificationPreferenceBody) => input)
   .middleware([requireSessionMiddleware, boardAccessMiddleware])
   .handler(async ({ data, context }) => {
-    // Runtime API support lands with this starter change. Keep the narrow cast
-    // only at the installed 4.6 SDK boundary until the next SDK release.
+    // The installed SDK's body type lists only the channels it shipped with,
+    // so the starter's wider channel is cast at this one boundary.
     const headers = authedHeaders(context);
     await requireVerifiedBoardUser(headers);
     // SAFETY: StarterUpdateNotificationPreferenceBody is the SDK body with the
