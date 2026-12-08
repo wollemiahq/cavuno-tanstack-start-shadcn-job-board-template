@@ -409,7 +409,7 @@ describe('settings unsubscribe recovery', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: m.settings_manageEmailSettingsLink() }),
-    ).toHaveAttribute('href', localizePath('/settings'));
+    ).toHaveAttribute('href', '/settings');
     expect(
       screen.queryByRole('link', { name: m.settings_allEmailSettingsLink() }),
     ).toBeNull();
@@ -582,7 +582,7 @@ describe('signed-in settings account cards', () => {
     const link = screen.getByRole('link', {
       name: m.notificationSettings_jobAlertsLink(),
     });
-    expect(link).toHaveAttribute('href', localizePath('/me/alerts'));
+    expect(link).toHaveAttribute('href', '/me/alerts');
     const rows = [
       ...document.querySelectorAll('[data-test="notification-settings"] li'),
     ];
