@@ -24,7 +24,8 @@ const rootApi = getRouteApi('__root__');
 function asChannel(value: UrlSearchValue): Channel {
   return value === 'messageEmails' ||
     value === 'applicationEmails' ||
-    value === 'recommendedJobEmails'
+    value === 'recommendedJobEmails' ||
+    value === 'reminderEmails'
     ? value
     : undefined;
 }

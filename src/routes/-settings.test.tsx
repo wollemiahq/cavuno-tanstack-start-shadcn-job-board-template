@@ -120,7 +120,11 @@ async function renderSettings(
     assistants?: Assistant[];
     preferences?: {
       object: 'notification_preference';
-      channel: 'messageEmails' | 'applicationEmails' | 'recommendedJobEmails';
+      channel:
+        | 'messageEmails'
+        | 'applicationEmails'
+        | 'recommendedJobEmails'
+        | 'reminderEmails';
       subscribed: boolean;
       waitlisted: boolean;
       updatedAt: number | null;
@@ -399,6 +403,35 @@ describe('signed-in settings account cards', () => {
     expect(document.getElementById('job-match-emails')).toContainElement(
       checkbox,
     );
+  });
+
+  it('shows the Reminders switch and skips a channel it has no label for', async () => {
+    const pref = (channel: string, subscribed: boolean) => ({
+      object: 'notification_preference' as const,
+      channel,
+      subscribed,
+      waitlisted: false,
+      updatedAt: null,
+    });
+    await renderSettings({
+      // SAFETY: the third row is deliberately a channel outside the typed
+      // union, as an API newer than this starter would send.
+      preferences: [
+        pref('messageEmails', true),
+        pref('reminderEmails', false),
+        // A channel the Board API adds after this starter was built.
+        pref('futureEmails', true),
+      ] as never,
+    });
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: m.notificationSettings_reminderEmailsTitle(),
+      }),
+    ).not.toBeChecked();
+    expect(
+      document.querySelectorAll('[data-test="notification-settings"] li'),
+    ).toHaveLength(2);
   });
 
   it('gives an employer the new-application channel without job-seeker emails', async () => {

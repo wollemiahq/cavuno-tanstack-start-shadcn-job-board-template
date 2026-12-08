@@ -37,7 +37,14 @@ import type {
 
 export type StarterNotificationChannel =
   | UpdateNotificationPreferenceBody['channel']
-  | 'recommendedJobEmails';
+  | 'recommendedJobEmails'
+  | 'reminderEmails';
+
+/**
+ * The Board API lists `reminderEmails` only when asked: a settings page
+ * built before that channel existed labels every channel it gets.
+ */
+const PREFERENCES_QUERY = { include: 'reminderEmails' };
 
 export interface StarterUpdateNotificationPreferenceBody {
   channel: StarterNotificationChannel;
@@ -62,7 +69,10 @@ export const getNotificationPreferences = createServerFn({ method: 'GET' })
     gatedRead(context, async () => {
       const headers = authedHeaders(context);
       await requireVerifiedBoardUser(headers);
-      return getBoard().me.notificationPreferences.retrieve({ headers });
+      return getBoard().me.notificationPreferences.retrieve({
+        headers,
+        query: PREFERENCES_QUERY,
+      });
     }),
   );
 
@@ -78,7 +88,7 @@ export const updateNotificationPreference = createServerFn({ method: 'POST' })
     // channel narrowed to the starter-supported notification channels.
     return getBoard().me.notificationPreferences.update(
       data as UpdateNotificationPreferenceBody,
-      { headers },
+      { headers, query: PREFERENCES_QUERY },
     );
   });
 
@@ -95,6 +105,7 @@ const CHANNELS: readonly StarterNotificationChannel[] = [
   'messageEmails',
   'applicationEmails',
   'recommendedJobEmails',
+  'reminderEmails',
 ];
 
 function asChannel(value: string): StarterNotificationChannel | null {

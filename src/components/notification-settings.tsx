@@ -36,6 +36,10 @@ const CHANNEL_LABELS = {
     title: m.notificationSettings_recommendedJobEmailsTitle,
     description: m.notificationSettings_recommendedJobEmailsDescription,
   },
+  reminderEmails: {
+    title: m.notificationSettings_reminderEmailsTitle,
+    description: m.notificationSettings_reminderEmailsDescription,
+  },
 } satisfies Record<
   StarterNotificationChannel,
   { title: () => string; description: () => string }
@@ -66,10 +70,19 @@ function channelLabel(
   channel: StarterNotificationChannel,
   role: BoardUser['role'],
 ) {
-  if (role === 'employer' && channel !== 'recommendedJobEmails') {
+  if (
+    role === 'employer' &&
+    (channel === 'messageEmails' || channel === 'applicationEmails')
+  ) {
     return EMPLOYER_CHANNEL_LABELS[channel];
   }
   return CHANNEL_LABELS[channel];
+}
+
+function isKnownChannel(
+  channel: string,
+): channel is StarterNotificationChannel {
+  return Object.hasOwn(CHANNEL_LABELS, channel);
 }
 
 /**
@@ -93,10 +106,13 @@ export function NotificationSettings({
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
-  const visiblePreferences =
-    role === 'employer'
-      ? preferences.filter((pref) => pref.channel !== 'recommendedJobEmails')
-      : preferences;
+  // A channel the Board API adds later has no label here yet: skip it
+  // rather than fail the page.
+  const visiblePreferences = preferences.filter(
+    (pref) =>
+      isKnownChannel(pref.channel) &&
+      !(role === 'employer' && pref.channel === 'recommendedJobEmails'),
+  );
 
   return (
     <div className="space-y-3">

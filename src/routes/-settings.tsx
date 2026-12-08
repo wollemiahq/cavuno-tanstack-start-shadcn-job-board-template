@@ -64,7 +64,11 @@ import { candidateAuthSearch } from '@/lib/candidate-return-to';
 import { headTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
 
-type Channel = 'messageEmails' | 'applicationEmails' | 'recommendedJobEmails';
+type Channel =
+  | 'messageEmails'
+  | 'applicationEmails'
+  | 'recommendedJobEmails'
+  | 'reminderEmails';
 
 /**
  * `token`, `boardUserId` and `channel` come from the email link and leave
@@ -236,6 +240,7 @@ const CHANNEL_NAMES = {
   messageEmails: m.settings_channelMessage,
   applicationEmails: m.settings_channelApplicationUpdate,
   recommendedJobEmails: m.settings_channelRecommendedJobs,
+  reminderEmails: m.settings_channelReminders,
 } satisfies ChannelNames;
 
 export function SettingsPageView({
