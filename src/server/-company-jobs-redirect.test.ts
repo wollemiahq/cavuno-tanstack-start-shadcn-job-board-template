@@ -50,6 +50,8 @@ vi.mock('../lib/board', () => ({
 import { COMPANY_JOBS_PREVIEW_COUNT } from '../board/company-jobs-preview';
 import { getCompanyJobsPage } from './companies-pages';
 
+import { localizePath } from '@/lib/localized-path';
+
 function companyWith(publishedJobCount: number) {
   return {
     id: 'co_1',
@@ -105,7 +107,10 @@ describe('getCompanyJobsPage — small-company deferral to company overview', ()
     expect(result.kind).toBe('ok');
     if (result.kind !== 'ok') throw new Error('expected ok');
     expect(result.head.links).toEqual([
-      { rel: 'canonical', href: 'https://fixture.example/companies/acme/jobs' },
+      {
+        rel: 'canonical',
+        href: `https://fixture.example${localizePath('/companies/acme/jobs')}`,
+      },
     ]);
     expect(
       result.head.meta.find((m) => 'name' in m && m.name === 'robots'),
@@ -123,7 +128,10 @@ describe('getCompanyJobsPage — small-company deferral to company overview', ()
     expect(result.kind).toBe('ok');
     if (result.kind !== 'ok') throw new Error('expected ok');
     expect(result.head.links).toEqual([
-      { rel: 'canonical', href: 'https://fixture.example/companies/acme' },
+      {
+        rel: 'canonical',
+        href: `https://fixture.example${localizePath('/companies/acme')}`,
+      },
     ]);
     expect(
       result.head.meta.find((m) => 'name' in m && m.name === 'robots'),
