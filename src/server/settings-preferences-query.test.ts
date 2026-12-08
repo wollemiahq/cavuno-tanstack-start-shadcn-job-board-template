@@ -1,7 +1,7 @@
 /**
- * The Board API lists `reminderEmails` only when a request asks for it, so
- * both preference calls must ask: without it the Reminders switch quietly
- * disappears from Settings.
+ * The Board API lists `reminderEmails` and `jobAlertEmails` only when a
+ * request asks for them, so both preference calls must ask: without it the
+ * Reminders and Job alerts switches quietly disappear from Settings.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('notification preference calls', () => {
-  it('ask the Board API to list reminderEmails on read and on update', async () => {
+  it('ask the Board API to list reminderEmails and jobAlertEmails on read and on update', async () => {
     const { getNotificationPreferences, updateNotificationPreference } =
       await import('./settings');
 
@@ -66,11 +66,15 @@ describe('notification preference calls', () => {
     });
 
     expect(mocks.retrieve).toHaveBeenCalledWith(
-      expect.objectContaining({ query: { include: 'reminderEmails' } }),
+      expect.objectContaining({
+        query: { include: 'reminderEmails,jobAlertEmails' },
+      }),
     );
     expect(mocks.update).toHaveBeenCalledWith(
       { channel: 'reminderEmails', subscribed: false },
-      expect.objectContaining({ query: { include: 'reminderEmails' } }),
+      expect.objectContaining({
+        query: { include: 'reminderEmails,jobAlertEmails' },
+      }),
     );
   });
 });

@@ -38,13 +38,22 @@ import type {
 export type StarterNotificationChannel =
   | UpdateNotificationPreferenceBody['channel']
   | 'recommendedJobEmails'
-  | 'reminderEmails';
+  | 'reminderEmails'
+  | 'jobAlertEmails';
 
 /**
- * The Board API lists `reminderEmails` only when asked: a settings page
- * built before that channel existed labels every channel it gets.
+ * The Board API lists `reminderEmails` and `jobAlertEmails` (all of the
+ * person's job alerts at once, while they have one) only when asked: a
+ * settings page built before those channels existed labels every channel it
+ * gets.
  */
-const PREFERENCES_QUERY = { include: 'reminderEmails' };
+const PREFERENCES_QUERY = { include: 'reminderEmails,jobAlertEmails' };
+
+/** The channels an email's Unsubscribe link can turn off. */
+export type StarterEmailLinkChannel = Exclude<
+  StarterNotificationChannel,
+  'jobAlertEmails'
+>;
 
 export interface StarterUpdateNotificationPreferenceBody {
   channel: StarterNotificationChannel;
@@ -55,7 +64,7 @@ export interface StarterUnsubscribeBody extends Omit<
   UnsubscribeBody,
   'channel'
 > {
-  channel: StarterNotificationChannel;
+  channel: StarterEmailLinkChannel;
 }
 
 /** Bearer + board-access grant for one gated `/me/*` call. */
@@ -101,14 +110,14 @@ export const updateNotificationPreference = createServerFn({ method: 'POST' })
 // link changes nothing, because link checkers open every link in a message:
 // the unsubscribe is the person's click on the page's button.
 
-const CHANNELS: readonly StarterNotificationChannel[] = [
+const CHANNELS: readonly StarterEmailLinkChannel[] = [
   'messageEmails',
   'applicationEmails',
   'recommendedJobEmails',
   'reminderEmails',
 ];
 
-function asChannel(value: string): StarterNotificationChannel | null {
+function asChannel(value: string): StarterEmailLinkChannel | null {
   return CHANNELS.find((channel) => channel === value) ?? null;
 }
 
@@ -137,7 +146,7 @@ export const keepUnsubscribeLink = createServerFn({ method: 'POST' })
 /** The channel the link kept under `link` unsubscribes from, or null. */
 export const getUnsubscribeLinkChannel = createServerFn({ method: 'POST' })
   .validator((input: { link: string }) => input)
-  .handler(({ data }): StarterNotificationChannel | null => {
+  .handler(({ data }): StarterEmailLinkChannel | null => {
     const kept = unsubscribeLink.find(data.link);
     if (kept) unsubscribeLink.renew(data.link);
     return kept?.channel ?? null;

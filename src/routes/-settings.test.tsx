@@ -146,7 +146,8 @@ async function renderSettings(
         | 'messageEmails'
         | 'applicationEmails'
         | 'recommendedJobEmails'
-        | 'reminderEmails';
+        | 'reminderEmails'
+        | 'jobAlertEmails';
       subscribed: boolean;
       waitlisted: boolean;
       updatedAt: number | null;
@@ -566,23 +567,44 @@ describe('signed-in settings account cards', () => {
     });
   });
 
-  it('links Job alerts to the alerts page right after Job matches, with no switch', async () => {
+  const preferencesFor = (
+    channels: readonly (
+      | 'messageEmails'
+      | 'recommendedJobEmails'
+      | 'reminderEmails'
+      | 'jobAlertEmails'
+    )[],
+  ) =>
+    channels.map((channel) => ({
+      object: 'notification_preference' as const,
+      channel,
+      // Job alerts turned off, so a row reading another switch fails.
+      subscribed: channel !== 'jobAlertEmails',
+      waitlisted: false,
+      updatedAt: null,
+    }));
+
+  it('puts the Job alerts switch and its alerts link between Job matches and Reminders', async () => {
+    updateNotificationPreference.mockResolvedValue({
+      object: 'list',
+      url: '/v1/me/notification-preferences',
+      count: 0,
+      limit: 0,
+      offset: 0,
+      hasMore: false,
+      nextCursor: null,
+      data: [],
+    });
+    // The Board API lists Job alerts last.
     await renderSettings({
-      preferences: (
-        ['messageEmails', 'recommendedJobEmails', 'reminderEmails'] as const
-      ).map((channel) => ({
-        object: 'notification_preference' as const,
-        channel,
-        subscribed: true,
-        waitlisted: false,
-        updatedAt: null,
-      })),
+      preferences: preferencesFor([
+        'messageEmails',
+        'recommendedJobEmails',
+        'reminderEmails',
+        'jobAlertEmails',
+      ]),
     });
 
-    const link = screen.getByRole('link', {
-      name: m.notificationSettings_jobAlertsLink(),
-    });
-    expect(link).toHaveAttribute('href', '/me/alerts');
     const rows = [
       ...document.querySelectorAll('[data-test="notification-settings"] li'),
     ];
@@ -592,36 +614,52 @@ describe('signed-in settings account cards', () => {
       'job-alerts',
       '',
     ]);
-    expect(rows[2]?.querySelector('[role="checkbox"]')).toBeNull();
+    expect(
+      screen.getByRole('link', {
+        name: m.notificationSettings_jobAlertsLink(),
+      }),
+    ).toHaveAttribute('href', '/me/alerts');
+    const toggle = screen.getByRole('checkbox', {
+      name: m.accountShell_jobAlertsNav(),
+    });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(updateNotificationPreference).toHaveBeenCalledWith({
+        data: { channel: 'jobAlertEmails', subscribed: true },
+      });
+    });
+  });
+
+  it('shows no Job alerts row to someone without an alert', async () => {
+    await renderSettings();
+
+    expect(
+      screen.queryByRole('checkbox', { name: m.accountShell_jobAlertsNav() }),
+    ).toBeNull();
   });
 
   it('hides Job matches and Job alerts when the board has them off', async () => {
     await renderSettings({
       jobRecommendationsEnabled: false,
       jobAlertsEnabled: false,
+      preferences: preferencesFor([
+        'messageEmails',
+        'recommendedJobEmails',
+        'reminderEmails',
+        'jobAlertEmails',
+      ]),
     });
 
-    expect(
-      screen.queryByRole('checkbox', {
-        name: m.notificationSettings_recommendedJobEmailsTitle(),
-      }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole('link', {
-        name: m.notificationSettings_jobAlertsLink(),
-      }),
-    ).toBeNull();
+    for (const name of [
+      m.notificationSettings_recommendedJobEmailsTitle(),
+      m.accountShell_jobAlertsNav(),
+    ]) {
+      expect(screen.queryByRole('checkbox', { name })).toBeNull();
+    }
     expect(screen.getAllByRole('checkbox')).toHaveLength(2);
   });
 
-  it('ends the list with Job alerts when Job matches are off', async () => {
-    await renderSettings({ jobRecommendationsEnabled: false });
-
-    const rows = [
-      ...document.querySelectorAll('[data-test="notification-settings"] li'),
-    ];
-    expect(rows.at(-1)?.id).toBe('job-alerts');
-  });
   it('requests an email change and swaps to the pending notice', async () => {
     requestEmailChange.mockResolvedValue({ ok: true });
     await renderSettings();
