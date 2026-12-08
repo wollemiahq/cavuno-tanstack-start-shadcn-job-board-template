@@ -315,7 +315,7 @@ function EmailLinkCard({
   role?: 'alert' | 'status';
   children?: ReactNode;
 }) {
-  const { user } = useRootSession();
+  const { user, ready } = useRootSession();
   const secondaryAction = cn(buttonVariants({ variant: 'outline' }), 'w-full');
   return (
     <Page width="narrow">
@@ -340,7 +340,11 @@ function EmailLinkCard({
                 <Link
                   to="/auth/sign-in"
                   search={candidateAuthSearch('/settings')}
-                  className={secondaryAction}
+                  // Until the session is known, a signed-in person could
+                  // take it for theirs: keep its place but hide it.
+                  aria-hidden={!ready}
+                  tabIndex={ready ? undefined : -1}
+                  className={cn(secondaryAction, !ready && 'invisible')}
                 >
                   {m.settings_allEmailSettingsLink()}
                 </Link>

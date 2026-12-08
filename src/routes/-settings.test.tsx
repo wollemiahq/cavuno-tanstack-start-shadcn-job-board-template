@@ -32,14 +32,19 @@ import { m } from '@/paraglide/messages';
 // The header's session: null unless a test signs someone in.
 interface HeaderSession {
   user: { id: string } | null;
+  ready: boolean;
 }
-const session = vi.hoisted((): HeaderSession => ({ user: null }));
+const session = vi.hoisted((): HeaderSession => ({ user: null, ready: true }));
 vi.mock('@/components/root-session', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@/components/root-session')>();
   return {
     ...actual,
-    useRootSession: () => ({ ...actual.useRootSession(), user: session.user }),
+    useRootSession: () => ({
+      ...actual.useRootSession(),
+      user: session.user,
+      ready: session.ready,
+    }),
   };
 });
 
@@ -115,6 +120,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   session.user = null;
+  session.ready = true;
 });
 
 const account = {
@@ -362,6 +368,27 @@ describe('settings unsubscribe recovery', () => {
         settingsLoaderContext({ link: 'invalid' }),
       ),
     ).resolves.toMatchObject({ mode: 'unsubscribe-failed' });
+  });
+
+  it('offers no sign-in button until it knows whether the recipient is signed in', async () => {
+    session.ready = false;
+    await renderSettingsData({
+      mode: 'unsubscribe',
+      channel: 'reminderEmails',
+      link: LINK,
+      seo: { boardName: 'Acme Board' },
+    });
+
+    expect(
+      screen.queryByRole('link', { name: m.settings_allEmailSettingsLink() }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: m.settings_unsubscribeCta({
+          channel: m.settings_channelReminders(),
+        }),
+      }),
+    ).toBeInTheDocument();
   });
 
   it('sends a signed-in recipient straight to their email settings', async () => {
