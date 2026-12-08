@@ -134,7 +134,14 @@ const BUDGETS = {
   // (-23.4 KiB raw / -11.1 KiB gzip). Tightened with ~4.5 KiB gzip headroom;
   // route increments updated below reflect shell→route reassignment (every
   // route's total first-load JS fell by -6.3 to -11.0 KiB gzip).
-  shell: { raw: 680_000, gzip: 211_000 },
+  // Recruitment agencies and confidential jobs (#444, @cavuno/board 4.87.0):
+  // the clients and client-request confirm route entries, their localized
+  // templates and the SDK's confidential path helpers ride the shell; the
+  // pages are split out. Measured 680,739 B raw / 209,041 B gzip against
+  // main's ~676,500 raw. Accepted by the operator on 2026-12-08; rebaselined
+  // with ~4 KiB headroom. The route budgets raised on that date below are the
+  // same feature's cost, measured plus ~4 KiB.
+  shell: { raw: 685_000, gzip: 213_000 },
   // UI kit components that nothing imports are left out of Tailwind's scan
   // at build time (scripts/tailwind-unused-kit-plugin.mjs): measured
   // 180.8 KiB raw / 28.0 KiB gzip against 242.9 / 36.4 before (2026-10-15).
@@ -171,7 +178,7 @@ const BUDGETS = {
     // resolve-copy-group no longer shell-shared). Total first load fell.
     // 2026-10 dependency refresh (Recharts 3.10, Vite+ 1.0 chunking): measured
     // 452.5 KiB raw / 135.4 KiB gzip.
-    '/employers/companies/$slug/': { raw: 568_000, gzip: 183_000 },
+    '/employers/companies/$slug/': { raw: 571_000, gzip: 187_500 },
     // React Aria's drag-and-drop/grid runtime belongs only to this private
     // workflow; it is intentionally charged here instead of every public URL.
     // Removing the leaked messaging/auth graph from the shell also reassigns
@@ -209,16 +216,20 @@ const BUDGETS = {
     // 298,082 B raw / 110,153 B gzip against main's 296,514 / 109,388
     // (+1,568 / +765). Raw raised by exactly that growth; gzip still fits.
     // Shell→route reassignment (total first-load JS fell -7.5 KiB gzip).
-    '/account': { raw: 320_000, gzip: 119_000 },
+    '/account': { raw: 324_500, gzip: 123_300 },
     // Pre-existing overflow on main after board-user self-service (#40):
     // this route used the default 80 KiB increment and landed at 113.7 /
     // 38.9. English-only compile dropped it to 103.5 / 35.5. Charge the
     // members surface here instead of the default.
     '/employers/companies/$slug/members': { raw: 210_000, gzip: 81_000 },
     // Recruitment agencies Clients workspace (approved/pending clients list +
-    // Request client access dialog): measured 108.2 KiB raw / 41.1 KiB gzip,
-    // half the sibling members route's budget.
-    '/employers/companies/$slug/clients': { raw: 120_000, gzip: 46_000 },
+    // Request client access dialog with the company search combobox):
+    // measured 202,796 B raw / 78,245 B gzip, about the sibling members
+    // route. Accepted by the operator on 2026-12-08.
+    '/employers/companies/$slug/clients': { raw: 207_000, gzip: 82_500 },
+    // The page a client's contact lands on from the confirmation email.
+    '/employers/client-requests/confirm': { raw: 80_000, gzip: 34_200 },
+    '/auth/sign-up': { raw: 80_000, gzip: 34_200 },
     // Talent lists picker + Save-to-job menu (#95/#96) are charged here with
     // the All-filters sheet, not the shared shell. Anti-slop replaced
     // module mocks with injected list/save seams on those controls;
@@ -369,7 +380,7 @@ const BUDGETS = {
     // (+6,863 / +2,156). Raised by exactly the measured growth over the
     // default, keeping main's headroom; accepted by the operator on
     // 2026-11-24.
-    '/authorize': { raw: 86_863, gzip: 32_156 },
+    '/authorize': { raw: 86_863, gzip: 36_400 },
     // The email typo hint ("Did you mean jane@gmail.com?") on sign-up and
     // the job alert form: the hint, its message, and the refused-domain
     // messages (alone, and with the correction in the same line). The domain checker itself loads on the first blur. Raised
