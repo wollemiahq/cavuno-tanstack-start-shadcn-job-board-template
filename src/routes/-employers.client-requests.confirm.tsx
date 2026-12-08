@@ -26,13 +26,6 @@ import type { ClientRequestPreview } from '@cavuno/board';
 
 export type ClientRequestAnswer = 'confirm' | 'decline';
 
-/** The answer an email link carries in `?answer=`, if it is one. */
-export function parseClientRequestAnswer(
-  value: string | undefined,
-): ClientRequestAnswer | undefined {
-  return value === 'confirm' || value === 'decline' ? value : undefined;
-}
-
 export async function loadClientRequestConfirm(deps: {
   token: string;
   answer?: ClientRequestAnswer;

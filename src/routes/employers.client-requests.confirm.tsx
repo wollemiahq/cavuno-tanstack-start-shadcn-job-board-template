@@ -4,13 +4,23 @@ import { m } from '../paraglide/messages';
 import {
   ClientRequestConfirmView,
   loadClientRequestConfirm,
-  parseClientRequestAnswer,
+  type ClientRequestAnswer,
 } from './-employers.client-requests.confirm';
 
 import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
 
 const rootApi = getRouteApi('__root__');
+
+/**
+ * The answer an email link carries in `?answer=`, if it is one. It lives here,
+ * not in the page module, because `validateSearch` rides the shared shell.
+ */
+function parseClientRequestAnswer(
+  value: string | undefined,
+): ClientRequestAnswer | undefined {
+  return value === 'confirm' || value === 'decline' ? value : undefined;
+}
 
 export const Route = createFileRoute('/employers/client-requests/confirm')({
   validateSearch: (search: UrlSearchInput) => ({
