@@ -31,6 +31,7 @@ beforeEach(() => {
   resolveRedirect.mockReset();
   getCompanyJobsPage.mockReset();
   getCompanyJobsPage.mockResolvedValue({
+    kind: 'ok',
     company: publicCompanyFixture('acme-research'),
     page: {
       object: 'list',
@@ -135,5 +136,22 @@ describe('company jobs route — a missing company', () => {
     await loadCompanyJobs(companyJobsLoaderContext({}));
 
     expect(resolveRedirect).not.toHaveBeenCalled();
+  });
+
+  it('307s to the company overview when the server defers a small-company jobs page', async () => {
+    getCompanyJobsPage.mockResolvedValue({
+      kind: 'redirect',
+      companySlug: 'acme-research',
+    });
+
+    await expect(
+      loadCompanyJobs(companyJobsLoaderContext({})),
+    ).rejects.toMatchObject({
+      options: {
+        to: '/companies/$companySlug',
+        params: { companySlug: 'acme-research' },
+        statusCode: 307,
+      },
+    });
   });
 });

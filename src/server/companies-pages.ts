@@ -23,6 +23,7 @@ import {
 } from '@cavuno/board/seo';
 import { createServerFn } from '@tanstack/react-start';
 
+import { COMPANY_JOBS_PREVIEW_COUNT } from '../board/company-jobs-preview';
 import {
   companyCategorySalaryPath,
   indexableSalaryItems,
@@ -541,32 +542,54 @@ export const getCompanyJobsPage = createServerFn({ method: 'GET' })
         ),
         seoBase(),
       ]);
+      const openCount = company.publishedJobCount ?? page.count ?? 0;
+      const isFiltered = Boolean(data.q || data.location);
+      // Companies with <= COMPANY_JOBS_PREVIEW_COUNT open jobs already render
+      // every job in full on the overview page and are omitted from the
+      // sitemap. Redirect unfiltered hits temporarily so search engines
+      // consolidate onto the overview page while staying reversible if the
+      // company opens more roles later.
+      if (!isFiltered && openCount <= COMPANY_JOBS_PREVIEW_COUNT) {
+        return {
+          kind: 'redirect' as const,
+          companySlug: company.slug,
+        };
+      }
       // Prefer the dedicated sample count (API field). Fall back for older
       // APIs: never pull the full salary document just to gate a tab.
       const hasSalaries = companySalarySampleCount(company) > 0;
-      const head = {
-        meta: [
-          {
-            title: headTitle(
-              seo.boardName,
-              m.companyJobs_metaTitle({ company: company.name }),
-            ),
-          },
-          {
-            name: 'description',
-            content: m.companyJobs_metaDescription({
-              company: company.name,
-              boardName: seo.boardName,
-            }),
-          },
-        ],
-        links: [
-          {
-            rel: 'canonical',
-            href: selfUrl(seo.origin, `${companyPath(data.companySlug)}/jobs`),
-          },
-        ],
-      };
+      const thinCompanyJobs = openCount <= COMPANY_JOBS_PREVIEW_COUNT;
+      const head = noindexFollow(
+        {
+          meta: [
+            {
+              title: headTitle(
+                seo.boardName,
+                m.companyJobs_metaTitle({ company: company.name }),
+              ),
+            },
+            {
+              name: 'description',
+              content: m.companyJobs_metaDescription({
+                company: company.name,
+                boardName: seo.boardName,
+              }),
+            },
+          ],
+          links: [
+            {
+              rel: 'canonical',
+              href: selfUrl(
+                seo.origin,
+                thinCompanyJobs
+                  ? companyPath(company.slug)
+                  : `${companyPath(data.companySlug)}/jobs`,
+              ),
+            },
+          ],
+        },
+        thinCompanyJobs,
+      );
       // Home → Companies → {Company} — entity trail only (tab row marks Jobs).
       const c = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
@@ -582,6 +605,7 @@ export const getCompanyJobsPage = createServerFn({ method: 'GET' })
         ].filter((entry) => entry !== null),
       );
       return {
+        kind: 'ok' as const,
         company,
         page,
         seo,

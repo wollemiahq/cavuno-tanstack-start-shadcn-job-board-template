@@ -382,6 +382,18 @@ function combinationNoindexCount(
 }
 
 /**
+ * True when a programmatic listing has fewer live jobs than the sitemap's
+ * indexing floor (`MIN_JOBS_PER_INDEXED_PAGE`). An unknown/degraded count
+ * (`null` / `undefined`) stays indexable so transient read failures do not
+ * drop pages from search.
+ */
+function isBelowJobsIndexingFloor(count: number | null | undefined): boolean {
+  return (
+    count !== null && count !== undefined && count < MIN_JOBS_PER_INDEXED_PAGE
+  );
+}
+
+/**
  * Whether a work arrangement page (`remote`, `hybrid` or `on-site` in the
  * location slot) is `noindex, follow`. Only the remote page is indexed, as
  * the sitemap lists it: its plain view once its jobs reach the thin-content
@@ -582,12 +594,16 @@ export const getJobsCategoryPage = createServerFn({ method: 'GET' })
           count: catalogJobCount(list.count, list.gatedCount),
         }),
       });
-      const head = listingHead({
-        title: headCopy.title,
-        origin: seo.origin,
-        path: localizePath(jobsCategoryPath(data.categorySlug)),
-        description: headCopy.description,
-      });
+      const categoryJobCount = catalogJobCount(list.count, list.gatedCount);
+      const head = noindexFollow(
+        listingHead({
+          title: headCopy.title,
+          origin: seo.origin,
+          path: localizePath(jobsCategoryPath(data.categorySlug)),
+          description: headCopy.description,
+        }),
+        isPlainListingView(data) && isBelowJobsIndexingFloor(categoryJobCount),
+      );
       const crumbs = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
         listingJsonLd({
@@ -654,23 +670,27 @@ export const getJobsSkillPage = createServerFn({ method: 'GET' })
       const heading = m.skillPage_jobsHeading({ skill: skill.displayName });
       const countedHeading: CountedHeading = (counted) =>
         m.skillPage_jobsCountHeading({ ...counted, skill: skill.displayName });
-      const head = listingHead({
-        title: listingPageTitle({
-          heading: heading,
-          countedHeading,
-          boardName: seo.boardName,
-          language: seo.language,
-          count: catalogJobCount(list.count, list.gatedCount),
+      const skillJobCount = catalogJobCount(list.count, list.gatedCount);
+      const head = noindexFollow(
+        listingHead({
+          title: listingPageTitle({
+            heading: heading,
+            countedHeading,
+            boardName: seo.boardName,
+            language: seo.language,
+            count: skillJobCount,
+          }),
+          origin: seo.origin,
+          path: localizePath(jobsSkillPath(data.skillSlug)),
+          description: listingMetaDescription({
+            heading: heading,
+            countedHeading,
+            boardName: seo.boardName,
+            count: skillJobCount,
+          }),
         }),
-        origin: seo.origin,
-        path: localizePath(jobsSkillPath(data.skillSlug)),
-        description: listingMetaDescription({
-          heading: heading,
-          countedHeading,
-          boardName: seo.boardName,
-          count: catalogJobCount(list.count, list.gatedCount),
-        }),
-      });
+        isPlainListingView(data) && isBelowJobsIndexingFloor(skillJobCount),
+      );
       const crumbs = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
         listingJsonLd({
@@ -894,6 +914,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         // A suggested place is indexed at its default distance with enough
         // on-site and hybrid jobs within it. A work arrangement page's own
         // count is the listing's total: on the plain view it is unfiltered.
+        // Plain views of standard places match the sitemap's 5-job floor.
         arrangement
           ? isWorkArrangementPageNoindex(
               arrangement,
@@ -905,7 +926,14 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
             : isSearchRadiusViewNoindex(
                 searchRadius,
                 placeJobCount(placeTree?.data, place),
-              ),
+              ) ||
+              (isPlainListingView(data) &&
+                isBelowJobsIndexingFloor(
+                  searchRadius
+                    ? placeJobCount(placeTree?.data, place)
+                    : (placeJobCount(placeTree?.data, place) ??
+                        catalogJobCount(list.count, list.gatedCount)),
+                )),
       );
       const jsonLd = asJsonObjects(
         [
@@ -1108,12 +1136,19 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
             count: catalogJobCount(list.count, list.gatedCount),
           }),
         }),
-        // Work arrangement combinations are not in the sitemap.
+        // Work arrangement combinations are not in the sitemap. Plain views
+        // of standard combinations match the sitemap's 5-job floor.
         arrangement !== null ||
           isSearchRadiusViewNoindex(
             searchRadius,
             combinationNoindexCount(placeTree, place, inPlaceJobCount),
-          ),
+          ) ||
+          (isPlainListingView(data) &&
+            isBelowJobsIndexingFloor(
+              searchRadius
+                ? combinationNoindexCount(placeTree, place, inPlaceJobCount)
+                : catalogJobCount(list.count, list.gatedCount),
+            )),
       );
       const jsonLd = asJsonObjects(
         [
@@ -1311,12 +1346,19 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
             count: catalogJobCount(list.count, list.gatedCount),
           }),
         }),
-        // Work arrangement combinations are not in the sitemap.
+        // Work arrangement combinations are not in the sitemap. Plain views
+        // of standard combinations match the sitemap's 5-job floor.
         arrangement !== null ||
           isSearchRadiusViewNoindex(
             searchRadius,
             combinationNoindexCount(placeTree, place, inPlaceJobCount),
-          ),
+          ) ||
+          (isPlainListingView(data) &&
+            isBelowJobsIndexingFloor(
+              searchRadius
+                ? combinationNoindexCount(placeTree, place, inPlaceJobCount)
+                : catalogJobCount(list.count, list.gatedCount),
+            )),
       );
       const jsonLd = asJsonObjects(
         [

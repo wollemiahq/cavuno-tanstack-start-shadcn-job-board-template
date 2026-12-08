@@ -171,6 +171,21 @@ describe('CompanySectionShell — Salaries gates on real data', () => {
     // Overview + Jobs still render.
     expect(within(tabNav()).getByRole('link', { name: jobsTab })).toBeTruthy();
   });
+
+  it('hides the Jobs tab when the overview already previews every open job', async () => {
+    for (const jobCount of [0, 6]) {
+      renderShell({ ...baseProps, jobCount });
+      await screen.findByRole('heading', { level: 1 });
+      expect(
+        within(tabNav()).queryByRole('link', { name: jobsTab }),
+      ).toBeNull();
+      cleanup();
+    }
+
+    renderShell({ ...baseProps, jobCount: 7 });
+    await screen.findByRole('heading', { level: 1 });
+    expect(within(tabNav()).getByRole('link', { name: jobsTab })).toBeTruthy();
+  });
 });
 
 describe('CompanySectionShell — shared section header', () => {

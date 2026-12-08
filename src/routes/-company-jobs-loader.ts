@@ -1,4 +1,5 @@
 import { isNotFound } from '@cavuno/board';
+import { redirect } from '@tanstack/react-router';
 
 import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 
@@ -41,6 +42,13 @@ export function createCompanyJobsLoader(
           limit: COMPANY_JOBS_PAGE_SIZE,
         },
       });
+      if (pageData.kind === 'redirect') {
+        throw redirect({
+          to: '/companies/$companySlug',
+          params: { companySlug: pageData.companySlug },
+          statusCode: 307,
+        });
+      }
       return {
         ...pageData,
         q: deps.q ?? null,

@@ -147,7 +147,7 @@ beforeEach(() => {
   placeRadiusGeoCache.clear();
   combinationInPlaceCountCache.clear();
   mocks.tree.mockResolvedValue({
-    data: [{ slug: 'fixture-place', jobCount: 3 }],
+    data: [{ slug: 'fixture-place', jobCount: MIN_JOBS_PER_INDEXED_PAGE }],
   });
   mocks.termResolve.mockResolvedValue(term);
   mocks.list.mockResolvedValue(listOf(MIN_JOBS_PER_INDEXED_PAGE));
@@ -227,9 +227,9 @@ describe('work arrangement page indexing', () => {
     }
   });
 
-  it('leaves a real place page and its combination indexable', async () => {
+  it('leaves a real place page and its combination indexable at the floor', async () => {
     mocks.placeResolve.mockResolvedValue(placeResolution());
-    mocks.list.mockResolvedValue(listOf(1));
+    mocks.list.mockResolvedValue(listOf(MIN_JOBS_PER_INDEXED_PAGE));
 
     const result = await locationPage(page('fixture-place'));
     const combination = await getJobsLocationCategoryPage({
@@ -240,8 +240,8 @@ describe('work arrangement page indexing', () => {
     expect(mocks.tree).toHaveBeenCalled();
     expect(documentTitle(result.head)).toContain(
       m.locationPage_jobsCountHeading({
-        count: 1,
-        countLabel: '1',
+        count: MIN_JOBS_PER_INDEXED_PAGE,
+        countLabel: String(MIN_JOBS_PER_INDEXED_PAGE),
         place: 'Fixture Place',
       }),
     );
