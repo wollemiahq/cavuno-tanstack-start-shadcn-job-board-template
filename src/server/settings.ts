@@ -37,7 +37,23 @@ import type {
 
 export type StarterNotificationChannel =
   | UpdateNotificationPreferenceBody['channel']
-  | 'recommendedJobEmails';
+  | 'recommendedJobEmails'
+  | 'reminderEmails'
+  | 'jobAlertEmails';
+
+/**
+ * The Board API lists `reminderEmails` and `jobAlertEmails` (all of the
+ * person's job alerts at once, while they have one) only when asked: a
+ * settings page built before those channels existed labels every channel it
+ * gets.
+ */
+const PREFERENCES_QUERY = { include: 'reminderEmails,jobAlertEmails' };
+
+/** The channels an email's Unsubscribe link can turn off. */
+export type StarterEmailLinkChannel = Exclude<
+  StarterNotificationChannel,
+  'jobAlertEmails'
+>;
 
 export interface StarterUpdateNotificationPreferenceBody {
   channel: StarterNotificationChannel;
@@ -48,7 +64,7 @@ export interface StarterUnsubscribeBody extends Omit<
   UnsubscribeBody,
   'channel'
 > {
-  channel: StarterNotificationChannel;
+  channel: StarterEmailLinkChannel;
 }
 
 /** Bearer + board-access grant for one gated `/me/*` call. */
@@ -62,7 +78,10 @@ export const getNotificationPreferences = createServerFn({ method: 'GET' })
     gatedRead(context, async () => {
       const headers = authedHeaders(context);
       await requireVerifiedBoardUser(headers);
-      return getBoard().me.notificationPreferences.retrieve({ headers });
+      return getBoard().me.notificationPreferences.retrieve({
+        headers,
+        query: PREFERENCES_QUERY,
+      });
     }),
   );
 
@@ -70,15 +89,15 @@ export const updateNotificationPreference = createServerFn({ method: 'POST' })
   .validator((input: StarterUpdateNotificationPreferenceBody) => input)
   .middleware([requireSessionMiddleware, boardAccessMiddleware])
   .handler(async ({ data, context }) => {
-    // Runtime API support lands with this starter change. Keep the narrow cast
-    // only at the installed 4.6 SDK boundary until the next SDK release.
+    // The installed SDK's body type lists only the channels it shipped with,
+    // so the starter's wider channel is cast at this one boundary.
     const headers = authedHeaders(context);
     await requireVerifiedBoardUser(headers);
     // SAFETY: StarterUpdateNotificationPreferenceBody is the SDK body with the
     // channel narrowed to the starter-supported notification channels.
     return getBoard().me.notificationPreferences.update(
       data as UpdateNotificationPreferenceBody,
-      { headers },
+      { headers, query: PREFERENCES_QUERY },
     );
   });
 
@@ -91,13 +110,14 @@ export const updateNotificationPreference = createServerFn({ method: 'POST' })
 // link changes nothing, because link checkers open every link in a message:
 // the unsubscribe is the person's click on the page's button.
 
-const CHANNELS: readonly StarterNotificationChannel[] = [
+const CHANNELS: readonly StarterEmailLinkChannel[] = [
   'messageEmails',
   'applicationEmails',
   'recommendedJobEmails',
+  'reminderEmails',
 ];
 
-function asChannel(value: string): StarterNotificationChannel | null {
+function asChannel(value: string): StarterEmailLinkChannel | null {
   return CHANNELS.find((channel) => channel === value) ?? null;
 }
 
@@ -126,7 +146,7 @@ export const keepUnsubscribeLink = createServerFn({ method: 'POST' })
 /** The channel the link kept under `link` unsubscribes from, or null. */
 export const getUnsubscribeLinkChannel = createServerFn({ method: 'POST' })
   .validator((input: { link: string }) => input)
-  .handler(({ data }): StarterNotificationChannel | null => {
+  .handler(({ data }): StarterEmailLinkChannel | null => {
     const kept = unsubscribeLink.find(data.link);
     if (kept) unsubscribeLink.renew(data.link);
     return kept?.channel ?? null;
