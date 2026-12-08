@@ -61,6 +61,10 @@ const job = {
   salaryTimeframe: null,
   isFeatured: false,
   isSponsored: false,
+  isConfidential: false,
+  confidentialDisplayMode: 'anonymous',
+  confidentialAgencyName: null,
+  detailCompanySlug: 'acme',
   applyAction: 'external_direct',
   seniority: null,
   employmentType: null,
@@ -78,6 +82,7 @@ const board = {
   slug: 'acme-jobs',
   name: 'Acme Jobs',
   language: 'en',
+  contentVersion: null,
   logoUrl: null,
   icons: {
     ico: null,
@@ -89,7 +94,6 @@ const board = {
   },
   primaryDomain: 'jobs.example',
   showCavunoBranding: false,
-  contentVersion: null,
   customFields: { job: [], jobCollections: [] },
   forms: { job: [], company: [], talent: [] },
   features: {
@@ -114,6 +118,8 @@ const board = {
     tipJar: false,
     products: false,
     helpCenter: false,
+    recruitmentAgenciesEnabled: false,
+    confidentialPostingPolicy: 'off',
   },
   analytics: {
     ga4MeasurementId: null,

@@ -130,7 +130,11 @@ export function EmployerOnboardingPageView({
                     company: membership.company.name,
                   })}
                 />
-                <CancelClaimButton slug={slug} dependencies={dependencies} />
+                <CancelClaimButton
+                  slug={slug}
+                  dependencies={dependencies}
+                  asWrongCompanyLink
+                />
               </div>
             ) : (
               <div className="space-y-5">
@@ -332,18 +336,51 @@ function StepHeading({ title, body }: { title: string; body: string }) {
   );
 }
 
-/** The step's single escape hatch: withdraw the claim, back to the dashboard. */
+/**
+ * The step's single escape hatch: withdraw the claim, back to the dashboard.
+ * While the board team reviews the claim, it reads as "Wrong company? Choose
+ * another", the only reason to leave a request that is otherwise just waiting.
+ */
 function CancelClaimButton({
   slug,
   dependencies,
+  asWrongCompanyLink = false,
 }: {
   slug: string;
   dependencies: EmployerOnboardingViewDependencies;
+  asWrongCompanyLink?: boolean;
 }) {
   const [cancelling, setCancelling] = useState<false | 'pending' | 'committed'>(
     false,
   );
   const [error, setError] = useState<string | null>(null);
+  async function cancelClaim() {
+    setError(null);
+    setCancelling('pending');
+    let result: Awaited<ReturnType<typeof dependencies.cancelClaim>>;
+    try {
+      result = await dependencies.cancelClaim({ data: { slug } });
+    } catch {
+      void dependencies.showActionError(m.employerCompany_genericError());
+      setCancelling(false);
+      return;
+    }
+    if (!result.ok) {
+      setError(boardErrorMessage(result));
+      setCancelling(false);
+      return;
+    }
+    setCancelling('committed');
+    try {
+      await dependencies.invalidate();
+      await dependencies.navigateToDashboard();
+    } catch {
+      void dependencies.showActionError(
+        m.employerCompany_reconciliationError(),
+      );
+    }
+  }
+
   return (
     <>
       {error ? (
@@ -351,40 +388,29 @@ function CancelClaimButton({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-muted-foreground"
-        disabled={Boolean(cancelling)}
-        onClick={async () => {
-          setError(null);
-          setCancelling('pending');
-          let result: Awaited<ReturnType<typeof dependencies.cancelClaim>>;
-          try {
-            result = await dependencies.cancelClaim({ data: { slug } });
-          } catch {
-            void dependencies.showActionError(m.employerCompany_genericError());
-            setCancelling(false);
-            return;
-          }
-          if (!result.ok) {
-            setError(boardErrorMessage(result));
-            setCancelling(false);
-            return;
-          }
-          setCancelling('committed');
-          try {
-            await dependencies.invalidate();
-            await dependencies.navigateToDashboard();
-          } catch {
-            void dependencies.showActionError(
-              m.employerCompany_reconciliationError(),
-            );
-          }
-        }}
-      >
-        {m.employerDashboard_cancelClaimLabel()}
-      </Button>
+      {asWrongCompanyLink ? (
+        <p className="text-muted-foreground text-sm">
+          {m.employerOnboarding_wrongCompanyPrompt()}{' '}
+          <button
+            type="button"
+            className={textActionClass}
+            disabled={Boolean(cancelling)}
+            onClick={() => void cancelClaim()}
+          >
+            {m.employerOnboarding_chooseAnotherAction()}
+          </button>
+        </p>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          disabled={Boolean(cancelling)}
+          onClick={() => void cancelClaim()}
+        >
+          {m.employerDashboard_cancelClaimLabel()}
+        </Button>
+      )}
     </>
   );
 }

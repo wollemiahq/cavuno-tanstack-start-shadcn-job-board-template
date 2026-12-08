@@ -45,6 +45,10 @@ const olderJob: PublicJobCard = {
   salaryTimeframe: null,
   isFeatured: false,
   isSponsored: false,
+  isConfidential: false,
+  confidentialDisplayMode: 'anonymous',
+  confidentialAgencyName: null,
+  detailCompanySlug: 'acme',
   summary: null,
   company: {
     slug: 'acme',
@@ -141,5 +145,33 @@ describe('/jobs/rss.xml', () => {
     expect(xml).toContain(
       m.rssJobs_typeLine({ type: m.label_employmentFullTime() }),
     );
+  });
+
+  it('includes confidential jobs under the confidential URL without leaking a company', async () => {
+    context.mockResolvedValue({ name: 'Example Jobs', language: baseLocale });
+    listJobs.mockResolvedValue({
+      data: [
+        {
+          ...newerJob,
+          id: 'conf-1',
+          slug: 'vp-philanthropy',
+          title: 'VP of Philanthropy',
+          company: null,
+          isConfidential: true,
+          confidentialDisplayMode: 'via_agency',
+          confidentialAgencyName: 'JobElephant',
+          detailCompanySlug: 'confidential',
+          links: {
+            public:
+              'https://board.example/companies/confidential/jobs/vp-philanthropy',
+          },
+        },
+      ],
+    });
+    const xml = await (await getRss()).text();
+
+    expect(xml).toContain('VP of Philanthropy');
+    expect(xml).toContain(m.jobCard_confidentialVia({ agency: 'JobElephant' }));
+    expect(xml).toContain('/vp-philanthropy</link>');
   });
 });

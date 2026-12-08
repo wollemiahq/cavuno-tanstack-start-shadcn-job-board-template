@@ -1,5 +1,9 @@
 import { isNotFound, type PublicJobCard } from '@cavuno/board';
-import { redirect } from '@tanstack/react-router';
+import {
+  confidentialCompanySlug,
+  isConfidentialCompanySlug,
+} from '@cavuno/board/paths';
+import { notFound, redirect } from '@tanstack/react-router';
 
 import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 
@@ -60,19 +64,38 @@ export function createJobDetailLoader(
             : ('not-requested' as const),
         })),
       ]);
-      const actualCompanySlug = page.job.company?.slug;
-      if (
-        actualCompanySlug &&
-        page.job.slug &&
-        actualCompanySlug !== params.companySlug
-      )
-        // `to` + params, not `href`: the router localizes it (an `href` skips
-        // the rewrite, so a translated board took a second hop).
-        throw redirect({
-          to: '/companies/$companySlug/jobs/$jobSlug',
-          params: { companySlug: actualCompanySlug, jobSlug: page.job.slug },
-          statusCode: 301,
-        });
+      if (page.job.isConfidential === true) {
+        if (!isConfidentialCompanySlug(params.companySlug)) {
+          throw notFound();
+        }
+        const canonicalConfidentialSlug = confidentialCompanySlug(
+          page.seo.language,
+        );
+        if (page.job.slug && params.companySlug !== canonicalConfidentialSlug) {
+          throw redirect({
+            to: '/companies/$companySlug/jobs/$jobSlug',
+            params: {
+              companySlug: canonicalConfidentialSlug,
+              jobSlug: page.job.slug,
+            },
+            statusCode: 308,
+          });
+        }
+      } else {
+        const actualCompanySlug = page.job.company?.slug;
+        if (
+          actualCompanySlug &&
+          page.job.slug &&
+          actualCompanySlug !== params.companySlug
+        )
+          // `to` + params, not `href`: the router localizes it (an `href` skips
+          // the rewrite, so a translated board took a second hop).
+          throw redirect({
+            to: '/companies/$companySlug/jobs/$jobSlug',
+            params: { companySlug: actualCompanySlug, jobSlug: page.job.slug },
+            statusCode: 301,
+          });
+      }
       const { user, applicationState } = session;
       return {
         job: page.job,

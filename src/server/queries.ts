@@ -13,7 +13,7 @@ import { isNotFound } from '@cavuno/board';
  * hosted board's wall). The board context + SEO base stay OPEN (the hosted
  * board serves them publicly, and the /password challenge needs the brand).
  */
-import { jobDetailPath } from '@cavuno/board/paths';
+import { resolveJobDetailPath } from '@cavuno/board/paths';
 import { notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
@@ -332,6 +332,7 @@ export const getAnchorJobPaths = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async (h): Promise<AnchorJobPaths> => {
+      const boardContext = await readBoardContext();
       const entries = await Promise.all(
         data.jobSlugs.map(async (jobSlug) => {
           let job;
@@ -343,10 +344,8 @@ export const getAnchorJobPaths = createServerFn({ method: 'GET' })
             if (isNotFound(error)) return [];
             throw error;
           }
-          const companySlug = job.company?.slug;
-          return job.slug && companySlug
-            ? [[jobSlug, jobDetailPath(companySlug, job.slug)] as const]
-            : [];
+          const detailPath = resolveJobDetailPath(job, boardContext.language);
+          return detailPath ? [[jobSlug, detailPath] as const] : [];
         }),
       );
       return Object.fromEntries(entries.flat());

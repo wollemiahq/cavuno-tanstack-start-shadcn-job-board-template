@@ -84,8 +84,9 @@ export interface HeaderNavItem {
  */
 function employerSectionOf(
   matches: ReadonlyArray<{ routeId: string }>,
-): 'jobs' | 'company' | 'team' | 'talent' | null {
+): 'jobs' | 'clients' | 'company' | 'team' | 'talent' | null {
   const routeIds = matches.map((match) => match.routeId);
+  if (routeIds.includes('/employers/companies/$slug/clients')) return 'clients';
   if (routeIds.includes('/employers/companies/$slug/profile')) return 'company';
   if (routeIds.includes('/employers/companies/$slug/members')) return 'team';
   if (routeIds.some((id) => id.startsWith('/employers/companies/$slug'))) {
@@ -96,15 +97,15 @@ function employerSectionOf(
 }
 
 /**
- * The employer's links: their company's jobs, the candidate database when the
- * board has one, the company profile, the team, and Memberships when the board
- * sells them. The candidate and Memberships links keep the board's own labels
- * and follow the same rules as the public links.
+ * The employer's links: their company's jobs, clients (for recruitment
+ * agencies), the candidate database when the board has one, the
+ * company profile, the team, and Memberships when the board sells them.
  */
 function employerNavItems(
   slug: string,
   section: ReturnType<typeof employerSectionOf>,
   publicLinks: ReadonlyMap<string, { label: string }>,
+  isAgency: boolean,
 ): HeaderNavItem[] {
   const params = { slug };
   const talent = publicLinks.get('talent');
@@ -118,6 +119,18 @@ function employerNavItems(
       icon: BriefcaseBusiness,
       current: section === 'jobs',
     },
+    ...(isAgency
+      ? [
+          {
+            id: 'clients',
+            to: '/employers/companies/$slug/clients',
+            params,
+            label: m.employerNav_clientsLabel(),
+            icon: Building2,
+            current: section === 'clients',
+          },
+        ]
+      : []),
     ...(talent
       ? [
           {
@@ -286,9 +299,7 @@ export default function Header({
   // (React's adjust-state-during-render pattern).
   const searchKey = `${search.scope}:${search.query}:${
     search.location?.slug ?? ''
-  }:${search.term?.type ?? ''}:${search.term?.slug ?? ''}:${
-    search.market?.slug ?? ''
-  }`;
+  }:${search.term?.type ?? ''}:${search.term?.slug ?? ''}:${search.market?.slug ?? ''}`;
   const [lastSearchKey, setLastSearchKey] = useState(searchKey);
   if (lastSearchKey !== searchKey) {
     setLastSearchKey(searchKey);
@@ -422,8 +433,9 @@ export default function Header({
       )?.company ??
       (companyWorkspaces.length === 1 ? companyWorkspaces[0]?.company : null))
     : null;
+  const isAgency = activeCompany?.accountType === 'recruitment_agency';
   const navItems: HeaderNavItem[] = activeCompany?.slug
-    ? employerNavItems(activeCompany.slug, employerSection, navById)
+    ? employerNavItems(activeCompany.slug, employerSection, navById, isAgency)
     : visibleNavLinks.map((item) => ({ ...item }));
   const postRemoved = removedNav.has('post');
   const signInLabel = m.siteHeader_signInLabel();

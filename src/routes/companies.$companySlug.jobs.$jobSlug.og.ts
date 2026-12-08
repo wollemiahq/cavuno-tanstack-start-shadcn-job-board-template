@@ -1,9 +1,11 @@
 /** 1200×630 job share card rendered in the Cloudflare Worker via Takumi WASM. */
+import { isConfidentialCompanySlug } from '@cavuno/board/paths';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { APPLY_GATEWAY_QUERY, getBoard } from '../lib/board';
 import { rethrowBoardApiShed } from '../lib/board-api-shed.server';
 import { readBoardContext } from '../lib/board-context-cache';
+import { confidentialCompanyLabel } from '../lib/confidential-label';
 import { buildJobOgHtml } from '../lib/job-og';
 import { loadOgFont, ogFontStack } from '../lib/og-font';
 import { ogNotFoundResponse, ogUnavailableResponse } from '../lib/og-http';
@@ -38,6 +40,19 @@ export const Route = createFileRoute(
           return ogNotFoundResponse();
         }
 
+        if (
+          job.isConfidential === true &&
+          !isConfidentialCompanySlug(params.companySlug)
+        ) {
+          return ogNotFoundResponse();
+        }
+        if (
+          job.isConfidential !== true &&
+          isConfidentialCompanySlug(params.companySlug)
+        ) {
+          return ogNotFoundResponse();
+        }
+
         // Everything after the slug resolved is renderer plumbing (board
         // language, font subset, rendering). Any fault there is a 503 — never
         // an unhandled 500 — because the slug is known to exist.
@@ -63,7 +78,10 @@ async function renderJobOg(job: Job): Promise<Response> {
   // steady state.
   // Nothing below needs the logo, so start it here and await it last.
   // Missing or unreadable logos use the same initials fallback as job cards.
-  const logoSrc = ogImageSrc(job.company?.logoUrl);
+  const isConfidential = job.isConfidential === true;
+  const logoSrc = isConfidential
+    ? Promise.resolve(null)
+    : ogImageSrc(job.company?.logoUrl);
   const [{ language, name }, origin] = await Promise.all([
     readBoardContext(),
     readPublicOrigin(),
@@ -72,7 +90,9 @@ async function renderJobOg(job: Job): Promise<Response> {
 
   // Bound the share-card title without changing the full job-page heading.
   const title = truncateOgTitle(job.title, 80);
-  const company = job.company?.name ?? name;
+  const company = isConfidential
+    ? confidentialCompanyLabel(job.confidentialAgencyName, language)
+    : (job.company?.name ?? name);
   const initials = initialsOf(company) ?? initialsOf(name) ?? '';
   const location = locationLabel(job, language);
   const salary =

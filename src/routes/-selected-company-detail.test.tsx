@@ -69,6 +69,10 @@ const jobs = {
     salaryTimeframe: 'year',
     isFeatured: false,
     isSponsored: false,
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
+    detailCompanySlug: 'acme',
     summary: 'Build useful tools.',
     company: {
       slug: 'acme',

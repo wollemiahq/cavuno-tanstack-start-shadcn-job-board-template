@@ -109,6 +109,11 @@ function EditJobPage() {
             jobForm={board}
             customFields={board.customFields.job}
             nativeApplications={board.features.nativeApplications}
+            company={workspace.membership?.company ?? null}
+            agencyClients={workspace.agencyClients}
+            confidentialPostingPolicy={
+              board.features.confidentialPostingPolicy ?? 'off'
+            }
             mode={{ kind: 'edit', jobId: job.id, status }}
             job={job}
           />

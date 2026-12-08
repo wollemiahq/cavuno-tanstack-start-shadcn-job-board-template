@@ -1,6 +1,11 @@
 import { useCallback } from 'react';
 
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
+import {
+  Link,
+  createFileRoute,
+  getRouteApi,
+  useRouter,
+} from '@tanstack/react-router';
 
 import { useRootSession } from '../components/root-session';
 import { employerReturnTo } from '../lib/employer-return-to';
@@ -19,11 +24,15 @@ import {
 import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
 
+const rootApi = getRouteApi('__root__');
+
 export interface EmployerDashboardSearch {
   add?: boolean;
   verified?: WorkEmailVerificationOutcome;
   /** Where to continue once a new company is approved, such as `/post`. */
   returnTo?: string;
+  /** Pre-select recruitment agency when registering a new organization. */
+  type?: 'agency';
 }
 
 export function validateEmployerDashboardSearch(
@@ -40,15 +49,17 @@ export function validateEmployerDashboardSearch(
   }
   const returnTo = employerReturnTo(searchString(search.returnTo));
   if (returnTo) result.returnTo = returnTo;
+  if (search.type === 'agency') result.type = 'agency';
   return result;
 }
 
 export const Route = createFileRoute('/employers/dashboard')({
   validateSearch: validateEmployerDashboardSearch,
-  loaderDeps: ({ search: { add, verified, returnTo } }) => ({
+  loaderDeps: ({ search: { add, verified, returnTo, type } }) => ({
     add,
     verified,
     returnTo,
+    type,
   }),
   loader: createEmployerDashboardLoader(),
   head: ({ loaderData }) => ({
@@ -67,7 +78,8 @@ export const Route = createFileRoute('/employers/dashboard')({
 
 function EmployerDashboard() {
   const companies = Route.useLoaderData();
-  const { add, verified, returnTo } = Route.useSearch();
+  const { board } = rootApi.useLoaderData();
+  const { add, verified, returnTo, type } = Route.useSearch();
   const router = useRouter();
   const { refreshSession } = useRootSession();
   const consumeVerificationOutcome = useCallback(() => {
@@ -75,18 +87,23 @@ function EmployerDashboard() {
     const search: EmployerDashboardSearch = {};
     if (add) search.add = true;
     if (returnTo) search.returnTo = returnTo;
+    if (type) search.type = type;
     void router.navigate({
       to: '/employers/dashboard',
       search,
       replace: true,
       resetScroll: false,
     });
-  }, [add, returnTo, router]);
+  }, [add, returnTo, router, type]);
   return (
     <EmployerDashboardView
       companies={companies.data}
       add={add}
       verified={verified}
+      initialAccountType={type === 'agency' ? 'recruitment_agency' : 'employer'}
+      recruitmentAgenciesEnabled={
+        board.features.recruitmentAgenciesEnabled === true
+      }
       consumeVerificationOutcome={consumeVerificationOutcome}
       dependencies={{
         searchCompanies,

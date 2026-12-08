@@ -150,6 +150,10 @@ const draftJob = {
   salaryCurrency: null,
   salaryTimeframe: null,
   isFeatured: false,
+  hiringCompany: null,
+  managingCompany: null,
+  isConfidential: false,
+  confidentialDisplayMode: 'anonymous',
   publishedAt: null,
   expiresAt: null,
   createdAt: '2026-07-01T00:00:00.000Z',
@@ -198,6 +202,8 @@ const employerCompany = {
   facebookUrl: null,
   instagramUrl: 'https://www.instagram.com/northstar/',
   logoUrl: null,
+  accountType: 'employer',
+  agencyClientPolicy: null,
 } satisfies CompanyProfileLoaderData['employerCompany'];
 
 const profileLoaderData = {
@@ -1088,7 +1094,9 @@ describe('employer company workspace', () => {
 
     fireEvent.change(
       screen.getByRole('textbox', { name: m.employerCompany_websiteLabel() }),
-      { target: { value: 'www.northstar.io/careers' } },
+      {
+        target: { value: 'www.northstar.io/careers' },
+      },
     );
     fireEvent.click(
       screen.getByRole('button', {
@@ -1129,7 +1137,9 @@ describe('employer company workspace', () => {
 
     fireEvent.change(
       screen.getByRole('textbox', { name: m.employerCompany_websiteLabel() }),
-      { target: { value: 'northstar.io' } },
+      {
+        target: { value: 'northstar.io' },
+      },
     );
     fireEvent.click(
       screen.getByRole('button', {

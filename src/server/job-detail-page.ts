@@ -10,13 +10,19 @@
  * Replaces the route's getJob + getSeoBase pair with a single RPC so client
  * navigation does not grow a second head-only round trip.
  */
-import { jobDetailPath } from '@cavuno/board/paths';
+import {
+  confidentialCompanySlug,
+  isConfidentialCompanySlug,
+  jobDetailPath,
+} from '@cavuno/board/paths';
 import { createJobPostingJsonLd, listingJsonLd } from '@cavuno/board/seo';
+import { notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
 import { APPLY_GATEWAY_QUERY, getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { confidentialCompanyLabel } from '../lib/confidential-label';
 import {
   compactJobPostingJsonLd,
   type JsonObject,
@@ -48,68 +54,128 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      const [job, boardContext, origin, company] = await Promise.all([
+      const skipCompanyLookup =
+        !data.companySlug || isConfidentialCompanySlug(data.companySlug);
+      const [job, boardContext, origin, fetchedCompany] = await Promise.all([
         board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
         readBoardContext(),
         readPublicOrigin(),
-        data.companySlug
-          ? board.companies
-              .retrieve(data.companySlug, undefined, { headers })
-              .catch(() => null)
-          : Promise.resolve(null),
+        skipCompanyLookup
+          ? Promise.resolve(null)
+          : board.companies
+              .retrieve(data.companySlug!, undefined, { headers })
+              .catch(() => null),
       ]);
+      const isConfidential = job.isConfidential === true;
+      if (
+        isConfidential &&
+        data.companySlug &&
+        !isConfidentialCompanySlug(data.companySlug)
+      ) {
+        throw notFound();
+      }
+      const company = isConfidential ? null : fetchedCompany;
       const seo = {
         boardName: boardContext.name,
         language: boardContext.language,
         origin,
       };
 
-      const title = jobTitleAtCompany(
-        boardContext.language,
-        job.title,
-        job.company?.name,
-      );
-      // Meta/OG description is composed copy — not stripped job HTML.
-      // JobPosting JSON-LD still uses the full sanitized description below.
       const localeOpt = isLocale(boardContext.language)
         ? { locale: boardContext.language }
         : undefined;
-      const companyName = job.company?.name?.trim() || null;
-      const description = companyName
-        ? job.remoteOption === 'remote'
-          ? m.jobDetail_metaDescriptionRemote(
+      const confidentialSlug = confidentialCompanySlug(boardContext.language);
+      const displayCompanyName = isConfidential
+        ? confidentialCompanyLabel(
+            job.confidentialAgencyName,
+            boardContext.language,
+          )
+        : job.company?.name?.trim() || null;
+
+      const title = jobTitleAtCompany(
+        boardContext.language,
+        job.title,
+        displayCompanyName,
+      );
+      // Meta/OG description is composed copy — not stripped job HTML.
+      // JobPosting JSON-LD still uses the full sanitized description below.
+      const description = isConfidential
+        ? job.confidentialAgencyName
+          ? job.remoteOption === 'remote'
+            ? m.jobDetail_metaDescriptionConfidentialViaRemote(
+                {
+                  agency: job.confidentialAgencyName,
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+            : m.jobDetail_metaDescriptionConfidentialVia(
+                {
+                  agency: job.confidentialAgencyName,
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+          : job.remoteOption === 'remote'
+            ? m.jobDetail_metaDescriptionConfidentialRemote(
+                {
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+            : m.jobDetail_metaDescriptionConfidential(
+                {
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+        : displayCompanyName
+          ? job.remoteOption === 'remote'
+            ? m.jobDetail_metaDescriptionRemote(
+                {
+                  company: displayCompanyName,
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+            : m.jobDetail_metaDescription(
+                {
+                  company: displayCompanyName,
+                  title: job.title,
+                  boardName: boardContext.name,
+                },
+                localeOpt,
+              )
+          : m.jobDetail_metaDescriptionNoCompany(
               {
-                company: companyName,
                 title: job.title,
                 boardName: boardContext.name,
               },
               localeOpt,
-            )
-          : m.jobDetail_metaDescription(
-              {
-                company: companyName,
-                title: job.title,
-                boardName: boardContext.name,
-              },
-              localeOpt,
-            )
-        : m.jobDetail_metaDescriptionNoCompany(
-            {
-              title: job.title,
-              boardName: boardContext.name,
-            },
-            localeOpt,
-          );
+            );
       // Canonical points at the hosted board (the source of truth for SEO);
       // og:image is the STARTER's own /og route (self-sufficient render).
       // An on-origin links.public uses canonical route words; name the
       // board language's localized URL so the canonical never redirects.
       const canonical = job.links.public
         ? boardLanguageUrl(job.links.public, origin)
-        : null;
+        : isConfidential && job.slug
+          ? boardLanguageUrl(
+              `${origin}${jobDetailPath(confidentialSlug, job.slug)}`,
+              origin,
+            )
+          : null;
+      const ogCompanySlug = isConfidential
+        ? confidentialSlug
+        : job.company?.slug;
       const ogImage =
-        job.company?.slug && job.slug
-          ? `${origin}${jobDetailPath(job.company.slug, job.slug)}/og`
+        ogCompanySlug && job.slug
+          ? `${origin}${jobDetailPath(ogCompanySlug, job.slug)}/og`
           : null;
 
       const head = {
@@ -140,14 +206,14 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
             // there is no canonical URL, and a JobPosting without a real url
             // is a structured-data error. Omit the block, like canonical and
             // og:url above.
-            job.links.public
+            (canonical ?? job.links.public)
               ? createJobPostingJsonLd({
                   job,
                   board: {
                     name: boardContext.name,
                     logoUrl: boardContext.logoUrl,
                   },
-                  shareUrl: canonical ?? job.links.public,
+                  shareUrl: (canonical ?? job.links.public)!,
                 })
               : null,
             ...listingJsonLd({

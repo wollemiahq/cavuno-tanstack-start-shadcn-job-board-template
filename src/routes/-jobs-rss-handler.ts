@@ -1,7 +1,8 @@
-import { jobDetailPath } from '@cavuno/board/paths';
+import { resolveJobDetailPath } from '@cavuno/board/paths';
 import { getRequest } from '@tanstack/react-start/server';
 
 import { getPrimaryBoard } from '@/lib/board';
+import { confidentialCompanyLabel } from '@/lib/confidential-label';
 import { jobEmploymentTypeLabel } from '@/lib/job-employment-type-label';
 import { localizePath } from '@/lib/localized-path';
 import { jobTitleAtCompany } from '@/lib/page-title';
@@ -80,22 +81,29 @@ export function createJobsRssHandler(
         new Date(a.publishedAt ?? 0).getTime(),
     );
     const items = jobs
-      .filter((job) => job.company)
-      .map((job) => {
-        const company = job.company!;
+      .flatMap((job) => {
+        const detailPath = resolveJobDetailPath(job, context.language);
+        if (!detailPath) return [];
+        const isConfidential = job.isConfidential === true;
+        const companyName = isConfidential
+          ? confidentialCompanyLabel(
+              job.confidentialAgencyName,
+              context.language,
+            )
+          : (job.company?.name ?? null);
+        if (!companyName) return [];
         // The feed address itself is a fixed machine URL; the pages it
         // links to use the board language's localized segments.
-        const url = `${origin}${localizePath(
-          jobDetailPath(company.slug, job.slug),
-          { locale: baseLocale },
-        )}`;
+        const url = `${origin}${localizePath(detailPath, {
+          locale: baseLocale,
+        })}`;
         const title = jobTitleAtCompany(
           context.language,
           job.title,
-          company.name,
+          companyName,
         );
         const parts: string[] = [];
-        parts.push(m.rssJobs_companyLine({ name: company.name }, locale));
+        parts.push(m.rssJobs_companyLine({ name: companyName }, locale));
         const typeLabel = jobEmploymentTypeLabel(job, context.language);
         if (typeLabel) {
           parts.push(m.rssJobs_typeLine({ type: typeLabel }, locale));
@@ -108,7 +116,9 @@ export function createJobsRssHandler(
               `      <category>${xmlEscape(category.displayName)}</category>`,
           )
           .join('\n');
-        return `    <item>\n      <title>${xmlEscape(title)}</title>\n      <link>${xmlEscape(url)}</link>\n      <guid isPermaLink="true">${xmlEscape(url)}</guid>\n      <pubDate>${rssDate(job.publishedAt)}</pubDate>\n${description ? `      <description><![CDATA[${description}]]></description>\n` : ''}${categories ? `${categories}\n` : ''}    </item>`;
+        return [
+          `    <item>\n      <title>${xmlEscape(title)}</title>\n      <link>${xmlEscape(url)}</link>\n      <guid isPermaLink="true">${xmlEscape(url)}</guid>\n      <pubDate>${rssDate(job.publishedAt)}</pubDate>\n${description ? `      <description><![CDATA[${description}]]></description>\n` : ''}${categories ? `${categories}\n` : ''}    </item>`,
+        ];
       })
       .join('\n');
     const lastBuildDate = jobs[0]

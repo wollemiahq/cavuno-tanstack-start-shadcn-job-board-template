@@ -37,6 +37,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
+import { confidentialCompanyLabel } from '@/lib/confidential-label';
 
 type ReportReason = 'spam' | 'harassment' | 'misrepresentation' | 'other';
 type MessageActionResult = { readonly ok?: boolean } | void;
@@ -120,8 +121,11 @@ export function ThreadView({
   const unreadStartIndex = conversation.hasUnread
     ? Math.min(lastReadIndex + 1, messages.length - 1)
     : -1;
-  const label = counterparty.companyName
-    ? `${counterparty.displayName} · ${counterparty.companyName}`
+  const resolvedCompanyName = counterparty.isConfidential
+    ? confidentialCompanyLabel(counterparty.confidentialAgencyName)
+    : counterparty.companyName;
+  const label = resolvedCompanyName
+    ? `${counterparty.displayName} · ${resolvedCompanyName}`
     : counterparty.displayName;
   const roleLabel =
     conversation.viewerRole === 'employer'

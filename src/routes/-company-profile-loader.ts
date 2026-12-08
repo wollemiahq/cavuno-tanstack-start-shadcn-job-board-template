@@ -1,4 +1,6 @@
 import { isNotFound } from '@cavuno/board';
+import { isConfidentialCompanySlug } from '@cavuno/board/paths';
+import { notFound } from '@tanstack/react-router';
 
 import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 
@@ -31,6 +33,9 @@ export function createCompanyProfileLoader(
     params: { companySlug: string };
     location: { publicHref: string };
   }) => {
+    if (isConfidentialCompanySlug(params.companySlug)) {
+      throw notFound();
+    }
     try {
       // ONE server fn: company, jobs, salary gate and SEO base resolve in a
       // single parallel batch server-side (see getCompanyProfilePage). The

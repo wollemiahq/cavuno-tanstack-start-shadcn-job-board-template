@@ -43,6 +43,8 @@ const membership = {
     slug: 'acme-ventures',
     website: 'acme.test',
     logoUrl: null,
+    accountType: 'employer',
+    agencyClientPolicy: null,
   },
 } satisfies CompanyMembership;
 

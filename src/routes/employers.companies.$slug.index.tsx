@@ -21,6 +21,7 @@ const rootApi = getRouteApi('__root__');
 
 export const Route = createFileRoute('/employers/companies/$slug/')({
   validateSearch: (search: UrlSearchInput) => parseCompanyJobsSearch(search),
+  loaderDeps: ({ search: { clientCompanyId } }) => ({ clientCompanyId }),
   loader: createCompanyJobsLoader(),
   head: ({ loaderData }) => ({
     meta: [
@@ -66,6 +67,20 @@ function CompanyJobsPage() {
             params: { slug },
             search: ({ joined: _joined, ...rest }) => rest,
             replace: true,
+          }),
+        onClientFilterChange: (slug, clientCompanyId) =>
+          router.navigate({
+            to: '/employers/companies/$slug',
+            params: { slug },
+            search: (prev) => {
+              const next = { ...prev };
+              if (clientCompanyId) {
+                next.clientCompanyId = clientCompanyId;
+              } else {
+                delete next.clientCompanyId;
+              }
+              return next;
+            },
           }),
         toastError: (message) => void toastActionError(message),
         toastSuccess: (message) => void toastActionSuccess(message),

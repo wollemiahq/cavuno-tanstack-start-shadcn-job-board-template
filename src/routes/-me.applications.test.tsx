@@ -47,6 +47,9 @@ const application = {
     slug: 'senior-engineer',
     companySlug: 'acme',
     companyName: 'Acme',
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
   },
 } satisfies Application;
 

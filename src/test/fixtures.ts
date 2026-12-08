@@ -33,6 +33,7 @@ export function makeJobCardVM(overrides: Partial<JobCardVM> = {}): JobCardVM {
     distanceLabel: null,
     summary: 'Own the deploy platform end to end.',
     isFeatured: false,
+    isConfidential: false,
     featuredLabel: 'Featured',
     postedAtLabel: null,
     tags: [],

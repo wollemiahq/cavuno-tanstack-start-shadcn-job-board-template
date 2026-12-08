@@ -45,8 +45,13 @@ export function signInReturnTo(
 }
 
 /** The employer dashboard, carrying where to continue once a company exists. */
-export function employerDashboardHref(returnTo: string | undefined): string {
-  return returnTo
-    ? `${EMPLOYER_DASHBOARD}?${new URLSearchParams({ returnTo })}`
-    : EMPLOYER_DASHBOARD;
+export function employerDashboardHref(
+  returnTo: string | undefined,
+  accountType?: 'agency',
+): string {
+  const params = new URLSearchParams();
+  if (returnTo) params.set('returnTo', returnTo);
+  if (accountType === 'agency') params.set('type', 'agency');
+  const query = params.toString();
+  return query ? `${EMPLOYER_DASHBOARD}?${query}` : EMPLOYER_DASHBOARD;
 }

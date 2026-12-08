@@ -28,6 +28,7 @@ const vm: JobDetailVM = {
   breadcrumbs: [],
   breadcrumbAriaLabel: 'Breadcrumbs',
   title: 'Product designer',
+  isConfidential: false,
   companyName: 'Acme',
   companyLogoUrl: null,
   companyAvatarName: 'Acme',

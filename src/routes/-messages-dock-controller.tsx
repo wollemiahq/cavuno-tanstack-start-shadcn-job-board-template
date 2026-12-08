@@ -184,6 +184,7 @@ export function MessagesDockController({
               initialMessages={thread.messages}
               initialBlockStatus={thread.blockStatus}
               companyHref={
+                !thread.conversation.counterparty.isConfidential &&
                 thread.conversation.counterparty.companySlug
                   ? companyPath(thread.conversation.counterparty.companySlug)
                   : undefined

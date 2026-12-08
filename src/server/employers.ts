@@ -1,7 +1,11 @@
 import {
+  type ClientRequestPreview,
   isBoardApiError,
   isNotFound,
   type AcceptCompanyMemberInviteBody,
+  type AgencyClientAccess,
+  type AgencyClientsListQuery,
+  type AgencyClientsSearchQuery,
   type ConfirmWorkEmailBody,
   type CreateCompanyBody,
   type CreateCompanyMemberInviteBody,
@@ -10,6 +14,7 @@ import {
   type CompanyMemberInvitePreview,
   type EmployerCheckoutBody,
   type EmployerCompanySearchQuery,
+  type RequestAgencyClientsBody,
   type SendWorkEmailBody,
   type TalentListMember,
   type UpdateCompanyMemberRoleBody,
@@ -436,6 +441,39 @@ export const previewCompanyInvite = createServerFn({ method: 'POST' })
   );
 
 /**
+ * The agency request behind a `/employers/client-requests/confirm?token=…`
+ * link, for the client contact who was emailed it
+ * (`board.clientRequests.preview`). No session needed: holding the link is
+ * the proof. `null` when the token matches no request.
+ */
+export const previewClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { token: string }) => input)
+  .middleware([boardAccessMiddleware])
+  .handler(async ({ data, context }): Promise<ClientRequestPreview | null> => {
+    try {
+      return await getBoard().clientRequests.preview(
+        { token: data.token },
+        { headers: context.boardAccessHeaders },
+      );
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  });
+
+/** The client contact confirms or declines (`board.clientRequests.answer`). */
+export const answerClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { token: string; answer: 'confirm' | 'decline' }) => input)
+  .middleware([boardAccessMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().clientRequests.answer(data, {
+        headers: context.boardAccessHeaders,
+      }),
+    ),
+  );
+
+/**
  * Company logo upload — the client posts FormData with a `slug` and a `logo`
  * file, mirroring the candidate avatar flow (`uploadAvatar`). Wraps
  * `board.me.companies.uploadLogo(slug, file)`, which returns the updated
@@ -492,21 +530,74 @@ export const confirmWorkEmail = createServerFn({ method: 'POST' })
   .validator((input: { body: ConfirmWorkEmailBody }) => input)
   .handler(({ data }) => run(() => getBoard().auth.verifyWorkEmail(data.body)));
 
+// ── Agency clients ──────────────────────────────────────────────────────────
+
+export const listAgencyClients = createServerFn({ method: 'GET' })
+  .validator((input: { slug: string; query?: AgencyClientsListQuery }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    gatedRead(context, () =>
+      getBoard().me.companies.clients.list(data.slug, data.query, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const searchAgencyClients = createServerFn({ method: 'GET' })
+  .validator(
+    (input: { slug: string; query: AgencyClientsSearchQuery }) => input,
+  )
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().me.companies.clients.search(data.slug, data.query, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const requestAgencyClients = createServerFn({ method: 'POST' })
+  .validator((input: { slug: string; body: RequestAgencyClientsBody }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard().me.companies.clients.request(data.slug, data.body, {
+        headers: authedHeaders(context),
+      }),
+    ),
+  );
+
+export const cancelAgencyClientRequest = createServerFn({ method: 'POST' })
+  .validator((input: { slug: string; accessId: string }) => input)
+  .middleware([verifiedBoardUserMiddleware])
+  .handler(({ data, context }) =>
+    run(() =>
+      getBoard()
+        .me.companies.clients.cancelRequest(data.slug, data.accessId, {
+          headers: authedHeaders(context),
+        })
+        .then(() => null),
+    ),
+  );
+
 // ── Jobs ────────────────────────────────────────────────────────────────────
 
 /** The company-management page payload: the membership (company header +
- * edit-form prefill), the company's jobs (all statuses), and its reusable
- * billing options. */
+ * edit-form prefill), the company's jobs (all statuses), its reusable
+ * billing options, and (for approved recruitment agencies) authorized clients. */
 export const getCompanyWorkspace = createServerFn({ method: 'GET' })
-  .validator((input: { slug: string }) => input)
+  .validator((input: { slug: string; clientCompanyId?: string }) => input)
   .middleware([verifiedBoardUserMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async () => {
       const headers = authedHeaders(context);
       const board = getBoard();
+      const jobsQuery = data.clientCompanyId
+        ? { clientCompanyId: data.clientCompanyId }
+        : undefined;
       const [memberships, jobs, billingOptions, plans] = await Promise.all([
         board.me.companies.list({ headers }),
-        board.me.companies.jobs.list(data.slug, undefined, { headers }),
+        board.me.companies.jobs.list(data.slug, jobsQuery, { headers }),
         board.me.companies.billingOptions.list(data.slug, { headers }),
         // The public job-posting plans (the `billing.type: 'new'` checkout
         // options). Resilient: null if the catalog read fails, so the page
@@ -519,6 +610,13 @@ export const getCompanyWorkspace = createServerFn({ method: 'GET' })
       ]);
       const membership =
         memberships.data.find((m) => m.company.slug === data.slug) ?? null;
+      const isAgency = membership?.company.accountType === 'recruitment_agency';
+      const agencyClients: AgencyClientAccess[] = isAgency
+        ? await board.me.companies.clients
+            .list(data.slug, undefined, { headers })
+            .then((result) => result.data)
+            .catch(() => [])
+        : [];
       return {
         slug: data.slug,
         membership,
@@ -528,6 +626,7 @@ export const getCompanyWorkspace = createServerFn({ method: 'GET' })
         // A failed read is not a board without plans: only this one is
         // worth retrying.
         plansUnavailable: plans === null,
+        agencyClients,
       };
     }),
   );
@@ -826,7 +925,9 @@ export const updateTalentList = createServerFn({ method: 'POST' })
         data.slug,
         data.listId,
         body,
-        { headers: authedHeaders(context) },
+        {
+          headers: authedHeaders(context),
+        },
       );
     }),
   );

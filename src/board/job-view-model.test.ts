@@ -40,6 +40,10 @@ const baseJob: PublicJobCard = {
   salaryTimeframe: 'year',
   isFeatured: true,
   isSponsored: false,
+  isConfidential: false,
+  confidentialDisplayMode: 'anonymous',
+  confidentialAgencyName: null,
+  detailCompanySlug: 'acme-co',
   company: {
     slug: 'acme-co',
     name: 'Acme Co',
@@ -189,6 +193,48 @@ describe('toJobCardVM', () => {
     expect(noCompany.detailHref).toBeNull();
     expect(noCompany.companyAvatarName).toBe('Senior Engineer');
   });
+
+  it('masks confidential jobs and routes to the localized confidential slug', () => {
+    const anonymous = toJobCardVM(
+      {
+        ...baseJob,
+        company: null,
+        isConfidential: true,
+        confidentialDisplayMode: 'anonymous',
+        confidentialAgencyName: null,
+        detailCompanySlug: 'confidential',
+      },
+      'en',
+    );
+    expect(anonymous.isConfidential).toBe(true);
+    expect(anonymous.companySlug).toBe('confidential');
+    expect(anonymous.detailHref).toBe(
+      '/companies/confidential/jobs/senior-engineer',
+    );
+    expect(anonymous.companyName).toBe(
+      m.jobCard_confidential({}, localeOpt('en')),
+    );
+    expect(anonymous.companyLogoUrl).toBeNull();
+
+    const viaAgency = toJobCardVM(
+      {
+        ...baseJob,
+        company: null,
+        isConfidential: true,
+        confidentialDisplayMode: 'via_agency',
+        confidentialAgencyName: 'JobElephant',
+        detailCompanySlug: 'confidential',
+      },
+      'de',
+    );
+    expect(viaAgency.companySlug).toBe('vertraulich');
+    expect(viaAgency.detailHref).toBe(
+      '/companies/vertraulich/jobs/senior-engineer',
+    );
+    expect(viaAgency.companyName).toBe(
+      m.jobCard_confidentialVia({ agency: 'JobElephant' }, localeOpt('de')),
+    );
+  });
 });
 
 describe('toSavedJobCardVM', () => {
@@ -215,6 +261,10 @@ describe('toSavedJobCardVM', () => {
     salaryTimeframe: null,
     isFeatured: false,
     isSponsored: false,
+    isConfidential: false,
+    confidentialDisplayMode: 'anonymous',
+    confidentialAgencyName: null,
+    detailCompanySlug: 'acme-co',
     summary: null,
     company: {
       slug: 'acme-co',

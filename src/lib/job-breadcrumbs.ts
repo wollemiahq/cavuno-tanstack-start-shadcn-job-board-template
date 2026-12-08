@@ -44,10 +44,12 @@ export function jobBreadcrumbItems(
     });
   }
 
-  const companyName = job.company?.name?.trim();
-  const companySlug = job.company?.slug?.trim();
-  if (companyName && companySlug) {
-    items.push({ name: companyName, href: companyPath(companySlug) });
+  if (job.isConfidential !== true) {
+    const companyName = job.company?.name?.trim();
+    const companySlug = job.company?.slug?.trim();
+    if (companyName && companySlug) {
+      items.push({ name: companyName, href: companyPath(companySlug) });
+    }
   }
 
   items.push({ name: job.title });
