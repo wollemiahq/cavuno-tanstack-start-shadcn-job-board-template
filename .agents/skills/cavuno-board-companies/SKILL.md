@@ -83,11 +83,11 @@ payment-processing state rather than an unpaid draft: in the job list, label it
 When `board.context().features.recruitmentAgenciesEnabled` is `true`, an
 employer user can register a recruitment agency via
 `board.me.companies.create({ name, website, accountType: 'recruitment_agency' })`.
-Check `membership.company.accountType === 'recruitment_agency'` and
-`membership.company.agencyApprovalStatus` (`'pending' | 'approved' | 'rejected'`)
-before entering the posting workspace.
+Check `membership.company.accountType === 'recruitment_agency'` before
+entering the posting workspace. The agency's membership follows the board's
+employer approval setting like any other company membership.
 
-Approved agencies manage client authorizations via `board.me.companies.clients.*`:
+Agencies manage client authorizations via `board.me.companies.clients.*`:
 
 ```ts snippet
 const { data: clients } = await board.me.companies.clients.list('acme-agency', {
@@ -95,17 +95,19 @@ const { data: clients } = await board.me.companies.clients.list('acme-agency', {
 });
 const { data: candidates } = await board.me.companies.clients.search(
   'acme-agency',
-  { q: 'foundation' },
-);
+  { q: 'foundation' });
 const { publicUrl } = await board.me.companies.clients.uploadLogo(
   'acme-agency',
-  file,
-);
+  file);
+// One client per request, with a note for the board or a contact at the client.
 await board.me.companies.clients.request('acme-agency', {
   clientCompanyIds: [candidates[0].id],
-  newClients: [{ name: 'New Client Org', website: 'https://client.org', logoUrl: publicUrl }],
+  note: 'We run their engineering hiring.',
 });
 ```
+
+Agencies allowed to post for any client may request several clients at once,
+including new ones: `newClients: [{ name, website, logoUrl: publicUrl }]`.
 
 When creating or editing a job from an agency workspace, pass `hiringCompanyId`
 (or `newHiringCompany` when `agencyClientPolicy === 'any_client'`) and optionally
@@ -226,8 +228,7 @@ overview.bySeniority[0]?.diffPercent;
 const category = await board.companies.salaries.category(
   'acme',
   'software-engineer',
-  { locale: 'de' },
-);
+  { locale: 'de' });
 category.categorySourceSlug;
 category.categoryCanonicalSlug;
 ```
