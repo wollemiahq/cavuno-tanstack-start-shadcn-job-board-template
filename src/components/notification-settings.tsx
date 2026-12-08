@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-import { useRouter } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 
 import { m } from '../paraglide/messages';
 import { updateNotificationPreference } from '../server/settings';
@@ -94,24 +94,56 @@ export function NotificationSettings({
   preferences,
   role = 'candidate',
   recommendedJobEmailsEnabled = true,
+  jobAlertsEnabled = true,
   updatePreference = updateNotificationPreference,
 }: {
   preferences: StarterNotificationPreference[];
   /** The signed-in account's role; employers get no job-seeker channels. */
   role?: BoardUser['role'];
   recommendedJobEmailsEnabled?: boolean;
+  /** The board has job alerts on: a job seeker gets a row to manage them. */
+  jobAlertsEnabled?: boolean;
   updatePreference?: (options: {
     data: StarterUpdateNotificationPreferenceBody;
   }) => ReturnType<typeof updateNotificationPreference>;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
+  const isCandidate = role !== 'employer';
   // A channel the Board API adds later has no label here yet: skip it
-  // rather than fail the page.
+  // rather than fail the page. Job matches show only to job seekers on a
+  // board that has them on.
   const visiblePreferences = preferences.filter(
     (pref) =>
       isKnownChannel(pref.channel) &&
-      !(role === 'employer' && pref.channel === 'recommendedJobEmails'),
+      !(
+        pref.channel === 'recommendedJobEmails' &&
+        !(isCandidate && recommendedJobEmailsEnabled)
+      ),
+  );
+  // Job alerts are turned off one by one on the alerts page, so their row
+  // links there instead of a switch. It follows Job matches, or ends the
+  // list when that row is hidden.
+  const jobAlertsRow =
+    isCandidate && jobAlertsEnabled ? (
+      <li
+        key="jobAlerts"
+        id="job-alerts"
+        className="flex items-center justify-between gap-4 py-3"
+      >
+        <div>
+          <p className="font-medium">{m.accountShell_jobAlertsNav()}</p>
+          <Link
+            to="/me/alerts"
+            className="text-muted-foreground hover:text-foreground text-sm underline"
+          >
+            {m.notificationSettings_jobAlertsLink()}
+          </Link>
+        </div>
+      </li>
+    ) : null;
+  const hasJobMatches = visiblePreferences.some(
+    (pref) => pref.channel === 'recommendedJobEmails',
   );
 
   return (
@@ -119,13 +151,8 @@ export function NotificationSettings({
       <ul className="divide-border divide-y" data-test="notification-settings">
         {visiblePreferences.map((pref) => {
           const label = channelLabel(pref.channel, role);
-          const recommendationPaused =
-            pref.channel === 'recommendedJobEmails' &&
-            !recommendedJobEmailsEnabled;
-          const disabled =
-            pending === pref.channel ||
-            (recommendationPaused && !pref.subscribed);
-          return (
+          const disabled = pending === pref.channel;
+          return [
             <li
               key={pref.channel}
               id={
@@ -136,14 +163,7 @@ export function NotificationSettings({
               className="flex items-center justify-between gap-4 py-3"
             >
               <div>
-                <p className="flex items-center gap-2 font-medium">
-                  <span>{label.title()}</span>
-                  {recommendationPaused ? (
-                    <span className="text-muted-foreground text-xs">
-                      {m.alertManager_pausedBadge()}
-                    </span>
-                  ) : null}
-                </p>
+                <p className="font-medium">{label.title()}</p>
                 <p className="text-muted-foreground text-sm">
                   {label.description()}
                 </p>
@@ -154,7 +174,6 @@ export function NotificationSettings({
                 checked={pref.subscribed}
                 disabled={disabled}
                 onCheckedChange={async (isSelected) => {
-                  if (recommendationPaused && !pref.subscribed) return;
                   setPending(pref.channel);
                   try {
                     await updatePreference({
@@ -173,9 +192,11 @@ export function NotificationSettings({
                   setPending(null);
                 }}
               />
-            </li>
-          );
+            </li>,
+            pref.channel === 'recommendedJobEmails' ? jobAlertsRow : null,
+          ];
         })}
+        {hasJobMatches ? null : jobAlertsRow}
       </ul>
     </div>
   );

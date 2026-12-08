@@ -44,13 +44,13 @@ import {
 
 import { CandidateShell } from '@/components/candidate-shell';
 import { Page, PageContent } from '@/components/layout/page';
+import { useRootSession } from '@/components/root-session';
 import { Text } from '@/components/text';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -246,6 +246,7 @@ const CHANNEL_NAMES = {
 export function SettingsPageView({
   data,
   jobRecommendationsEnabled = true,
+  jobAlertsEnabled = true,
   dependencies = settingsRouteDependencies,
 }: {
   data:
@@ -265,6 +266,7 @@ export function SettingsPageView({
         seo: { boardName: string };
       };
   jobRecommendationsEnabled?: boolean;
+  jobAlertsEnabled?: boolean;
   dependencies?: SettingsRouteDependencies;
 }) {
   if (data.mode === 'unsubscribe') {
@@ -290,6 +292,7 @@ export function SettingsPageView({
       assistants={data.assistants}
       boardName={data.seo.boardName}
       jobRecommendationsEnabled={jobRecommendationsEnabled}
+      jobAlertsEnabled={jobAlertsEnabled}
       dependencies={dependencies}
     />
   );
@@ -298,7 +301,8 @@ export function SettingsPageView({
 /**
  * The card every email-link state of the page shows: a title saying what
  * it is about, one line, the action if there is one, and the way to the
- * rest of the person's email settings (signing in reaches them).
+ * rest of the person's email settings: straight there when they are signed
+ * in, through sign-in when not.
  */
 function EmailLinkCard({
   title,
@@ -311,6 +315,8 @@ function EmailLinkCard({
   role?: 'alert' | 'status';
   children?: ReactNode;
 }) {
+  const { user } = useRootSession();
+  const secondaryAction = cn(buttonVariants({ variant: 'outline' }), 'w-full');
   return (
     <Page width="narrow">
       <PageContent>
@@ -324,23 +330,22 @@ function EmailLinkCard({
               </CardTitle>
               <CardDescription>{body}</CardDescription>
             </CardHeader>
-            {children ? (
-              <CardContent className="space-y-3">{children}</CardContent>
-            ) : null}
-            <CardFooter className="border-t">
-              <Link
-                to="/auth/sign-in"
-                search={candidateAuthSearch('/settings')}
-                // Flush with the card's text, which the link variant's
-                // padding would indent.
-                className={cn(
-                  buttonVariants({ variant: 'link', size: 'sm' }),
-                  'px-0',
-                )}
-              >
-                {m.settings_allEmailSettingsLink()}
-              </Link>
-            </CardFooter>
+            <CardContent className="space-y-3">
+              {children}
+              {user ? (
+                <Link to="/settings" className={secondaryAction}>
+                  {m.settings_manageEmailSettingsLink()}
+                </Link>
+              ) : (
+                <Link
+                  to="/auth/sign-in"
+                  search={candidateAuthSearch('/settings')}
+                  className={secondaryAction}
+                >
+                  {m.settings_allEmailSettingsLink()}
+                </Link>
+              )}
+            </CardContent>
           </Card>
         </div>
       </PageContent>
@@ -410,7 +415,7 @@ function UnsubscribeLinkPage({
   }
   return (
     <EmailLinkCard
-      title={m.settings_unsubscribeTitle({ channel: channelName, board })}
+      title={m.settings_unsubscribeTitle({ channel: channelName })}
       body={m.settings_unsubscribeBody({ channel: channelName, board })}
     >
       <Button
@@ -440,6 +445,7 @@ function SignedInSettings({
   assistants,
   boardName,
   jobRecommendationsEnabled,
+  jobAlertsEnabled,
   dependencies,
 }: {
   preferences: Parameters<typeof NotificationSettings>[0]['preferences'];
@@ -448,6 +454,7 @@ function SignedInSettings({
   assistants: Assistant[];
   boardName: string;
   jobRecommendationsEnabled: boolean;
+  jobAlertsEnabled: boolean;
   dependencies: SettingsRouteDependencies;
 }) {
   return (
@@ -458,20 +465,28 @@ function SignedInSettings({
             {m.settings_title()}
           </Text>
         </header>
-        <section className="space-y-3">
-          <h2 className="font-heading text-base font-medium">
-            {m.settings_emailNotificationsText()}
-          </h2>
-          <NotificationSettings
-            preferences={preferences}
-            role={account.role}
-            recommendedJobEmailsEnabled={jobRecommendationsEnabled}
-            updatePreference={dependencies.updateNotificationPreference}
-          />
-          {MARKETING_CONSENT.notificationPreferences ? (
-            <MarketingConsentSettings consent={consent} />
-          ) : null}
-        </section>
+        <Card data-test="settings-notifications-card">
+          <CardHeader>
+            <CardTitle>
+              <h2>{m.settings_emailNotificationsText()}</h2>
+            </CardTitle>
+            <CardDescription>
+              {m.settings_emailNotificationsDescription()}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NotificationSettings
+              preferences={preferences}
+              role={account.role}
+              recommendedJobEmailsEnabled={jobRecommendationsEnabled}
+              jobAlertsEnabled={jobAlertsEnabled}
+              updatePreference={dependencies.updateNotificationPreference}
+            />
+            {MARKETING_CONSENT.notificationPreferences ? (
+              <MarketingConsentSettings consent={consent} />
+            ) : null}
+          </CardContent>
+        </Card>
         <SettingsEmailCard
           currentEmail={account.email}
           requestChange={dependencies.requestEmailChange}

@@ -60,6 +60,7 @@ function SettingsPage() {
       jobRecommendationsEnabled={
         board.features.jobRecommendationsEnabled ?? true
       }
+      jobAlertsEnabled={board.features.jobAlerts}
     />
   );
 }
