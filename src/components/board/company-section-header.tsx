@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 
 import { m } from '../../paraglide/messages';
 
+import { COMPANY_JOBS_PREVIEW_COUNT } from '@/board/company-jobs-preview';
 import { CompanyAvatar } from '@/components/board/company-avatar';
 import { Container } from '@/components/layout/container';
 import { PageLayout } from '@/components/layout/page-layout';
@@ -68,9 +69,9 @@ function TabInner({
 
 /**
  * The section tab row — real crawlable anchors, active state derived from the
- * caller's `active` prop (the current route), the Jobs tab carrying the honest
- * company job count, and the Salaries tab present ONLY when the company has
- * salary data (`hasSalaries`).
+ * caller's `active` prop (the current route), the Jobs tab shown only when the
+ * company has more jobs than the overview previews (or is active), and the
+ * Salaries tab present ONLY when the company has salary data (`hasSalaries`).
  */
 function CompanyTabs({
   active,
@@ -83,6 +84,9 @@ function CompanyTabs({
   jobCount: number;
   hasSalaries: boolean;
 }) {
+  const showJobsTab =
+    active === 'jobs' || jobCount > COMPANY_JOBS_PREVIEW_COUNT;
+
   return (
     <nav
       aria-label={m.companyTabs_navLabel()}
@@ -106,24 +110,26 @@ function CompanyTabs({
         </Link>
       )}
 
-      {active === 'jobs' ? (
-        <span aria-current="page" className={cn(tabBase, tabActive)}>
-          <TabInner label={m.companyTabs_jobs()} count={jobCount} active />
-        </span>
-      ) : (
-        <Link
-          to="/companies/$companySlug/jobs"
-          params={{ companySlug }}
-          activeOptions={{ exact: true }}
-          className={cn(tabBase, tabInactive)}
-        >
-          <TabInner
-            label={m.companyTabs_jobs()}
-            count={jobCount}
-            active={false}
-          />
-        </Link>
-      )}
+      {showJobsTab ? (
+        active === 'jobs' ? (
+          <span aria-current="page" className={cn(tabBase, tabActive)}>
+            <TabInner label={m.companyTabs_jobs()} count={jobCount} active />
+          </span>
+        ) : (
+          <Link
+            to="/companies/$companySlug/jobs"
+            params={{ companySlug }}
+            activeOptions={{ exact: true }}
+            className={cn(tabBase, tabInactive)}
+          >
+            <TabInner
+              label={m.companyTabs_jobs()}
+              count={jobCount}
+              active={false}
+            />
+          </Link>
+        )
+      ) : null}
 
       {hasSalaries ? (
         active === 'salaries' ? (

@@ -216,13 +216,14 @@ function memoizingBoardView(board: BoardSdk): BoardSdk {
   };
 }
 
-/** 200 XML body with browser Cache-Control and the gateway edge-cache opt-in. */
+/** 200 XML body with browser Cache-Control, edge-cache opt-in, and noindex. */
 export function sitemapXmlResponse(xml: string): Response {
   return new Response(xml, {
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': SITEMAP_RESPONSE_CACHE_CONTROL,
       'Cloudflare-CDN-Cache-Control': SITEMAP_EDGE_CACHE_CONTROL,
+      'X-Robots-Tag': 'noindex',
     },
   });
 }

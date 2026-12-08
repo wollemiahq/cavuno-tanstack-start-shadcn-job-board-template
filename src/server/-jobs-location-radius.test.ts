@@ -1,3 +1,4 @@
+import { MIN_JOBS_PER_INDEXED_PAGE } from '@cavuno/board/sitemap';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { localizePath } from '@/lib/localized-path';
@@ -39,6 +40,9 @@ vi.mock('../lib/public-origin', () => ({
 vi.mock('../lib/data-source.server', () => ({
   getDataSource: () => 'board',
 }));
+vi.mock('./salary-link-verdicts', () => ({
+  indexableSalaryTitleSlug: async () => null,
+}));
 vi.mock('./board-access', () => ({
   gatedRead: <TResult>(
     _context: Record<string, never>,
@@ -58,9 +62,11 @@ vi.mock('../lib/board', () => ({
 
 import { placesTreeCache } from '../lib/places-tree-cache';
 import {
+  getJobsCategoryPage,
   getJobsLocationCategoryPage,
   getJobsLocationPage,
   getJobsLocationSkillPage,
+  getJobsSkillPage,
 } from './jobs-listing-pages';
 import {
   combinationInPlaceCountCache,
@@ -128,9 +134,9 @@ beforeEach(() => {
   placeRadiusGeoCache.clear();
   combinationInPlaceCountCache.clear();
   placesTreeCache.clear();
-  // The place directory: the fixture place has jobs of its own.
+  // The place directory: the fixture place meets the indexing floor.
   mocks.tree.mockResolvedValue({
-    data: [{ slug: 'fixture-place', jobCount: 3 }],
+    data: [{ slug: 'fixture-place', jobCount: MIN_JOBS_PER_INDEXED_PAGE }],
   });
   mocks.list.mockResolvedValue(emptyList);
   mocks.search.mockResolvedValue({ ...emptyList, object: 'search_result' });
@@ -336,11 +342,30 @@ describe('location listing search distance', () => {
     expect(robots(skill.head)?.content).toBe('noindex, follow');
   });
 
-  it('keeps a combination with jobs of its own in the place indexable', async () => {
+  it('noindexes a combination below the indexing floor and indexes it at the floor', async () => {
     mocks.resolve.mockResolvedValue(resolution('city', 'US'));
     mocks.list.mockImplementation(async (query: { limit?: number }) => ({
       ...emptyList,
-      count: query.limit === 1 ? 2 : 8,
+      count: query.limit === 1 ? MIN_JOBS_PER_INDEXED_PAGE - 1 : 8,
+    }));
+
+    const thinCategory = await getJobsLocationCategoryPage({
+      data: { ...page, categorySlug: 'nursing' },
+    });
+    const thinSkill = await getJobsLocationSkillPage({
+      data: { ...page, skillSlug: 'react' },
+    });
+
+    if (thinCategory.kind !== 'ok' || thinSkill.kind !== 'ok') {
+      throw new Error('expected listings');
+    }
+    expect(robots(thinCategory.head)?.content).toBe('noindex, follow');
+    expect(robots(thinSkill.head)?.content).toBe('noindex, follow');
+
+    combinationInPlaceCountCache.clear();
+    mocks.list.mockImplementation(async (query: { limit?: number }) => ({
+      ...emptyList,
+      count: query.limit === 1 ? MIN_JOBS_PER_INDEXED_PAGE : 8,
     }));
 
     const category = await getJobsLocationCategoryPage({
@@ -355,6 +380,84 @@ describe('location listing search distance', () => {
     }
     expect(robots(category.head)).toBeUndefined();
     expect(robots(skill.head)).toBeUndefined();
+  });
+
+  it('noindexes thin region combinations below the indexing floor', async () => {
+    mocks.resolve.mockResolvedValue(resolution('region', 'NL'));
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: MIN_JOBS_PER_INDEXED_PAGE - 1,
+    });
+
+    const thinSkill = await getJobsLocationSkillPage({
+      data: { ...page, skillSlug: 'nist-csf-2-dot-0' },
+    });
+    if (thinSkill.kind !== 'ok') throw new Error('expected listing');
+    expect(robots(thinSkill.head)?.content).toBe('noindex, follow');
+
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: MIN_JOBS_PER_INDEXED_PAGE,
+    });
+    const fullSkill = await getJobsLocationSkillPage({
+      data: { ...page, skillSlug: 'llm-evaluation' },
+    });
+    if (fullSkill.kind !== 'ok') throw new Error('expected listing');
+    expect(robots(fullSkill.head)).toBeUndefined();
+  });
+
+  it('noindexes category and skill pages below the indexing floor on plain views only', async () => {
+    mocks.resolve.mockResolvedValue({
+      ...resolution('city', 'NL'),
+      type: 'skill',
+      displayName: 'NIST CSF 2.0',
+    });
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: MIN_JOBS_PER_INDEXED_PAGE - 1,
+    });
+
+    const thinSkill = await getJobsSkillPage({
+      data: { skillSlug: 'nist-csf-2-dot-0', offset: 0, limit: 24 },
+    });
+    if (thinSkill.kind !== 'ok') throw new Error('expected skill listing');
+    expect(robots(thinSkill.head)?.content).toBe('noindex, follow');
+
+    // Filtered views canonicalize to the plain URL and do not emit noindex.
+    const filteredSkill = await getJobsSkillPage({
+      data: {
+        skillSlug: 'nist-csf-2-dot-0',
+        employmentType: 'full_time',
+        offset: 0,
+        limit: 24,
+      },
+    });
+    if (filteredSkill.kind !== 'ok') throw new Error('expected skill listing');
+    expect(robots(filteredSkill.head)).toBeUndefined();
+
+    const thinCategory = await getJobsCategoryPage({
+      data: { categorySlug: 'ai-policy', offset: 0, limit: 24 },
+    });
+    if (thinCategory.kind !== 'ok')
+      throw new Error('expected category listing');
+    expect(robots(thinCategory.head)?.content).toBe('noindex, follow');
+
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: MIN_JOBS_PER_INDEXED_PAGE,
+    });
+    const fullSkill = await getJobsSkillPage({
+      data: { skillSlug: 'python', offset: 0, limit: 24 },
+    });
+    if (fullSkill.kind !== 'ok') throw new Error('expected skill listing');
+    expect(robots(fullSkill.head)).toBeUndefined();
+
+    const fullCategory = await getJobsCategoryPage({
+      data: { categorySlug: 'ai-engineer', offset: 0, limit: 24 },
+    });
+    if (fullCategory.kind !== 'ok')
+      throw new Error('expected category listing');
+    expect(robots(fullCategory.head)).toBeUndefined();
   });
 
   it('lists a suggested place within its own default distance, noindexed below 5 on-site or hybrid jobs', async () => {
@@ -629,6 +732,7 @@ describe('combination canonical from the API', () => {
     mocks.resolve.mockResolvedValue(resolution('country', 'NL'));
     mocks.list.mockResolvedValue({
       ...emptyList,
+      count: MIN_JOBS_PER_INDEXED_PAGE,
       canonicalPath: '/jobs/ai-engineer',
     });
 
