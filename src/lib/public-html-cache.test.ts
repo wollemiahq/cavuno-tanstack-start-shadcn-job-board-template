@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Compile two non-base locales whose tags the old shape regex missed, plus
 // the two with localized URL segments.
@@ -37,7 +37,14 @@ import {
 
 const originalCaches = globalThis.caches;
 
+// Vitest runs in dev mode, where the cache is off; these cases test the
+// built Worker.
+beforeEach(() => {
+  vi.stubEnv('DEV', false);
+});
+
 afterEach(() => {
+  vi.unstubAllEnvs();
   Object.defineProperty(globalThis, 'caches', {
     configurable: true,
     value: originalCaches,
@@ -338,5 +345,30 @@ describe('a runtime that REFUSES the default cache', () => {
 
     expect(afterFirst).toBeGreaterThan(0);
     expect(reads).toBe(afterFirst);
+  });
+});
+
+describe('dev mode (local dev and the AI builder preview)', () => {
+  it('never reads or writes the cache, so an edit shows on the next load', async () => {
+    vi.stubEnv('DEV', true);
+    resetEdgeCacheRefusalForTest();
+    const match = vi.fn();
+    const put = vi.fn();
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: { default: { match, put } },
+    });
+    const request = new Request('https://board.test/');
+    const response = withPublicHtmlCacheHeaders(
+      request,
+      new Response('<html></html>', {
+        headers: { 'content-type': 'text/html' },
+      }),
+    );
+
+    expect(await readPublicHtmlCache(request)).toBeUndefined();
+    await writePublicHtmlCache(request, response);
+    expect(match).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 });

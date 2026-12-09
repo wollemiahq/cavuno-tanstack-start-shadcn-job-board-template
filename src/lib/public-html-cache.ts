@@ -188,7 +188,9 @@ export function withPublicHtmlCacheHeaders(
 let edgeCacheRefused = false;
 
 function defaultEdgeCache(): Cache | undefined {
-  if (edgeCacheRefused) return undefined;
+  // Dev (local and the AI builder preview) re-renders on every edit; a cached
+  // document would pair old HTML with new client modules.
+  if (import.meta.env.DEV || edgeCacheRefused) return undefined;
   try {
     // SAFETY: Cloudflare Workers expose `globalThis.caches.default`; optional
     // access preserves non-Worker environments where the binding is absent.
