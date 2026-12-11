@@ -119,6 +119,7 @@ describe('public and session shells', () => {
   it('public document exposes only public fields without viewer reads', async () => {
     expect(await getRootShellData()).toEqual({
       origin: 'https://fixture.example',
+      publicOrigin: 'https://fixture.example',
       publishableKey: 'pk_fixture',
       board: {
         name: 'Fixture board',
@@ -137,6 +138,22 @@ describe('public and session shells', () => {
     expect(mocks.contact).not.toHaveBeenCalled();
     expect(mocks.productsFallback).not.toHaveBeenCalled();
     expect(mocks.tipFallback).not.toHaveBeenCalled();
+  });
+  it('publicOrigin prefers seo.canonicalBase and falls back to the request origin', async () => {
+    mocks.seo.mockResolvedValue({
+      canonicalBase: 'https://careers.example.com/',
+      googleSiteVerification: null,
+    });
+    expect(await getRootShellData()).toMatchObject({
+      origin: 'https://fixture.example',
+      publicOrigin: 'https://careers.example.com',
+    });
+
+    mocks.seo.mockRejectedValue(new Error('seo unavailable'));
+    expect(await getRootShellData()).toMatchObject({
+      origin: 'https://fixture.example',
+      publicOrigin: 'https://fixture.example',
+    });
   });
   it('a context without the Products and Tip flags falls back to one read each', async () => {
     mocks.boardContext.mockResolvedValue({

@@ -35,6 +35,7 @@ export const ROUTE_TEMPLATES = [
   '/matches',
   '/memberships',
   '/messages',
+  '/og',
   '/password',
   '/post',
   '/pricing',
