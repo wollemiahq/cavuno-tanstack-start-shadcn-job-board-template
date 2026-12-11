@@ -193,7 +193,13 @@ export const getProductPage = createServerFn({ method: 'GET' })
             { property: 'og:description', content: description },
             { property: 'og:url', content: canonical },
             { property: 'og:type', content: 'product' },
-            ...(image ? [{ property: 'og:image', content: image }] : []),
+            ...(image
+              ? [
+                  { property: 'og:image', content: image },
+                  { name: 'twitter:card', content: 'summary_large_image' },
+                  { name: 'twitter:image', content: image },
+                ]
+              : []),
             // Unlisted products are link-only: keep them out of indexes.
             ...(product.isListed
               ? []

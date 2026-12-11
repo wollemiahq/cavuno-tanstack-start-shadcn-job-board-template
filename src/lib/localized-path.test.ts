@@ -152,6 +152,7 @@ describe('localized URL segments', () => {
       '/p/jane',
       '/embed/jobs',
       '/apply',
+      '/og',
       '/jobs/rss.xml',
       '/blog/rss.xml',
       '/blog/og/my-post.json',

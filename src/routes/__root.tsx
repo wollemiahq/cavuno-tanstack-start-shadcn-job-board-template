@@ -243,12 +243,22 @@ export const Route = createRootRoute({
       board?.logoUrl,
       loaderData?.origin,
     );
+    const defaultOgImage = loaderData?.publicOrigin
+      ? `${loaderData.publicOrigin}/og`
+      : null;
     return {
       meta: [
         { charSet: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { title: board?.name ?? m.rootFallback_title() },
         { name: 'theme-color', content: themeTokens.light['--background'] },
+        ...(defaultOgImage
+          ? [
+              { property: 'og:image', content: defaultOgImage },
+              { name: 'twitter:card', content: 'summary_large_image' },
+              { name: 'twitter:image', content: defaultOgImage },
+            ]
+          : []),
         ...(gsc ? [gsc] : []),
       ],
       links: [

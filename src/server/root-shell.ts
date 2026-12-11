@@ -17,6 +17,7 @@ import {
   isDemoBoardPrivate,
 } from '../lib/data-source.server';
 import { getServerEnv } from '../lib/env';
+import { normalizeOrigin } from '../lib/public-origin-core';
 import { resolveSubscriptionEntryVisible } from '../lib/subscription-entry';
 import { EMPTY_GRANT } from '../lib/talent-access-empty';
 import { getContactForRoot } from './contact';
@@ -65,6 +66,7 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
         // seo() 503s when the pk_ has no registered public origin (local
         // unpublished API). Ads.txt / IndexNow / GSC must not 500 the shell.
         getBoardSeo().catch(() => ({
+          canonicalBase: null,
           googleSiteVerification: null,
         })),
         getEmployerOfferGate(),
@@ -89,10 +91,13 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
       ]);
 
     const env = getServerEnv();
+    const requestOrigin = new URL(getRequest().url).origin;
     return {
       // This deployment's own origin — hreflang alternates and localized
       // self-canonicals reference THIS site, not the hosted board.
-      origin: new URL(getRequest().url).origin,
+      origin: requestOrigin,
+      // Canonical public origin for crawler-facing absolute URLs (default og:image).
+      publicOrigin: normalizeOrigin(seo.canonicalBase) ?? requestOrigin,
       // Public publishable key (pk_…) — same credential Board API + analytics.
       publishableKey: env.board,
       board,

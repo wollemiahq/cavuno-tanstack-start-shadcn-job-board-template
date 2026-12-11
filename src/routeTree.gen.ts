@@ -27,6 +27,7 @@ import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MatchesRouteImport } from './routes/matches'
 import { Route as MembershipsRouteImport } from './routes/memberships'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as OgRouteImport } from './routes/og'
 import { Route as PasswordRouteImport } from './routes/password'
 import { Route as PostRouteImport } from './routes/post'
 import { Route as PricingRouteImport } from './routes/pricing'
@@ -230,6 +231,11 @@ const MembershipsRoute = MembershipsRouteImport.update({
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgRoute = OgRouteImport.update({
+  id: '/og',
+  path: '/og',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PasswordRoute = PasswordRouteImport.update({
@@ -855,6 +861,7 @@ export interface FileRoutesByFullPath {
   '/matches': typeof MatchesRoute
   '/memberships': typeof MembershipsRoute
   '/messages': typeof MessagesRouteWithChildren
+  '/og': typeof OgRoute
   '/password': typeof PasswordRoute
   '/post': typeof PostRoute
   '/pricing': typeof PricingRoute
@@ -989,6 +996,7 @@ export interface FileRoutesByTo {
   '/matches': typeof MatchesRoute
   '/memberships': typeof MembershipsRoute
   '/messages': typeof MessagesRouteWithChildren
+  '/og': typeof OgRoute
   '/password': typeof PasswordRoute
   '/post': typeof PostRoute
   '/pricing': typeof PricingRoute
@@ -1124,6 +1132,7 @@ export interface FileRoutesById {
   '/matches': typeof MatchesRoute
   '/memberships': typeof MembershipsRoute
   '/messages': typeof MessagesRouteWithChildren
+  '/og': typeof OgRoute
   '/password': typeof PasswordRoute
   '/post': typeof PostRoute
   '/pricing': typeof PricingRoute
@@ -1260,6 +1269,7 @@ export interface FileRouteTypes {
     | '/matches'
     | '/memberships'
     | '/messages'
+    | '/og'
     | '/password'
     | '/post'
     | '/pricing'
@@ -1394,6 +1404,7 @@ export interface FileRouteTypes {
     | '/matches'
     | '/memberships'
     | '/messages'
+    | '/og'
     | '/password'
     | '/post'
     | '/pricing'
@@ -1528,6 +1539,7 @@ export interface FileRouteTypes {
     | '/matches'
     | '/memberships'
     | '/messages'
+    | '/og'
     | '/password'
     | '/post'
     | '/pricing'
@@ -1663,6 +1675,7 @@ export interface RootRouteChildren {
   MatchesRoute: typeof MatchesRoute
   MembershipsRoute: typeof MembershipsRoute
   MessagesRoute: typeof MessagesRouteWithChildren
+  OgRoute: typeof OgRoute
   PasswordRoute: typeof PasswordRoute
   PostRoute: typeof PostRoute
   PricingRoute: typeof PricingRoute
@@ -1902,6 +1915,13 @@ declare module '@tanstack/react-router' {
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og': {
+      id: '/og'
+      path: '/og'
+      fullPath: '/og'
+      preLoaderRoute: typeof OgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/password': {
@@ -2763,6 +2783,7 @@ const rootRouteChildren: RootRouteChildren = {
   MatchesRoute: MatchesRoute,
   MembershipsRoute: MembershipsRoute,
   MessagesRoute: MessagesRouteWithChildren,
+  OgRoute: OgRoute,
   PasswordRoute: PasswordRoute,
   PostRoute: PostRoute,
   PricingRoute: PricingRoute,

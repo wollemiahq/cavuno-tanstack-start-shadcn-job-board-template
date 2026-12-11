@@ -78,6 +78,7 @@ export const MACHINE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'p',
   'apply',
   'coming-soon-gate',
+  'og',
   'robots.txt',
   'llms.txt',
   'ads.txt',
