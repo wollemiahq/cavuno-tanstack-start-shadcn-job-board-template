@@ -7,6 +7,7 @@ import { readMcpServerFlag } from '../board/board-feature-flags';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { getServerEnv } from '../lib/env';
+import { pageHead } from '../lib/page-head';
 import { readPublicOrigin } from '../lib/public-origin';
 import { createSettledCache } from '../lib/settled-cache';
 import { m } from '../paraglide/messages';
@@ -164,10 +165,11 @@ export const getMcpDocsView = createServerFn({ method: 'GET' })
         tools,
         signIn,
         posting: tools.some((tool) => tool.name === 'post_job_public'),
-        head: {
-          meta: [{ title }, { name: 'description', content: description }],
-          links: [{ rel: 'canonical', href: url }],
-        },
+        head: pageHead({
+          title,
+          description,
+          canonical: url,
+        }),
         // SAFETY: the SDK builder returns a plain JSON-LD object; the
         // round trip erases readonly helper types for the server-fn
         // serializer, as in src/server/legal-pages.ts.

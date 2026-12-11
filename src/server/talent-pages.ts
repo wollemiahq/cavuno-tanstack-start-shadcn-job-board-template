@@ -15,10 +15,12 @@ import {
 } from '@cavuno/board/seo';
 import { createServerFn } from '@tanstack/react-start';
 
+import { isRedactedTalentProfile } from '../board/talent-view-model';
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { localizePath } from '../lib/localized-path';
+import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
@@ -175,20 +177,13 @@ export const getTalentIndexPage = createServerFn({ method: 'GET' })
         ),
       );
       const seo = await seoBase();
-      const head = {
-        meta: [
-          {
-            title: headTitle(seo.boardName, m.talentDirectory_title()),
-          },
-          {
-            name: 'description',
-            content: m.talentDirectory_metaDescription({
-              boardName: seo.boardName,
-            }),
-          },
-        ],
-        links: [{ rel: 'canonical', href: selfUrl(seo.origin, '/talent') }],
-      };
+      const head = pageHead({
+        title: headTitle(seo.boardName, m.talentDirectory_title()),
+        description: m.talentDirectory_metaDescription({
+          boardName: seo.boardName,
+        }),
+        canonical: selfUrl(seo.origin, '/talent'),
+      });
       const c = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
         [
@@ -256,20 +251,21 @@ export const getTalentProfilePage = createServerFn({ method: 'GET' })
         seo.origin,
         talentProfilePath(profile.handle ?? profile.id),
       );
-      const head = {
-        meta: [
-          { title: headTitle(seo.boardName, title) },
-          ...(profile.headline
-            ? [{ name: 'description', content: profile.headline }]
-            : []),
-        ],
-        links: [
-          {
-            rel: 'canonical',
-            href: canonical,
-          },
-        ],
-      };
+      const ogImage =
+        !isRedactedTalentProfile(profile) &&
+        profile.displayName &&
+        profile.handle
+          ? `${seo.origin}${talentProfilePath(profile.handle)}/og`
+          : null;
+      const head = pageHead({
+        title: headTitle(seo.boardName, title),
+        ogTitle: title,
+        description: profile.headline,
+        canonical,
+        ogType: 'profile',
+        ogImage,
+        siteName: seo.boardName,
+      });
       const displayName =
         profile.displayName ?? m.publicProfile_anonymousCandidateLabel();
       const c = breadcrumbsCopy();

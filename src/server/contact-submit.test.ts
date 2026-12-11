@@ -40,6 +40,9 @@ vi.mock('../lib/board', () => ({
 vi.mock('../lib/board-access-middleware', () => ({
   boardAccessMiddleware: {},
 }));
+vi.mock('../lib/public-origin', () => ({
+  readPublicOrigin: async () => 'https://board.example',
+}));
 vi.mock('../lib/session-middleware', () => ({ sessionMiddleware: {} }));
 vi.mock('./board-access', () => ({
   gatedRead: <T>(

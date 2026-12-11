@@ -8,6 +8,7 @@ import { renderLegalHtml, renderLegalText } from '../content/legal/render';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { LEGAL_PAGES, type LegalPageViewModel } from '../lib/legal';
+import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { gatedRead } from './board-access';
@@ -73,21 +74,14 @@ export const getLegalPageView = createServerFn({ method: 'GET' })
 
       const title = renderLegalText(content.title, seo.boardName);
       const description = renderLegalText(content.description, seo.boardName);
-      const head = {
-        meta: [
-          {
-            title: headTitle(seo.boardName, title),
-          },
-          {
-            name: 'description',
-            content: description,
-          },
-        ],
-        links: [{ rel: 'canonical', href: selfUrl(seo.origin, meta.path) }],
-      };
+      const url = selfUrl(origin, meta.path);
+      const head = pageHead({
+        title: headTitle(seo.boardName, title),
+        description,
+        canonical: url,
+      });
 
       const crumbs = breadcrumbsCopy();
-      const url = selfUrl(origin, meta.path);
       const jsonLd = asJsonObjects(
         [
           {

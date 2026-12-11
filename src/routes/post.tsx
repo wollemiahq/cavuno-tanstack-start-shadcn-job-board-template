@@ -17,6 +17,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { employerPostDestination } from '@/lib/employer-post-destination';
 import { headTitle } from '@/lib/page-title';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
+import { selfUrl } from '@/lib/self-url';
 
 const rootApi = getRouteApi('__root__');
 type PostSearch = { plan?: string };
@@ -26,9 +27,24 @@ export const Route = createFileRoute('/post')({
   validateSearch: (search: UrlSearchInput): PostSearch => ({
     plan: searchString(search.plan)?.trim() || undefined,
   }),
-  head: ({ loaderData }) => ({
-    meta: [{ title: headTitle(loaderData?.seo.boardName, m.postJob_title()) }],
-  }),
+  head: ({ loaderData }) => {
+    const title = headTitle(loaderData?.seo.boardName, m.postJob_title());
+    const description = m.postJob_subtitle();
+    const canonical = loaderData?.seo.origin
+      ? selfUrl(loaderData.seo.origin, '/post')
+      : null;
+    return {
+      meta: [
+        { title },
+        { name: 'description', content: description },
+        { property: 'og:title', content: title },
+        { property: 'og:description', content: description },
+        { property: 'og:type', content: 'website' },
+        ...(canonical ? [{ property: 'og:url', content: canonical }] : []),
+      ],
+      links: canonical ? [{ rel: 'canonical', href: canonical }] : [],
+    };
+  },
   loader: createPostLoader(),
   component: PostJobPage,
 });

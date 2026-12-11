@@ -195,6 +195,7 @@ export const getHelpHomePage = createServerFn({ method: 'GET' })
               { name: 'description', content: description },
               { property: 'og:title', content: m.help_title() },
               { property: 'og:description', content: description },
+              { property: 'og:type', content: 'website' },
               { property: 'og:url', content: canonical },
             ],
             links: [{ rel: 'canonical', href: canonical }],
@@ -271,6 +272,7 @@ export const getHelpCategoryPage = createServerFn({ method: 'GET' })
             { name: 'description', content: description },
             { property: 'og:title', content: category.title },
             { property: 'og:description', content: description },
+            { property: 'og:type', content: 'website' },
             { property: 'og:url', content: canonical },
           ],
           links: [{ rel: 'canonical', href: canonical }],
@@ -352,6 +354,7 @@ export const getHelpArticlePage = createServerFn({ method: 'GET' })
         { name: article.title },
       ]);
       const canonical = selfUrl(seo.origin, helpArticlePath(article.slug));
+      const ogImage = `${seo.origin}${helpArticlePath(article.slug)}/og`;
       return {
         article,
         related,
@@ -374,6 +377,9 @@ export const getHelpArticlePage = createServerFn({ method: 'GET' })
             { property: 'og:type', content: 'article' },
             { property: 'og:url', content: canonical },
             { property: 'og:site_name', content: seo.boardName },
+            { property: 'og:image', content: ogImage },
+            { name: 'twitter:card', content: 'summary_large_image' },
+            { name: 'twitter:image', content: ogImage },
             {
               property: 'article:published_time',
               content: article.publishedAt,

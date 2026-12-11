@@ -157,7 +157,17 @@ describe('localized URL segments', () => {
       '/blog/rss.xml',
       '/blog/og/my-post.json',
       '/blog/my-post/og',
+      '/companies/acme/og',
       '/companies/acme/jobs/designer/og',
+      '/companies/acme/salaries/og',
+      '/companies/acme/salaries/engineering/og',
+      '/help/articles/getting-started/og',
+      '/p/jane/og',
+      '/salaries/titles/engineer/og',
+      '/salaries/titles/engineer/london/og',
+      '/salaries/skills/python/og',
+      '/salaries/skills/python/london/og',
+      '/salaries/locations/london/og',
     ];
     for (const path of machinePaths) {
       expect(isMachinePath(path, DUTCH_BOARD)).toBe(true);

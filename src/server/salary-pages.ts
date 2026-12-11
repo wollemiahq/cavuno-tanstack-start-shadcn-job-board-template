@@ -49,6 +49,7 @@ import {
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
@@ -119,25 +120,13 @@ export const getSalaryHubPage = createServerFn({ method: 'GET' })
       ]);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(seo.boardName, m.salaryHub_metaTitle()),
-            },
-            {
-              name: 'description',
-              content: m.salaryHub_metaDescription({
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, BOARD_PATHS.salaries),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(seo.boardName, m.salaryHub_metaTitle()),
+          description: m.salaryHub_metaDescription({
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, BOARD_PATHS.salaries),
+        }),
         isSalaryHubNoindex([
           ...companies.data,
           ...titles.data,
@@ -184,25 +173,13 @@ export const getSalaryCompaniesIndexPage = createServerFn({ method: 'GET' })
       ]);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(seo.boardName, m.salaryHub_companiesMetaTitle()),
-            },
-            {
-              name: 'description',
-              content: m.salaryHub_companiesMetaDescription({
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, BOARD_PATHS.salaryCompanies),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(seo.boardName, m.salaryHub_companiesMetaTitle()),
+          description: m.salaryHub_companiesMetaDescription({
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, BOARD_PATHS.salaryCompanies),
+        }),
         isSalaryHubNoindex(companies.data),
       );
       const jsonLd = asJsonObjects(
@@ -237,25 +214,13 @@ export const getSalaryTitlesIndexPage = createServerFn({ method: 'GET' })
       ]);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(seo.boardName, m.salaryHub_titlesMetaTitle()),
-            },
-            {
-              name: 'description',
-              content: m.salaryHub_titlesMetaDescription({
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, BOARD_PATHS.salaryTitles),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(seo.boardName, m.salaryHub_titlesMetaTitle()),
+          description: m.salaryHub_titlesMetaDescription({
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, BOARD_PATHS.salaryTitles),
+        }),
         isSalaryHubNoindex(titles.data),
       );
       const jsonLd = asJsonObjects(
@@ -290,25 +255,13 @@ export const getSalarySkillsIndexPage = createServerFn({ method: 'GET' })
       ]);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(seo.boardName, m.salaryHub_skillsMetaTitle()),
-            },
-            {
-              name: 'description',
-              content: m.salaryHub_skillsMetaDescription({
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, BOARD_PATHS.salarySkills),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(seo.boardName, m.salaryHub_skillsMetaTitle()),
+          description: m.salaryHub_skillsMetaDescription({
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, BOARD_PATHS.salarySkills),
+        }),
         isSalaryHubNoindex(skills.data),
       );
       const jsonLd = asJsonObjects(
@@ -346,25 +299,13 @@ export const getSalaryLocationsIndexPage = createServerFn({ method: 'GET' })
       ]);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(seo.boardName, m.salaryHub_locationsMetaTitle()),
-            },
-            {
-              name: 'description',
-              content: m.salaryHub_locationsMetaDescription({
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, BOARD_PATHS.salaryLocations),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(seo.boardName, m.salaryHub_locationsMetaTitle()),
+          description: m.salaryHub_locationsMetaDescription({
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, BOARD_PATHS.salaryLocations),
+        }),
         isSalaryHubNoindex(locations.data),
       );
       const jsonLd = asJsonObjects(
@@ -417,38 +358,28 @@ export const getTitleSalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salary.overallSalary
-                  ? salaryEntityTitle(locale, salary.categoryName, range!)
-                  : m.salaryDetail_titleHeading({
-                      title: salary.categoryName,
-                    }),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.salaryDetail_titleMetaDescriptionWithData({
-                    title: salary.categoryName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.salaryDetail_titleMetaDescriptionEmpty({
-                    title: salary.categoryName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, salaryTitlePath(salary.canonicalSlug)),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salary.overallSalary
+              ? salaryEntityTitle(locale, salary.categoryName, range!)
+              : m.salaryDetail_titleHeading({
+                  title: salary.categoryName,
+                }),
+          ),
+          description: salary.overallSalary
+            ? m.salaryDetail_titleMetaDescriptionWithData({
+                title: salary.categoryName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.salaryDetail_titleMetaDescriptionEmpty({
+                title: salary.categoryName,
+              }),
+          canonical: selfUrl(seo.origin, salaryTitlePath(salary.canonicalSlug)),
+          ogImage: `${seo.origin}${salaryTitlePath(salary.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const faqEntries = buildSalaryFaq(
@@ -504,38 +435,28 @@ export const getSkillSalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salary.overallSalary
-                  ? salaryEntityTitle(locale, salary.skillName, range!)
-                  : m.salaryDetail_skillHeading({
-                      skill: salary.skillName,
-                    }),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.salaryDetail_skillMetaDescriptionWithData({
-                    skill: salary.skillName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.salaryDetail_skillMetaDescriptionEmpty({
-                    skill: salary.skillName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, salarySkillPath(salary.canonicalSlug)),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salary.overallSalary
+              ? salaryEntityTitle(locale, salary.skillName, range!)
+              : m.salaryDetail_skillHeading({
+                  skill: salary.skillName,
+                }),
+          ),
+          description: salary.overallSalary
+            ? m.salaryDetail_skillMetaDescriptionWithData({
+                skill: salary.skillName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.salaryDetail_skillMetaDescriptionEmpty({
+                skill: salary.skillName,
+              }),
+          canonical: selfUrl(seo.origin, salarySkillPath(salary.canonicalSlug)),
+          ogImage: `${seo.origin}${salarySkillPath(salary.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const faqEntries = buildSalaryFaq(
@@ -608,37 +529,27 @@ export const getLocationSalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salaryPlaceTitle(locale, salary.placeName, range),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.salaryDetail_placeMetaDescriptionWithData({
-                    place: salary.placeName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.salaryDetail_placeMetaDescriptionEmpty({
-                    place: salary.placeName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salaryLocationPath(salary.canonicalSlug),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salaryPlaceTitle(locale, salary.placeName, range),
+          ),
+          description: salary.overallSalary
+            ? m.salaryDetail_placeMetaDescriptionWithData({
+                place: salary.placeName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.salaryDetail_placeMetaDescriptionEmpty({
+                place: salary.placeName,
+              }),
+          canonical: selfUrl(
+            seo.origin,
+            salaryLocationPath(salary.canonicalSlug),
+          ),
+          ogImage: `${seo.origin}${salaryLocationPath(salary.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const faqEntries = buildSalaryFaq(
@@ -715,35 +626,25 @@ export const getTitleLocationsPage = createServerFn({ method: 'GET' })
       const locations = indexableSalaryItems(payload.locations);
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.salaryDetail_titleLocationsMetaTitle({
-                  title: payload.categoryName,
-                }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.salaryDetail_titleLocationsMetaDescription({
-                title: payload.categoryName,
-                count: locations.length,
-                countLabel: String(locations.length),
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salaryTitleLocationsPath(payload.canonicalSlug),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.salaryDetail_titleLocationsMetaTitle({
+              title: payload.categoryName,
+            }),
+          ),
+          description: m.salaryDetail_titleLocationsMetaDescription({
+            title: payload.categoryName,
+            count: locations.length,
+            countLabel: String(locations.length),
+          }),
+          canonical: selfUrl(
+            seo.origin,
+            salaryTitleLocationsPath(payload.canonicalSlug),
+          ),
+          ogImage: `${seo.origin}${salaryTitlePath(payload.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(payload),
       );
       const jsonLd = asJsonObjects(
@@ -800,35 +701,25 @@ export const getSkillLocationsPage = createServerFn({ method: 'GET' })
       const locations = payload.locations;
       const c = breadcrumbsCopy();
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.salaryDetail_skillLocationsMetaTitle({
-                  skill: payload.skillName,
-                }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.salaryDetail_skillLocationsMetaDescription({
-                skill: payload.skillName,
-                count: locations.length,
-                countLabel: String(locations.length),
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salarySkillLocationsPath(payload.canonicalSlug),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.salaryDetail_skillLocationsMetaTitle({
+              skill: payload.skillName,
+            }),
+          ),
+          description: m.salaryDetail_skillLocationsMetaDescription({
+            skill: payload.skillName,
+            count: locations.length,
+            countLabel: String(locations.length),
+          }),
+          canonical: selfUrl(
+            seo.origin,
+            salarySkillLocationsPath(payload.canonicalSlug),
+          ),
+          ogImage: `${seo.origin}${salarySkillPath(payload.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(payload),
       );
       const jsonLd = asJsonObjects(
@@ -896,34 +787,24 @@ export const getLocationTitlesPage = createServerFn({ method: 'GET' })
         { name: c.titles },
       ];
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.salaryDetail_titlesInPlaceMetaTitle({
-                  place: payload.placeName,
-                }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.salaryDetail_titlesInPlaceMetaDescription({
-                place: payload.placeName,
-                count: titles.length,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salaryLocationTitlesPath(payload.canonicalSlug),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.salaryDetail_titlesInPlaceMetaTitle({
+              place: payload.placeName,
+            }),
+          ),
+          description: m.salaryDetail_titlesInPlaceMetaDescription({
+            place: payload.placeName,
+            count: titles.length,
+          }),
+          canonical: selfUrl(
+            seo.origin,
+            salaryLocationTitlesPath(payload.canonicalSlug),
+          ),
+          ogImage: `${seo.origin}${salaryLocationPath(payload.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(payload),
       );
       const jsonLd = asJsonObjects(
@@ -996,34 +877,24 @@ export const getLocationSkillsPage = createServerFn({ method: 'GET' })
         { name: c.skills },
       ];
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.salaryDetail_skillsInPlaceMetaTitle({
-                  place: payload.placeName,
-                }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.salaryDetail_skillsInPlaceMetaDescription({
-                place: payload.placeName,
-                count: skills.length,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salaryLocationSkillsPath(payload.canonicalSlug),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.salaryDetail_skillsInPlaceMetaTitle({
+              place: payload.placeName,
+            }),
+          ),
+          description: m.salaryDetail_skillsInPlaceMetaDescription({
+            place: payload.placeName,
+            count: skills.length,
+          }),
+          canonical: selfUrl(
+            seo.origin,
+            salaryLocationSkillsPath(payload.canonicalSlug),
+          ),
+          ogImage: `${seo.origin}${salaryLocationPath(payload.canonicalSlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(payload),
       );
       const jsonLd = asJsonObjects(
@@ -1097,52 +968,45 @@ export const getTitleLocationSalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salary.overallSalary
-                  ? salaryEntityInPlaceTitle(
-                      locale,
-                      salary.categoryName,
-                      salary.placeName,
-                      range!,
-                    )
-                  : m.salaryDetail_titleInPlaceHeading({
-                      title: salary.categoryName,
-                      place: salary.placeName,
-                    }),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.salaryDetail_titleInPlaceMetaDescriptionWithData({
-                    title: salary.categoryName,
-                    place: salary.placeName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.salaryDetail_titleInPlaceMetaDescriptionEmpty({
-                    title: salary.categoryName,
-                    place: salary.placeName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salaryTitleInLocationPath(
-                  salary.categoryCanonicalSlug,
-                  salary.locationCanonicalSlug,
-                ),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salary.overallSalary
+              ? salaryEntityInPlaceTitle(
+                  locale,
+                  salary.categoryName,
+                  salary.placeName,
+                  range!,
+                )
+              : m.salaryDetail_titleInPlaceHeading({
+                  title: salary.categoryName,
+                  place: salary.placeName,
+                }),
+          ),
+          description: salary.overallSalary
+            ? m.salaryDetail_titleInPlaceMetaDescriptionWithData({
+                title: salary.categoryName,
+                place: salary.placeName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.salaryDetail_titleInPlaceMetaDescriptionEmpty({
+                title: salary.categoryName,
+                place: salary.placeName,
+              }),
+          canonical: selfUrl(
+            seo.origin,
+            salaryTitleInLocationPath(
+              salary.categoryCanonicalSlug,
+              salary.locationCanonicalSlug,
+            ),
+          ),
+          ogImage: `${seo.origin}${salaryTitleInLocationPath(
+            salary.categoryCanonicalSlug,
+            salary.locationCanonicalSlug,
+          )}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const jsonLd = asJsonObjects(
@@ -1205,52 +1069,45 @@ export const getSkillLocationSalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salary.overallSalary
-                  ? salaryEntityInPlaceTitle(
-                      locale,
-                      salary.skillName,
-                      salary.placeName,
-                      range!,
-                    )
-                  : m.salaryDetail_skillInPlaceHeading({
-                      skill: salary.skillName,
-                      place: salary.placeName,
-                    }),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.salaryDetail_skillInPlaceMetaDescriptionWithData({
-                    skill: salary.skillName,
-                    place: salary.placeName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.salaryDetail_skillInPlaceMetaDescriptionEmpty({
-                    skill: salary.skillName,
-                    place: salary.placeName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                salarySkillInLocationPath(
-                  salary.skillCanonicalSlug,
-                  salary.locationCanonicalSlug,
-                ),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salary.overallSalary
+              ? salaryEntityInPlaceTitle(
+                  locale,
+                  salary.skillName,
+                  salary.placeName,
+                  range!,
+                )
+              : m.salaryDetail_skillInPlaceHeading({
+                  skill: salary.skillName,
+                  place: salary.placeName,
+                }),
+          ),
+          description: salary.overallSalary
+            ? m.salaryDetail_skillInPlaceMetaDescriptionWithData({
+                skill: salary.skillName,
+                place: salary.placeName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.salaryDetail_skillInPlaceMetaDescriptionEmpty({
+                skill: salary.skillName,
+                place: salary.placeName,
+              }),
+          canonical: selfUrl(
+            seo.origin,
+            salarySkillInLocationPath(
+              salary.skillCanonicalSlug,
+              salary.locationCanonicalSlug,
+            ),
+          ),
+          ogImage: `${seo.origin}${salarySkillInLocationPath(
+            salary.skillCanonicalSlug,
+            salary.locationCanonicalSlug,
+          )}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const jsonLd = asJsonObjects(
