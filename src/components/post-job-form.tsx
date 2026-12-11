@@ -946,13 +946,17 @@ export function PostJobForm({
               label={m.postJob_salaryMinLabel()}
               name="salaryMin"
               type="number"
+              inputMode="decimal"
               min={0}
+              step="any"
             />
             <LabeledInput
               label={m.postJob_salaryMaxLabel()}
               name="salaryMax"
               type="number"
+              inputMode="decimal"
               min={0}
+              step="any"
             />
             <SelectField
               label={m.postJob_salaryTimeframeLabel()}

@@ -1806,8 +1806,9 @@ function JobFormFields({
               <Input
                 id="job-salary-min"
                 type="number"
-                inputMode="numeric"
+                inputMode="decimal"
                 min={0}
+                step="any"
                 value={form.salaryMin}
                 onChange={(event) => set('salaryMin', event.target.value)}
               />
@@ -1819,8 +1820,9 @@ function JobFormFields({
               <Input
                 id="job-salary-max"
                 type="number"
-                inputMode="numeric"
+                inputMode="decimal"
                 min={0}
+                step="any"
                 value={form.salaryMax}
                 onChange={(event) => set('salaryMax', event.target.value)}
               />
