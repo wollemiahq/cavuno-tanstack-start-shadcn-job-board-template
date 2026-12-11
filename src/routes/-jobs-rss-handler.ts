@@ -2,6 +2,7 @@ import { resolveJobDetailPath } from '@cavuno/board/paths';
 import { getRequest } from '@tanstack/react-start/server';
 
 import { getPrimaryBoard } from '@/lib/board';
+import { readPrimaryBoardContext } from '@/lib/board-context-cache';
 import { confidentialCompanyLabel } from '@/lib/confidential-label';
 import { jobEmploymentTypeLabel } from '@/lib/job-employment-type-label';
 import { localizePath } from '@/lib/localized-path';
@@ -50,12 +51,14 @@ export type JobsRssDependencies = {
    * host they asked, it is not a canonical.
    */
   readPublicOrigin: () => Promise<string>;
+  readPrimaryBoardContext?: () => Promise<{ name: string; language: string }>;
 };
 
 const defaultDependencies: JobsRssDependencies = {
   getPrimaryBoard,
   getRequest,
   readPublicOrigin: readPrimaryPublicOrigin,
+  readPrimaryBoardContext,
 };
 
 export function createJobsRssHandler(
@@ -67,9 +70,11 @@ export function createJobsRssHandler(
       return Response.redirect(`${requestOrigin}/jobs/rss.xml`, 308);
     }
     const board = dependencies.getPrimaryBoard();
+    const readContext =
+      dependencies.readPrimaryBoardContext ?? (() => board.context());
     const [origin, context, list] = await Promise.all([
       dependencies.readPublicOrigin(),
-      board.context(),
+      readContext(),
       board.jobs.list({ fields: '+description', limit: 50 }),
     ]);
     const locale = isLocale(context.language)

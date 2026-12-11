@@ -16,9 +16,9 @@ const fixture = vi.hoisted(() => ({
   ads: vi.fn(),
   indexNow: vi.fn(),
 }));
-vi.mock('../lib/board', () => ({
-  getBoard: () => ({ seo: fixture.read }),
-  getPrimaryBoard: () => ({ seo: fixture.primaryRead }),
+vi.mock('../lib/board-seo-cache', () => ({
+  readBoardSeo: fixture.read,
+  readPrimaryBoardSeo: fixture.primaryRead,
 }));
 vi.mock('../lib/seo-handlers', () => ({
   robotsResponse: fixture.robots,

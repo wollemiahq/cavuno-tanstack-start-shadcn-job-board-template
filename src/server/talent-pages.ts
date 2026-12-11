@@ -23,6 +23,7 @@ import { localizePath } from '../lib/localized-path';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import { readTalentPlaces } from '../lib/talent-places-cache';
 import { m } from '../paraglide/messages';
 import { gatedRead } from './board-access';
 import { listingRadiusKm, placeListingSort } from './listing-place-cache';
@@ -44,7 +45,6 @@ import {
   shortPlaceName,
   type PlaceSearchRadius,
 } from '@/board/search-radius';
-import { TALENT_PLACES_LIMIT } from '@/board/talent-places';
 import { breadcrumbsCopy } from '@/copy-groups/breadcrumbs';
 import type { CustomFieldSearch } from '@/lib/custom-field-filters';
 import {
@@ -151,11 +151,8 @@ export const getTalentIndexPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
-      const custom = await profileCustomFilters(
-        'candidate',
-        data.customFields,
-        headers,
-      );
+      const seoRead = seoBase();
+      seoRead.catch(() => undefined);
       // A city or locality `place` widens to the distance control's radius,
       // as on location job listings. The place only shapes the radius and the
       // control, so a failed resolve lists the place as the API reads it.
@@ -164,10 +161,17 @@ export const getTalentIndexPage = createServerFn({ method: 'GET' })
             .taxonomy.places.resolve(data.place, { headers })
             .catch(() => null)
         : Promise.resolve(null);
-      const radius = data.place
-        ? await listingRadiusKm(data.place, placeRead, data.within)
-        : undefined;
-      const sort = await placeListingSort(data.sort, data.place, placeRead);
+      const custom = await profileCustomFilters(
+        'candidate',
+        data.customFields,
+        headers,
+      );
+      const [radius, sort] = await Promise.all([
+        data.place
+          ? listingRadiusKm(data.place, placeRead, data.within)
+          : Promise.resolve(undefined),
+        placeListingSort(data.sort, data.place, placeRead),
+      ]);
       // The directory read does not depend on the SEO base, so it starts
       // first and is awaited below — these used to be two serial waves.
       const directory = readTalentDirectory(() =>
@@ -176,7 +180,8 @@ export const getTalentIndexPage = createServerFn({ method: 'GET' })
           { headers },
         ),
       );
-      const seo = await seoBase();
+      directory.catch(() => undefined);
+      const seo = await seoRead;
       const head = pageHead({
         title: headTitle(seo.boardName, m.talentDirectory_title()),
         description: m.talentDirectory_metaDescription({
@@ -318,12 +323,7 @@ export const getTalentLocationsIndexPage = createServerFn({ method: 'GET' })
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
       const [result, seo] = await Promise.all([
-        readTalentDirectory(() =>
-          getBoard().talent.places.list(
-            { limit: TALENT_PLACES_LIMIT },
-            { headers },
-          ),
-        ),
+        readTalentDirectory(() => readTalentPlaces(headers)),
         seoBase(),
       ]);
       const restricted = result.status === 'restricted';
@@ -394,24 +394,32 @@ export const getTalentLocationPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
+      const seoRead = seoBase();
+      const placeRead = resolveOrNull(
+        board.taxonomy.places.resolve(data.locationSlug, { headers }),
+      );
+      // Read as the viewer, like the directory: a restricted directory
+      // rejects it, and on failure the page falls back to the resolve.
+      const placeTreeRead = readTalentPlaces(headers).catch(() => null);
+      seoRead.catch(() => undefined);
+      placeRead.catch(() => undefined);
       const custom = await profileCustomFilters(
         'candidate',
         data.customFields,
         headers,
       );
-      const placeRead = resolveOrNull(
-        board.taxonomy.places.resolve(data.locationSlug, { headers }),
-      );
-      const radius = await listingRadiusKm(
-        data.locationSlug,
-        placeRead.catch(() => null),
-        data.within,
-      );
-      const sort = await placeListingSort(
-        data.sort,
-        data.locationSlug,
-        placeRead.catch(() => null),
-      );
+      const [radius, sort] = await Promise.all([
+        listingRadiusKm(
+          data.locationSlug,
+          placeRead.catch(() => null),
+          data.within,
+        ),
+        placeListingSort(
+          data.sort,
+          data.locationSlug,
+          placeRead.catch(() => null),
+        ),
+      ]);
       const [resolved, listResult, seo, placeTree, customFilterFields] =
         await Promise.all([
           // The resolve only adds geo and a fallback name; a failure other
@@ -430,12 +438,8 @@ export const getTalentLocationPage = createServerFn({ method: 'GET' })
               ),
             ),
           ),
-          seoBase(),
-          // Read as the viewer, like the directory: a restricted directory
-          // rejects it, and on failure the page falls back to the resolve.
-          board.talent.places
-            .list({ limit: TALENT_PLACES_LIMIT }, { headers })
-            .catch(() => null),
+          seoRead,
+          placeTreeRead,
           custom.fields,
         ]);
       // A board without a talent directory has no talent location pages,

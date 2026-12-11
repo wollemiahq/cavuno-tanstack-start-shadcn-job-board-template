@@ -22,7 +22,11 @@ vi.mock('../lib/board-access-middleware', () => ({
   boardAccessMiddleware: {},
 }));
 vi.mock('../lib/board-context-cache', () => ({
-  readBoardContext: async () => ({ name: 'Fixture', language: 'en' }),
+  readBoardContext: async () => ({
+    name: 'Fixture',
+    language: 'en',
+    features: { blog: true },
+  }),
 }));
 vi.mock('../lib/public-origin', () => ({
   readPublicOrigin: async () => 'https://fixture.example',

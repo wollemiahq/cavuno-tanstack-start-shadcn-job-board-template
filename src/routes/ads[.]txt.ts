@@ -4,7 +4,7 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
-import { getBoard } from '../lib/board';
+import { readBoardSeo } from '../lib/board-seo-cache';
 import { adsTxtResponse } from '../lib/seo-handlers';
 
 const ADS_TXT_EDGE_CACHE_CONTROL =
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/ads.txt')({
   server: {
     handlers: {
       GET: async () => {
-        const res = adsTxtResponse(await getBoard().seo());
+        const res = adsTxtResponse(await readBoardSeo());
         if (res.status === 200) {
           res.headers.set(
             'Cloudflare-CDN-Cache-Control',

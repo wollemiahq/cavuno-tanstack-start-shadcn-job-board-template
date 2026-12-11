@@ -6,8 +6,6 @@ import {
 } from '@tanstack/react-router';
 
 import { m } from '../paraglide/messages';
-import { getBoardContext } from '../server/queries';
-import { loadIfBlogEnabled } from './-blog-enabled';
 
 import { BlogArchivePage } from '@/components/board/blog-archive-page';
 import { BlogTagChips } from '@/components/board/blog-tag-chips';
@@ -36,15 +34,10 @@ export const Route = createFileRoute('/blog/tag/$tagSlug')({
     cursor: cursorSearchValue(search.cursor),
   }),
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps }) => {
-    return loadIfBlogEnabled(
-      async () => (await getBoardContext()).features.blog === true,
-      () =>
-        getBlogTagPage({
-          data: { tagSlug: params.tagSlug, cursor: deps.cursor },
-        }),
-    );
-  },
+  loader: ({ params, deps }) =>
+    getBlogTagPage({
+      data: { tagSlug: params.tagSlug, cursor: deps.cursor },
+    }),
   head: ({ loaderData }) =>
     loaderData
       ? { ...loaderData.head, scripts: jsonLdHeadScripts(loaderData.jsonLd) }

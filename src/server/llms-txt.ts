@@ -91,6 +91,7 @@ export function llmsTxtResponse(body: string, method = 'GET'): Response {
     headers: {
       'Content-Type': SEO_FILE_CONTENT_TYPE,
       'Cache-Control': ROBOTS_CACHE_CONTROL,
+      'Cloudflare-CDN-Cache-Control': ROBOTS_CACHE_CONTROL,
     },
   });
 }

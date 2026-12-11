@@ -52,6 +52,15 @@ async function seoBase() {
     boardName: boardContext.name,
     language: boardContext.language,
     origin,
+    blogEnabled: boardContext.features.blog === true,
+  };
+}
+
+function publicSeo(seo: Awaited<ReturnType<typeof seoBase>>) {
+  return {
+    boardName: seo.boardName,
+    language: seo.language,
+    origin: seo.origin,
   };
 }
 
@@ -59,7 +68,10 @@ const blogRead = async <T>(read: () => Promise<T>): Promise<T> => {
   try {
     return await read();
   } catch (error) {
-    if (isBoardApiError(error) && error.code === 'blog_disabled') {
+    if (
+      isNotFound(error) ||
+      (isBoardApiError(error) && error.code === 'blog_disabled')
+    ) {
       throw notFound();
     }
     throw error;
@@ -108,7 +120,7 @@ export const getBlogIndexPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      const [page, tags, seo] = await Promise.all([
+      const [pageResult, tagsResult, seoResult] = await Promise.allSettled([
         data.q
           ? blogRead(() =>
               board.blog.search(
@@ -123,6 +135,12 @@ export const getBlogIndexPage = createServerFn({ method: 'GET' })
         ),
         seoBase(),
       ]);
+      if (seoResult.status === 'rejected') throw seoResult.reason;
+      if (!seoResult.value.blogEnabled) throw notFound();
+      if (pageResult.status === 'rejected') throw pageResult.reason;
+      const page = pageResult.value;
+      const tags = tagsResult.status === 'fulfilled' ? tagsResult.value : null;
+      const seo = publicSeo(seoResult.value);
       const head = {
         meta: [
           { title: headTitle(seo.boardName, m.blogIndex_title()) },
@@ -167,26 +185,33 @@ export const getBlogPostPage = createServerFn({ method: 'GET' })
       // by-tag list needs the post (its first tag). The early reads get a
       // no-op catch so a failed retrieve cannot leave them unhandled.
       const adjacentRead: Promise<PublicBlogAdjacentPosts> = blogRead(() =>
-        board.blog.posts.adjacent(data.postSlug, { headers }),
-      ).catch((error) => {
-        if (isNotFound(error)) return EMPTY_ADJACENT;
-        throw error;
-      });
+        board.blog.posts.adjacent(data.postSlug, { headers }).catch((error) => {
+          if (isNotFound(error)) return EMPTY_ADJACENT;
+          throw error;
+        }),
+      );
       const latestRead = blogRead(() =>
         board.blog.posts.list({ limit: 4 }, { headers }),
       ).catch(() => null);
       const seoRead = seoBase();
       adjacentRead.catch(() => undefined);
       seoRead.catch(() => undefined);
-      const post = await blogRead(() =>
-        board.blog.posts.retrieve(data.postSlug, undefined, { headers }),
-      );
+      const [seoResult, postResult] = await Promise.allSettled([
+        seoRead,
+        blogRead(() =>
+          board.blog.posts.retrieve(data.postSlug, undefined, { headers }),
+        ),
+      ]);
+      if (seoResult.status === 'rejected') throw seoResult.reason;
+      if (!seoResult.value.blogEnabled) throw notFound();
+      if (postResult.status === 'rejected') throw postResult.reason;
+      const post = postResult.value;
+      const seo = publicSeo(seoResult.value);
       const firstTagSlug = post.tags[0]?.slug ?? null;
-      const [adjacent, byTag, latest, seo]: [
+      const [adjacent, byTag, latest]: [
         PublicBlogAdjacentPosts,
         Awaited<ReturnType<typeof board.blog.posts.list>> | null,
         Awaited<ReturnType<typeof board.blog.posts.list>> | null,
-        Awaited<ReturnType<typeof seoBase>>,
       ] = await Promise.all([
         // A retired or aliased slug resolves to a post with another slug, and
         // the loader answers 308 to it, so this render's neighbours are never
@@ -203,7 +228,6 @@ export const getBlogPostPage = createServerFn({ method: 'GET' })
             ).catch(() => null)
           : Promise.resolve(null),
         latestRead,
-        seoRead,
       ]);
       const related = selectRelatedPosts({
         currentId: post.id,
@@ -292,16 +316,25 @@ export const getBlogTagPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      const [tag, posts, tags, seo] = await Promise.all([
-        blogRead(() =>
-          board.blog.tags.retrieve(data.tagSlug, undefined, { headers }),
-        ),
-        readArchivePage({ tagSlug: data.tagSlug }, data.cursor, headers),
-        blogRead(() => board.blog.tags.list(undefined, { headers })).catch(
-          () => null,
-        ),
-        seoBase(),
-      ]);
+      const [tagResult, postsResult, tagsResult, seoResult] =
+        await Promise.allSettled([
+          blogRead(() =>
+            board.blog.tags.retrieve(data.tagSlug, undefined, { headers }),
+          ),
+          readArchivePage({ tagSlug: data.tagSlug }, data.cursor, headers),
+          blogRead(() => board.blog.tags.list(undefined, { headers })).catch(
+            () => null,
+          ),
+          seoBase(),
+        ]);
+      if (seoResult.status === 'rejected') throw seoResult.reason;
+      if (!seoResult.value.blogEnabled) throw notFound();
+      if (tagResult.status === 'rejected') throw tagResult.reason;
+      if (postsResult.status === 'rejected') throw postsResult.reason;
+      const tag = tagResult.value;
+      const posts = postsResult.value;
+      const tags = tagsResult.status === 'fulfilled' ? tagsResult.value : null;
+      const seo = publicSeo(seoResult.value);
       const head = {
         meta: [
           {
@@ -351,7 +384,7 @@ export const getBlogAuthorPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      const [author, posts, seo] = await Promise.all([
+      const [authorResult, postsResult, seoResult] = await Promise.allSettled([
         blogRead(() =>
           board.blog.authors.retrieve(data.authorSlug, undefined, {
             headers,
@@ -360,6 +393,13 @@ export const getBlogAuthorPage = createServerFn({ method: 'GET' })
         readArchivePage({ authorSlug: data.authorSlug }, data.cursor, headers),
         seoBase(),
       ]);
+      if (seoResult.status === 'rejected') throw seoResult.reason;
+      if (!seoResult.value.blogEnabled) throw notFound();
+      if (authorResult.status === 'rejected') throw authorResult.reason;
+      if (postsResult.status === 'rejected') throw postsResult.reason;
+      const author = authorResult.value;
+      const posts = postsResult.value;
+      const seo = publicSeo(seoResult.value);
       const description =
         author.bio ??
         m.blogAuthor_metaDescription({

@@ -61,11 +61,17 @@ describe('public HTML cache policy', () => {
     expect(isPublicDocumentPath('/memberships')).toBe(true);
     expect(isPublicDocumentPath('/de/memberships')).toBe(true);
     expect(isPublicDocumentPath('/pricing')).toBe(true);
+    expect(isPublicDocumentPath('/help')).toBe(true);
+    expect(isPublicDocumentPath('/help/articles/getting-started')).toBe(true);
+    expect(isPublicDocumentPath('/contact')).toBe(true);
+    expect(isPublicDocumentPath('/tip')).toBe(true);
+    expect(isPublicDocumentPath('/mcp/docs')).toBe(true);
+    expect(isPublicDocumentPath('/embed/jobs')).toBe(true);
     expect(isPublicDocumentPath('/employers/dashboard')).toBe(false);
     expect(isPublicDocumentPath('/account')).toBe(false);
   });
 
-  it('caches /memberships anonymously but bypasses post-checkout ?session_id= returns', () => {
+  it('caches /memberships and /tip anonymously but bypasses post-checkout ?session_id= returns', () => {
     expect(
       isAnonymousPublicDocumentRequest(
         new Request('https://board.test/memberships'),
@@ -74,6 +80,14 @@ describe('public HTML cache policy', () => {
     expect(
       isAnonymousPublicDocumentRequest(
         new Request('https://board.test/memberships?session_id=cs_test_123'),
+      ),
+    ).toBe(false);
+    expect(
+      isAnonymousPublicDocumentRequest(new Request('https://board.test/tip')),
+    ).toBe(true);
+    expect(
+      isAnonymousPublicDocumentRequest(
+        new Request('https://board.test/tip?session_id=cs_test_123'),
       ),
     ).toBe(false);
   });

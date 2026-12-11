@@ -45,6 +45,7 @@ import {
 } from './data-source.server';
 import { getServerEnv } from './env';
 import { applyReadCache } from './read-cache';
+import { createRequestGetDedupe } from './request-get-dedupe';
 import { requestCountry } from './request-near';
 import { collapseRefreshesPerRequest } from './session-decision';
 import { createSessionRecovery } from './session-recovery';
@@ -86,13 +87,18 @@ export function getSessionRecoveryOutcome(
   return sessionRecovery.outcomeFor(source, accessToken);
 }
 
+const requestGetDedupe = createRequestGetDedupe({
+  getRequestScope: currentRequest,
+});
+
 const registry = createBoardClientRegistry({
   createClient: (options: CreateBoardClientOptions, source) => {
     const board = createBoardClient(options);
-    board.client.fetch = sessionRecovery.wrapFetch(
+    const recoveringFetch = sessionRecovery.wrapFetch(
       board.client.fetch.bind(board.client),
       source,
     );
+    board.client.fetch = requestGetDedupe.wrapFetch(recoveringFetch, source);
     // Every job read declares the Apply gateway, so Sponsored jobs are listed.
     return withApplyGatewayReads(board);
   },

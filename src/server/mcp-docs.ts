@@ -133,10 +133,12 @@ export const getMcpDocsView = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async () => {
-      const boardContext = await readBoardContext();
+      const [boardContext, origin] = await Promise.all([
+        readBoardContext(),
+        readPublicOrigin(),
+      ]);
       if (!readMcpServerFlag(boardContext.features)) throw notFound();
 
-      const origin = await readPublicOrigin();
       const boardName = boardContext.name;
       const mcpUrl = `${origin}/mcp`;
       const key = mcpServerKey(boardName);

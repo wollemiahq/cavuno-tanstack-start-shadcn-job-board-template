@@ -6,7 +6,8 @@ import { createBlogPostLoader } from './-blog-post-loader';
 import type { BlogPostLoaderDependencies } from './-blog-post-loader';
 
 const deps = {
-  getBoardContext: vi.fn<BlogPostLoaderDependencies['getBoardContext']>(),
+  getBoardContext:
+    vi.fn<NonNullable<BlogPostLoaderDependencies['getBoardContext']>>(),
   getBlogPostPage: vi.fn<BlogPostLoaderDependencies['getBlogPostPage']>(),
   resolveRedirect: vi.fn<BlogPostLoaderDependencies['resolveRedirect']>(),
 };
