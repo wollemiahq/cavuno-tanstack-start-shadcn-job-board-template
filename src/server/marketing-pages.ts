@@ -6,6 +6,7 @@ import { createServerFn } from '@tanstack/react-start';
 
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { readPublicPlans } from '../lib/public-plans-cache';
@@ -45,13 +46,11 @@ async function plansPagePayload(
   breadcrumbLabel: string,
 ) {
   const [plans, seo] = await Promise.all([readPublicPlans(headers), seoBase()]);
-  const head = {
-    meta: [
-      { title: headTitle(seo.boardName, title) },
-      { name: 'description', content: description },
-    ],
-    links: [{ rel: 'canonical', href: selfUrl(seo.origin, path) }],
-  };
+  const head = pageHead({
+    title: headTitle(seo.boardName, title),
+    description,
+    canonical: selfUrl(seo.origin, path),
+  });
   const c = breadcrumbsCopy();
   const jsonLd = asJsonObjects([
     createBreadcrumbJsonLd([
@@ -80,20 +79,13 @@ export const getEmployersPage = createServerFn({ method: 'GET' })
         readPublicPlans(headers),
         seoBase(),
       ]);
-      const head = {
-        meta: [
-          {
-            title: headTitle(seo.boardName, m.employerLanding_title()),
-          },
-          {
-            name: 'description',
-            content: m.employerLanding_subtitle({
-              boardName: seo.boardName,
-            }),
-          },
-        ],
-        links: [{ rel: 'canonical', href: selfUrl(seo.origin, '/employers') }],
-      };
+      const head = pageHead({
+        title: headTitle(seo.boardName, m.employerLanding_title()),
+        description: m.employerLanding_subtitle({
+          boardName: seo.boardName,
+        }),
+        canonical: selfUrl(seo.origin, '/employers'),
+      });
       const c = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
         [

@@ -14,16 +14,21 @@ export const Route = createFileRoute('/contact')({
     if (!contact.enabled) throw notFound();
     return contact;
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      {
-        title: loaderData
-          ? `${m.contact_title()} | ${loaderData.boardName}`
-          : m.contact_title(),
-      },
-      { name: 'description', content: m.contact_description() },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const title = loaderData
+      ? `${m.contact_title()} | ${loaderData.boardName}`
+      : m.contact_title();
+    const description = m.contact_description();
+    return {
+      meta: [
+        { title },
+        { name: 'description', content: description },
+        { property: 'og:title', content: title },
+        { property: 'og:description', content: description },
+        { property: 'og:type', content: 'website' },
+      ],
+    };
+  },
   component: ContactPage,
 });
 

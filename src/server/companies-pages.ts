@@ -34,6 +34,7 @@ import {
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
@@ -166,25 +167,13 @@ export const getCompaniesIndexPage = createServerFn({ method: 'GET' })
         seoBase(),
         custom.fields,
       ]);
-      const head = {
-        meta: [
-          {
-            title: headTitle(seo.boardName, m.companiesIndex_metaTitle()),
-          },
-          {
-            name: 'description',
-            content: m.companiesIndex_metaDescription({
-              boardName: seo.boardName,
-            }),
-          },
-        ],
-        links: [
-          {
-            rel: 'canonical',
-            href: selfUrl(seo.origin, BOARD_PATHS.companies),
-          },
-        ],
-      };
+      const head = pageHead({
+        title: headTitle(seo.boardName, m.companiesIndex_metaTitle()),
+        description: m.companiesIndex_metaDescription({
+          boardName: seo.boardName,
+        }),
+        canonical: selfUrl(seo.origin, BOARD_PATHS.companies),
+      });
       const c = breadcrumbsCopy();
       const jsonLd = asJsonObjects(
         [
@@ -298,29 +287,17 @@ export const getCompaniesMarketPage = createServerFn({ method: 'GET' })
       if (!pageResult.ok && !searchUnavailable) throw pageResult.error;
       const page = pageResult.ok ? pageResult.value : { data: [], count: 0 };
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.marketPage_metaTitle({ market: market.displayName }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.marketPage_metaDescription({
-                market: market.displayName,
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, companyMarketPath(data.marketSlug)),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.marketPage_metaTitle({ market: market.displayName }),
+          ),
+          description: m.marketPage_metaDescription({
+            market: market.displayName,
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(seo.origin, companyMarketPath(data.marketSlug)),
+        }),
         // A search view canonicalizes to the plain page and is left alone; an
         // absent verdict (an older API) stays indexable.
         !data.query && market.indexable === false,
@@ -433,13 +410,14 @@ export const getCompanyProfilePage = createServerFn({ method: 'GET' })
       const canonical = company.links.public
         ? boardLanguageUrl(company.links.public, seo.origin)
         : selfUrl(seo.origin, companyPath(company.slug));
-      const head = {
-        meta: [
-          { title: headTitle(seo.boardName, company.name) },
-          { name: 'description', content: description },
-        ],
-        links: [{ rel: 'canonical', href: canonical }],
-      };
+      const head = pageHead({
+        title: headTitle(seo.boardName, company.name),
+        ogTitle: company.name,
+        description,
+        canonical,
+        ogImage: `${seo.origin}${companyPath(company.slug)}/og`,
+        siteName: seo.boardName,
+      });
       const website = company.website
         ? /^https?:\/\//i.test(company.website)
           ? company.website
@@ -560,34 +538,24 @@ export const getCompanyJobsPage = createServerFn({ method: 'GET' })
       const hasSalaries = companySalarySampleCount(company) > 0;
       const thinCompanyJobs = openCount <= COMPANY_JOBS_PREVIEW_COUNT;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                m.companyJobs_metaTitle({ company: company.name }),
-              ),
-            },
-            {
-              name: 'description',
-              content: m.companyJobs_metaDescription({
-                company: company.name,
-                boardName: seo.boardName,
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                thinCompanyJobs
-                  ? companyPath(company.slug)
-                  : `${companyPath(data.companySlug)}/jobs`,
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            m.companyJobs_metaTitle({ company: company.name }),
+          ),
+          description: m.companyJobs_metaDescription({
+            company: company.name,
+            boardName: seo.boardName,
+          }),
+          canonical: selfUrl(
+            seo.origin,
+            thinCompanyJobs
+              ? companyPath(company.slug)
+              : `${companyPath(data.companySlug)}/jobs`,
+          ),
+          ogImage: `${seo.origin}${companyPath(company.slug)}/og`,
+          siteName: seo.boardName,
+        }),
         thinCompanyJobs,
       );
       // Home → Companies → {Company} — entity trail only (tab row marks Jobs).
@@ -643,32 +611,22 @@ export const getCompanySalariesPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salaryCompanyTitle(locale, salary.companyName, range),
-              ),
-            },
-            {
-              name: 'description',
-              content: salaryCompanyMetaDescription(locale, {
-                company: salary.companyName,
-                range,
-                jobCount: salary.overallSalary?.jobCount ?? null,
-                categoryCount: salary.byCategory.length,
-                year: new Date().getFullYear(),
-              }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(seo.origin, companySalaryPath(salary.companySlug)),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salaryCompanyTitle(locale, salary.companyName, range),
+          ),
+          description: salaryCompanyMetaDescription(locale, {
+            company: salary.companyName,
+            range,
+            jobCount: salary.overallSalary?.jobCount ?? null,
+            categoryCount: salary.byCategory.length,
+            year: new Date().getFullYear(),
+          }),
+          canonical: selfUrl(seo.origin, companySalaryPath(salary.companySlug)),
+          ogImage: `${seo.origin}${companySalaryPath(salary.companySlug)}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const c = breadcrumbsCopy();
@@ -741,47 +699,40 @@ export const getCompanyCategorySalaryPage = createServerFn({ method: 'GET' })
           )
         : null;
       const head = noindexFollow(
-        {
-          meta: [
-            {
-              title: headTitle(
-                seo.boardName,
-                salaryCompanyCategoryTitle(
-                  locale,
-                  salary.companyName,
-                  salary.categoryName,
-                  range,
-                ),
-              ),
-            },
-            {
-              name: 'description',
-              content: salary.overallSalary
-                ? m.companySalaries_categoryMetaDescriptionWithData({
-                    category: salary.categoryName,
-                    company: salary.companyName,
-                    range: range!,
-                    jobCount: salary.overallSalary.jobCount,
-                  })
-                : m.companySalaries_categoryMetaDescriptionEmpty({
-                    category: salary.categoryName,
-                    company: salary.companyName,
-                  }),
-            },
-          ],
-          links: [
-            {
-              rel: 'canonical',
-              href: selfUrl(
-                seo.origin,
-                companyCategorySalaryPath(
-                  salary.companySlug,
-                  salary.categoryCanonicalSlug,
-                ),
-              ),
-            },
-          ],
-        },
+        pageHead({
+          title: headTitle(
+            seo.boardName,
+            salaryCompanyCategoryTitle(
+              locale,
+              salary.companyName,
+              salary.categoryName,
+              range,
+            ),
+          ),
+          description: salary.overallSalary
+            ? m.companySalaries_categoryMetaDescriptionWithData({
+                category: salary.categoryName,
+                company: salary.companyName,
+                range: range!,
+                jobCount: salary.overallSalary.jobCount,
+              })
+            : m.companySalaries_categoryMetaDescriptionEmpty({
+                category: salary.categoryName,
+                company: salary.companyName,
+              }),
+          canonical: selfUrl(
+            seo.origin,
+            companyCategorySalaryPath(
+              salary.companySlug,
+              salary.categoryCanonicalSlug,
+            ),
+          ),
+          ogImage: `${seo.origin}${companyCategorySalaryPath(
+            salary.companySlug,
+            salary.categoryCanonicalSlug,
+          )}/og`,
+          siteName: seo.boardName,
+        }),
         isSalaryPageNoindex(salary),
       );
       const c = breadcrumbsCopy();

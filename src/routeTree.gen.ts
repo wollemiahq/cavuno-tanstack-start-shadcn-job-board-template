@@ -100,6 +100,7 @@ import { Route as BlogAuthorAuthorSlugRouteImport } from './routes/blog.author.$
 import { Route as BlogOgChar123postSlugChar125DotjsonRouteImport } from './routes/blog.og.{$postSlug}[.]json'
 import { Route as BlogTagTagSlugRouteImport } from './routes/blog.tag.$tagSlug'
 import { Route as CompaniesCompanySlugIndexRouteImport } from './routes/companies.$companySlug.index'
+import { Route as CompaniesCompanySlugOgRouteImport } from './routes/companies.$companySlug.og'
 import { Route as CompaniesMarketsMarketRouteImport } from './routes/companies.markets.$market'
 import { Route as EmployerInvitesAcceptRouteImport } from './routes/employer.invites.accept'
 import { Route as EmployersClientRequestsConfirmRouteImport } from './routes/employers.client-requests.confirm'
@@ -109,6 +110,7 @@ import { Route as HelpArticlesHelpArticleSlugRouteImport } from './routes/help.a
 import { Route as HelpCategoriesHelpCategorySlugRouteImport } from './routes/help.categories.$helpCategorySlug'
 import { Route as JobsLocationsIndexRouteImport } from './routes/jobs.locations.index'
 import { Route as JobsSkillsSkillRouteImport } from './routes/jobs.skills.$skill'
+import { Route as PHandleOgRouteImport } from './routes/p.$handle.og'
 import { Route as SalariesCompaniesIndexRouteImport } from './routes/salaries.companies.index'
 import { Route as SalariesLocationsIndexRouteImport } from './routes/salaries.locations.index'
 import { Route as SalariesSkillsIndexRouteImport } from './routes/salaries.skills.index'
@@ -119,27 +121,35 @@ import { Route as CompaniesCompanySlugJobsIndexRouteImport } from './routes/comp
 import { Route as CompaniesCompanySlugJobsJobSlugRouteImport } from './routes/companies.$companySlug.jobs.$jobSlug'
 import { Route as CompaniesCompanySlugSalariesIndexRouteImport } from './routes/companies.$companySlug.salaries.index'
 import { Route as CompaniesCompanySlugSalariesCategorySlugRouteImport } from './routes/companies.$companySlug.salaries.$categorySlug'
+import { Route as CompaniesCompanySlugSalariesOgRouteImport } from './routes/companies.$companySlug.salaries.og'
 import { Route as EmployerSlugJobsIndexRouteImport } from './routes/employer.$slug.jobs.index'
 import { Route as EmployerSlugJobsNewRouteImport } from './routes/employer.$slug.jobs.new'
 import { Route as EmployersCompaniesSlugIndexRouteImport } from './routes/employers.companies.$slug.index'
 import { Route as EmployersCompaniesSlugClientsRouteImport } from './routes/employers.companies.$slug.clients'
 import { Route as EmployersCompaniesSlugMembersRouteImport } from './routes/employers.companies.$slug.members'
 import { Route as EmployersCompaniesSlugProfileRouteImport } from './routes/employers.companies.$slug.profile'
+import { Route as HelpArticlesHelpArticleSlugOgRouteImport } from './routes/help.articles.$helpArticleSlug.og'
 import { Route as JobsLocationsLocationIndexRouteImport } from './routes/jobs.locations.$location.index'
 import { Route as JobsLocationsLocationKeywordRouteImport } from './routes/jobs.locations.$location.$keyword'
 import { Route as SalariesLocationsSlugIndexRouteImport } from './routes/salaries.locations.$slug.index'
+import { Route as SalariesLocationsSlugOgRouteImport } from './routes/salaries.locations.$slug.og'
 import { Route as SalariesLocationsSlugSkillsRouteImport } from './routes/salaries.locations.$slug.skills'
 import { Route as SalariesLocationsSlugTitlesRouteImport } from './routes/salaries.locations.$slug.titles'
 import { Route as SalariesSkillsSlugIndexRouteImport } from './routes/salaries.skills.$slug.index'
 import { Route as SalariesSkillsSlugLocationSlugRouteImport } from './routes/salaries.skills.$slug.$locationSlug'
 import { Route as SalariesSkillsSlugLocationsRouteImport } from './routes/salaries.skills.$slug.locations'
+import { Route as SalariesSkillsSlugOgRouteImport } from './routes/salaries.skills.$slug.og'
 import { Route as SalariesTitlesSlugIndexRouteImport } from './routes/salaries.titles.$slug.index'
 import { Route as SalariesTitlesSlugLocationSlugRouteImport } from './routes/salaries.titles.$slug.$locationSlug'
 import { Route as SalariesTitlesSlugLocationsRouteImport } from './routes/salaries.titles.$slug.locations'
+import { Route as SalariesTitlesSlugOgRouteImport } from './routes/salaries.titles.$slug.og'
 import { Route as CompaniesCompanySlugJobsJobSlugOgRouteImport } from './routes/companies.$companySlug.jobs.$jobSlug.og'
+import { Route as CompaniesCompanySlugSalariesCategorySlugOgRouteImport } from './routes/companies.$companySlug.salaries.$categorySlug.og'
 import { Route as EmployerSlugJobsJobIdApplicantsRouteImport } from './routes/employer.$slug.jobs.$jobId.applicants'
 import { Route as EmployersCompaniesSlugJobsNewRouteImport } from './routes/employers.companies.$slug.jobs.new'
 import { Route as JobsLocationsLocationSkillsSkillRouteImport } from './routes/jobs.locations.$location.skills.$skill'
+import { Route as SalariesSkillsSlugLocationSlugOgRouteImport } from './routes/salaries.skills.$slug.$locationSlug.og'
+import { Route as SalariesTitlesSlugLocationSlugOgRouteImport } from './routes/salaries.titles.$slug.$locationSlug.og'
 import { Route as EmployersCompaniesSlugJobsJobIdApplicantsRouteImport } from './routes/employers.companies.$slug.jobs.$jobId.applicants'
 import { Route as EmployersCompaniesSlugJobsJobIdEditRouteImport } from './routes/employers.companies.$slug.jobs.$jobId.edit'
 
@@ -605,6 +615,11 @@ const CompaniesCompanySlugIndexRoute =
     path: '/companies/$companySlug/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CompaniesCompanySlugOgRoute = CompaniesCompanySlugOgRouteImport.update({
+  id: '/companies/$companySlug/og',
+  path: '/companies/$companySlug/og',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompaniesMarketsMarketRoute = CompaniesMarketsMarketRouteImport.update({
   id: '/companies/markets/$market',
   path: '/companies/markets/$market',
@@ -652,6 +667,11 @@ const JobsSkillsSkillRoute = JobsSkillsSkillRouteImport.update({
   id: '/jobs/skills/$skill',
   path: '/jobs/skills/$skill',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PHandleOgRoute = PHandleOgRouteImport.update({
+  id: '/og',
+  path: '/og',
+  getParentRoute: () => PHandleRoute,
 } as any)
 const SalariesCompaniesIndexRoute = SalariesCompaniesIndexRouteImport.update({
   id: '/salaries/companies/',
@@ -707,6 +727,12 @@ const CompaniesCompanySlugSalariesCategorySlugRoute =
     path: '/companies/$companySlug/salaries/$categorySlug',
     getParentRoute: () => rootRouteImport,
   } as any)
+const CompaniesCompanySlugSalariesOgRoute =
+  CompaniesCompanySlugSalariesOgRouteImport.update({
+    id: '/companies/$companySlug/salaries/og',
+    path: '/companies/$companySlug/salaries/og',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EmployerSlugJobsIndexRoute = EmployerSlugJobsIndexRouteImport.update({
   id: '/employer/$slug/jobs/',
   path: '/employer/$slug/jobs/',
@@ -741,6 +767,12 @@ const EmployersCompaniesSlugProfileRoute =
     path: '/employers/companies/$slug/profile',
     getParentRoute: () => rootRouteImport,
   } as any)
+const HelpArticlesHelpArticleSlugOgRoute =
+  HelpArticlesHelpArticleSlugOgRouteImport.update({
+    id: '/og',
+    path: '/og',
+    getParentRoute: () => HelpArticlesHelpArticleSlugRoute,
+  } as any)
 const JobsLocationsLocationIndexRoute =
   JobsLocationsLocationIndexRouteImport.update({
     id: '/jobs/locations/$location/',
@@ -759,6 +791,11 @@ const SalariesLocationsSlugIndexRoute =
     path: '/salaries/locations/$slug/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SalariesLocationsSlugOgRoute = SalariesLocationsSlugOgRouteImport.update({
+  id: '/salaries/locations/$slug/og',
+  path: '/salaries/locations/$slug/og',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SalariesLocationsSlugSkillsRoute =
   SalariesLocationsSlugSkillsRouteImport.update({
     id: '/salaries/locations/$slug/skills',
@@ -788,6 +825,11 @@ const SalariesSkillsSlugLocationsRoute =
     path: '/salaries/skills/$slug/locations',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SalariesSkillsSlugOgRoute = SalariesSkillsSlugOgRouteImport.update({
+  id: '/salaries/skills/$slug/og',
+  path: '/salaries/skills/$slug/og',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SalariesTitlesSlugIndexRoute = SalariesTitlesSlugIndexRouteImport.update({
   id: '/salaries/titles/$slug/',
   path: '/salaries/titles/$slug/',
@@ -805,11 +847,22 @@ const SalariesTitlesSlugLocationsRoute =
     path: '/salaries/titles/$slug/locations',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SalariesTitlesSlugOgRoute = SalariesTitlesSlugOgRouteImport.update({
+  id: '/salaries/titles/$slug/og',
+  path: '/salaries/titles/$slug/og',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CompaniesCompanySlugJobsJobSlugOgRoute =
   CompaniesCompanySlugJobsJobSlugOgRouteImport.update({
     id: '/og',
     path: '/og',
     getParentRoute: () => CompaniesCompanySlugJobsJobSlugRoute,
+  } as any)
+const CompaniesCompanySlugSalariesCategorySlugOgRoute =
+  CompaniesCompanySlugSalariesCategorySlugOgRouteImport.update({
+    id: '/og',
+    path: '/og',
+    getParentRoute: () => CompaniesCompanySlugSalariesCategorySlugRoute,
   } as any)
 const EmployerSlugJobsJobIdApplicantsRoute =
   EmployerSlugJobsJobIdApplicantsRouteImport.update({
@@ -828,6 +881,18 @@ const JobsLocationsLocationSkillsSkillRoute =
     id: '/jobs/locations/$location/skills/$skill',
     path: '/jobs/locations/$location/skills/$skill',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const SalariesSkillsSlugLocationSlugOgRoute =
+  SalariesSkillsSlugLocationSlugOgRouteImport.update({
+    id: '/og',
+    path: '/og',
+    getParentRoute: () => SalariesSkillsSlugLocationSlugRoute,
+  } as any)
+const SalariesTitlesSlugLocationSlugOgRoute =
+  SalariesTitlesSlugLocationSlugOgRouteImport.update({
+    id: '/og',
+    path: '/og',
+    getParentRoute: () => SalariesTitlesSlugLocationSlugRoute,
   } as any)
 const EmployersCompaniesSlugJobsJobIdApplicantsRoute =
   EmployersCompaniesSlugJobsJobIdApplicantsRouteImport.update({
@@ -909,7 +974,7 @@ export interface FileRoutesByFullPath {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
-  '/p/$handle': typeof PHandleRoute
+  '/p/$handle': typeof PHandleRouteWithChildren
   '/post/checkout-canceled': typeof PostCheckoutCanceledRoute
   '/post/success': typeof PostSuccessRoute
   '/products/$productSlug': typeof ProductsProductSlugRoute
@@ -932,14 +997,16 @@ export interface FileRoutesByFullPath {
   '/blog/author/$authorSlug': typeof BlogAuthorAuthorSlugRoute
   '/blog/og/{$postSlug}.json': typeof BlogOgChar123postSlugChar125DotjsonRoute
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
+  '/companies/$companySlug/og': typeof CompaniesCompanySlugOgRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
   '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
-  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
+  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRouteWithChildren
   '/help/categories/$helpCategorySlug': typeof HelpCategoriesHelpCategorySlugRoute
   '/jobs/skills/$skill': typeof JobsSkillsSkillRoute
+  '/p/$handle/og': typeof PHandleOgRoute
   '/talent/locations/$location': typeof TalentLocationsLocationRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/companies/$companySlug/': typeof CompaniesCompanySlugIndexRoute
@@ -950,18 +1017,23 @@ export interface FileRoutesByFullPath {
   '/salaries/titles/': typeof SalariesTitlesIndexRoute
   '/talent/locations/': typeof TalentLocationsIndexRoute
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
-  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
+  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRouteWithChildren
+  '/companies/$companySlug/salaries/og': typeof CompaniesCompanySlugSalariesOgRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
   '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
+  '/help/articles/$helpArticleSlug/og': typeof HelpArticlesHelpArticleSlugOgRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
+  '/salaries/locations/$slug/og': typeof SalariesLocationsSlugOgRoute
   '/salaries/locations/$slug/skills': typeof SalariesLocationsSlugSkillsRoute
   '/salaries/locations/$slug/titles': typeof SalariesLocationsSlugTitlesRoute
-  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRoute
+  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRouteWithChildren
   '/salaries/skills/$slug/locations': typeof SalariesSkillsSlugLocationsRoute
-  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRoute
+  '/salaries/skills/$slug/og': typeof SalariesSkillsSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRouteWithChildren
   '/salaries/titles/$slug/locations': typeof SalariesTitlesSlugLocationsRoute
+  '/salaries/titles/$slug/og': typeof SalariesTitlesSlugOgRoute
   '/companies/$companySlug/jobs/': typeof CompaniesCompanySlugJobsIndexRoute
   '/companies/$companySlug/salaries/': typeof CompaniesCompanySlugSalariesIndexRoute
   '/employer/$slug/jobs/': typeof EmployerSlugJobsIndexRoute
@@ -971,9 +1043,12 @@ export interface FileRoutesByFullPath {
   '/salaries/skills/$slug/': typeof SalariesSkillsSlugIndexRoute
   '/salaries/titles/$slug/': typeof SalariesTitlesSlugIndexRoute
   '/companies/$companySlug/jobs/$jobSlug/og': typeof CompaniesCompanySlugJobsJobSlugOgRoute
+  '/companies/$companySlug/salaries/$categorySlug/og': typeof CompaniesCompanySlugSalariesCategorySlugOgRoute
   '/employer/$slug/jobs/$jobId/applicants': typeof EmployerSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/new': typeof EmployersCompaniesSlugJobsNewRoute
   '/jobs/locations/$location/skills/$skill': typeof JobsLocationsLocationSkillsSkillRoute
+  '/salaries/skills/$slug/$locationSlug/og': typeof SalariesSkillsSlugLocationSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug/og': typeof SalariesTitlesSlugLocationSlugOgRoute
   '/employers/companies/$slug/jobs/$jobId/applicants': typeof EmployersCompaniesSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/$jobId/edit': typeof EmployersCompaniesSlugJobsJobIdEditRoute
 }
@@ -1044,7 +1119,7 @@ export interface FileRoutesByTo {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
-  '/p/$handle': typeof PHandleRoute
+  '/p/$handle': typeof PHandleRouteWithChildren
   '/post/checkout-canceled': typeof PostCheckoutCanceledRoute
   '/post/success': typeof PostSuccessRoute
   '/products/$productSlug': typeof ProductsProductSlugRoute
@@ -1067,14 +1142,16 @@ export interface FileRoutesByTo {
   '/blog/author/$authorSlug': typeof BlogAuthorAuthorSlugRoute
   '/blog/og/{$postSlug}.json': typeof BlogOgChar123postSlugChar125DotjsonRoute
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
+  '/companies/$companySlug/og': typeof CompaniesCompanySlugOgRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
   '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
-  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
+  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRouteWithChildren
   '/help/categories/$helpCategorySlug': typeof HelpCategoriesHelpCategorySlugRoute
   '/jobs/skills/$skill': typeof JobsSkillsSkillRoute
+  '/p/$handle/og': typeof PHandleOgRoute
   '/talent/locations/$location': typeof TalentLocationsLocationRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/companies/$companySlug': typeof CompaniesCompanySlugIndexRoute
@@ -1085,18 +1162,23 @@ export interface FileRoutesByTo {
   '/salaries/titles': typeof SalariesTitlesIndexRoute
   '/talent/locations': typeof TalentLocationsIndexRoute
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
-  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
+  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRouteWithChildren
+  '/companies/$companySlug/salaries/og': typeof CompaniesCompanySlugSalariesOgRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
   '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
+  '/help/articles/$helpArticleSlug/og': typeof HelpArticlesHelpArticleSlugOgRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
+  '/salaries/locations/$slug/og': typeof SalariesLocationsSlugOgRoute
   '/salaries/locations/$slug/skills': typeof SalariesLocationsSlugSkillsRoute
   '/salaries/locations/$slug/titles': typeof SalariesLocationsSlugTitlesRoute
-  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRoute
+  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRouteWithChildren
   '/salaries/skills/$slug/locations': typeof SalariesSkillsSlugLocationsRoute
-  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRoute
+  '/salaries/skills/$slug/og': typeof SalariesSkillsSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRouteWithChildren
   '/salaries/titles/$slug/locations': typeof SalariesTitlesSlugLocationsRoute
+  '/salaries/titles/$slug/og': typeof SalariesTitlesSlugOgRoute
   '/companies/$companySlug/jobs': typeof CompaniesCompanySlugJobsIndexRoute
   '/companies/$companySlug/salaries': typeof CompaniesCompanySlugSalariesIndexRoute
   '/employer/$slug/jobs': typeof EmployerSlugJobsIndexRoute
@@ -1106,9 +1188,12 @@ export interface FileRoutesByTo {
   '/salaries/skills/$slug': typeof SalariesSkillsSlugIndexRoute
   '/salaries/titles/$slug': typeof SalariesTitlesSlugIndexRoute
   '/companies/$companySlug/jobs/$jobSlug/og': typeof CompaniesCompanySlugJobsJobSlugOgRoute
+  '/companies/$companySlug/salaries/$categorySlug/og': typeof CompaniesCompanySlugSalariesCategorySlugOgRoute
   '/employer/$slug/jobs/$jobId/applicants': typeof EmployerSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/new': typeof EmployersCompaniesSlugJobsNewRoute
   '/jobs/locations/$location/skills/$skill': typeof JobsLocationsLocationSkillsSkillRoute
+  '/salaries/skills/$slug/$locationSlug/og': typeof SalariesSkillsSlugLocationSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug/og': typeof SalariesTitlesSlugLocationSlugOgRoute
   '/employers/companies/$slug/jobs/$jobId/applicants': typeof EmployersCompaniesSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/$jobId/edit': typeof EmployersCompaniesSlugJobsJobIdEditRoute
 }
@@ -1180,7 +1265,7 @@ export interface FileRoutesById {
   '/oauth/register': typeof OauthRegisterRoute
   '/oauth/revoke': typeof OauthRevokeRoute
   '/oauth/token': typeof OauthTokenRoute
-  '/p/$handle': typeof PHandleRoute
+  '/p/$handle': typeof PHandleRouteWithChildren
   '/post_/checkout-canceled': typeof PostCheckoutCanceledRoute
   '/post_/success': typeof PostSuccessRoute
   '/products/$productSlug': typeof ProductsProductSlugRoute
@@ -1203,14 +1288,16 @@ export interface FileRoutesById {
   '/blog/author/$authorSlug': typeof BlogAuthorAuthorSlugRoute
   '/blog/og/{$postSlug}.json': typeof BlogOgChar123postSlugChar125DotjsonRoute
   '/blog/tag/$tagSlug': typeof BlogTagTagSlugRoute
+  '/companies/$companySlug/og': typeof CompaniesCompanySlugOgRoute
   '/companies/markets/$market': typeof CompaniesMarketsMarketRoute
   '/employer/invites/accept': typeof EmployerInvitesAcceptRoute
   '/employers/client-requests/confirm': typeof EmployersClientRequestsConfirmRoute
   '/employers/invites/accept': typeof EmployersInvitesAcceptRoute
   '/employers/onboarding/$slug': typeof EmployersOnboardingSlugRoute
-  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRoute
+  '/help/articles/$helpArticleSlug': typeof HelpArticlesHelpArticleSlugRouteWithChildren
   '/help/categories/$helpCategorySlug': typeof HelpCategoriesHelpCategorySlugRoute
   '/jobs/skills/$skill': typeof JobsSkillsSkillRoute
+  '/p/$handle/og': typeof PHandleOgRoute
   '/talent/locations/$location': typeof TalentLocationsLocationRoute
   '/.well-known/oauth-protected-resource/': typeof DotwellKnownOauthProtectedResourceIndexRoute
   '/companies/$companySlug/': typeof CompaniesCompanySlugIndexRoute
@@ -1221,18 +1308,23 @@ export interface FileRoutesById {
   '/salaries/titles/': typeof SalariesTitlesIndexRoute
   '/talent/locations/': typeof TalentLocationsIndexRoute
   '/companies/$companySlug/jobs/$jobSlug': typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
-  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRoute
+  '/companies/$companySlug/salaries/$categorySlug': typeof CompaniesCompanySlugSalariesCategorySlugRouteWithChildren
+  '/companies/$companySlug/salaries/og': typeof CompaniesCompanySlugSalariesOgRoute
   '/employer/$slug/jobs/new': typeof EmployerSlugJobsNewRoute
   '/employers/companies/$slug/clients': typeof EmployersCompaniesSlugClientsRoute
   '/employers/companies/$slug/members': typeof EmployersCompaniesSlugMembersRoute
   '/employers/companies/$slug/profile': typeof EmployersCompaniesSlugProfileRoute
+  '/help/articles/$helpArticleSlug/og': typeof HelpArticlesHelpArticleSlugOgRoute
   '/jobs/locations/$location/$keyword': typeof JobsLocationsLocationKeywordRoute
+  '/salaries/locations/$slug/og': typeof SalariesLocationsSlugOgRoute
   '/salaries/locations/$slug/skills': typeof SalariesLocationsSlugSkillsRoute
   '/salaries/locations/$slug/titles': typeof SalariesLocationsSlugTitlesRoute
-  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRoute
+  '/salaries/skills/$slug/$locationSlug': typeof SalariesSkillsSlugLocationSlugRouteWithChildren
   '/salaries/skills/$slug/locations': typeof SalariesSkillsSlugLocationsRoute
-  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRoute
+  '/salaries/skills/$slug/og': typeof SalariesSkillsSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug': typeof SalariesTitlesSlugLocationSlugRouteWithChildren
   '/salaries/titles/$slug/locations': typeof SalariesTitlesSlugLocationsRoute
+  '/salaries/titles/$slug/og': typeof SalariesTitlesSlugOgRoute
   '/companies/$companySlug/jobs/': typeof CompaniesCompanySlugJobsIndexRoute
   '/companies/$companySlug/salaries/': typeof CompaniesCompanySlugSalariesIndexRoute
   '/employer/$slug/jobs/': typeof EmployerSlugJobsIndexRoute
@@ -1242,9 +1334,12 @@ export interface FileRoutesById {
   '/salaries/skills/$slug/': typeof SalariesSkillsSlugIndexRoute
   '/salaries/titles/$slug/': typeof SalariesTitlesSlugIndexRoute
   '/companies/$companySlug/jobs/$jobSlug/og': typeof CompaniesCompanySlugJobsJobSlugOgRoute
+  '/companies/$companySlug/salaries/$categorySlug/og': typeof CompaniesCompanySlugSalariesCategorySlugOgRoute
   '/employer/$slug/jobs/$jobId/applicants': typeof EmployerSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/new': typeof EmployersCompaniesSlugJobsNewRoute
   '/jobs/locations/$location/skills/$skill': typeof JobsLocationsLocationSkillsSkillRoute
+  '/salaries/skills/$slug/$locationSlug/og': typeof SalariesSkillsSlugLocationSlugOgRoute
+  '/salaries/titles/$slug/$locationSlug/og': typeof SalariesTitlesSlugLocationSlugOgRoute
   '/employers/companies/$slug/jobs/$jobId/applicants': typeof EmployersCompaniesSlugJobsJobIdApplicantsRoute
   '/employers/companies/$slug/jobs/$jobId/edit': typeof EmployersCompaniesSlugJobsJobIdEditRoute
 }
@@ -1340,6 +1435,7 @@ export interface FileRouteTypes {
     | '/blog/author/$authorSlug'
     | '/blog/og/{$postSlug}.json'
     | '/blog/tag/$tagSlug'
+    | '/companies/$companySlug/og'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
     | '/employers/client-requests/confirm'
@@ -1348,6 +1444,7 @@ export interface FileRouteTypes {
     | '/help/articles/$helpArticleSlug'
     | '/help/categories/$helpCategorySlug'
     | '/jobs/skills/$skill'
+    | '/p/$handle/og'
     | '/talent/locations/$location'
     | '/.well-known/oauth-protected-resource/'
     | '/companies/$companySlug/'
@@ -1359,17 +1456,22 @@ export interface FileRouteTypes {
     | '/talent/locations/'
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
+    | '/companies/$companySlug/salaries/og'
     | '/employer/$slug/jobs/new'
     | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
+    | '/help/articles/$helpArticleSlug/og'
     | '/jobs/locations/$location/$keyword'
+    | '/salaries/locations/$slug/og'
     | '/salaries/locations/$slug/skills'
     | '/salaries/locations/$slug/titles'
     | '/salaries/skills/$slug/$locationSlug'
     | '/salaries/skills/$slug/locations'
+    | '/salaries/skills/$slug/og'
     | '/salaries/titles/$slug/$locationSlug'
     | '/salaries/titles/$slug/locations'
+    | '/salaries/titles/$slug/og'
     | '/companies/$companySlug/jobs/'
     | '/companies/$companySlug/salaries/'
     | '/employer/$slug/jobs/'
@@ -1379,9 +1481,12 @@ export interface FileRouteTypes {
     | '/salaries/skills/$slug/'
     | '/salaries/titles/$slug/'
     | '/companies/$companySlug/jobs/$jobSlug/og'
+    | '/companies/$companySlug/salaries/$categorySlug/og'
     | '/employer/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/new'
     | '/jobs/locations/$location/skills/$skill'
+    | '/salaries/skills/$slug/$locationSlug/og'
+    | '/salaries/titles/$slug/$locationSlug/og'
     | '/employers/companies/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/$jobId/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -1475,6 +1580,7 @@ export interface FileRouteTypes {
     | '/blog/author/$authorSlug'
     | '/blog/og/{$postSlug}.json'
     | '/blog/tag/$tagSlug'
+    | '/companies/$companySlug/og'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
     | '/employers/client-requests/confirm'
@@ -1483,6 +1589,7 @@ export interface FileRouteTypes {
     | '/help/articles/$helpArticleSlug'
     | '/help/categories/$helpCategorySlug'
     | '/jobs/skills/$skill'
+    | '/p/$handle/og'
     | '/talent/locations/$location'
     | '/.well-known/oauth-protected-resource'
     | '/companies/$companySlug'
@@ -1494,17 +1601,22 @@ export interface FileRouteTypes {
     | '/talent/locations'
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
+    | '/companies/$companySlug/salaries/og'
     | '/employer/$slug/jobs/new'
     | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
+    | '/help/articles/$helpArticleSlug/og'
     | '/jobs/locations/$location/$keyword'
+    | '/salaries/locations/$slug/og'
     | '/salaries/locations/$slug/skills'
     | '/salaries/locations/$slug/titles'
     | '/salaries/skills/$slug/$locationSlug'
     | '/salaries/skills/$slug/locations'
+    | '/salaries/skills/$slug/og'
     | '/salaries/titles/$slug/$locationSlug'
     | '/salaries/titles/$slug/locations'
+    | '/salaries/titles/$slug/og'
     | '/companies/$companySlug/jobs'
     | '/companies/$companySlug/salaries'
     | '/employer/$slug/jobs'
@@ -1514,9 +1626,12 @@ export interface FileRouteTypes {
     | '/salaries/skills/$slug'
     | '/salaries/titles/$slug'
     | '/companies/$companySlug/jobs/$jobSlug/og'
+    | '/companies/$companySlug/salaries/$categorySlug/og'
     | '/employer/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/new'
     | '/jobs/locations/$location/skills/$skill'
+    | '/salaries/skills/$slug/$locationSlug/og'
+    | '/salaries/titles/$slug/$locationSlug/og'
     | '/employers/companies/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/$jobId/edit'
   id:
@@ -1610,6 +1725,7 @@ export interface FileRouteTypes {
     | '/blog/author/$authorSlug'
     | '/blog/og/{$postSlug}.json'
     | '/blog/tag/$tagSlug'
+    | '/companies/$companySlug/og'
     | '/companies/markets/$market'
     | '/employer/invites/accept'
     | '/employers/client-requests/confirm'
@@ -1618,6 +1734,7 @@ export interface FileRouteTypes {
     | '/help/articles/$helpArticleSlug'
     | '/help/categories/$helpCategorySlug'
     | '/jobs/skills/$skill'
+    | '/p/$handle/og'
     | '/talent/locations/$location'
     | '/.well-known/oauth-protected-resource/'
     | '/companies/$companySlug/'
@@ -1629,17 +1746,22 @@ export interface FileRouteTypes {
     | '/talent/locations/'
     | '/companies/$companySlug/jobs/$jobSlug'
     | '/companies/$companySlug/salaries/$categorySlug'
+    | '/companies/$companySlug/salaries/og'
     | '/employer/$slug/jobs/new'
     | '/employers/companies/$slug/clients'
     | '/employers/companies/$slug/members'
     | '/employers/companies/$slug/profile'
+    | '/help/articles/$helpArticleSlug/og'
     | '/jobs/locations/$location/$keyword'
+    | '/salaries/locations/$slug/og'
     | '/salaries/locations/$slug/skills'
     | '/salaries/locations/$slug/titles'
     | '/salaries/skills/$slug/$locationSlug'
     | '/salaries/skills/$slug/locations'
+    | '/salaries/skills/$slug/og'
     | '/salaries/titles/$slug/$locationSlug'
     | '/salaries/titles/$slug/locations'
+    | '/salaries/titles/$slug/og'
     | '/companies/$companySlug/jobs/'
     | '/companies/$companySlug/salaries/'
     | '/employer/$slug/jobs/'
@@ -1649,9 +1771,12 @@ export interface FileRouteTypes {
     | '/salaries/skills/$slug/'
     | '/salaries/titles/$slug/'
     | '/companies/$companySlug/jobs/$jobSlug/og'
+    | '/companies/$companySlug/salaries/$categorySlug/og'
     | '/employer/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/new'
     | '/jobs/locations/$location/skills/$skill'
+    | '/salaries/skills/$slug/$locationSlug/og'
+    | '/salaries/titles/$slug/$locationSlug/og'
     | '/employers/companies/$slug/jobs/$jobId/applicants'
     | '/employers/companies/$slug/jobs/$jobId/edit'
   fileRoutesById: FileRoutesById
@@ -1722,7 +1847,7 @@ export interface RootRouteChildren {
   OauthRegisterRoute: typeof OauthRegisterRoute
   OauthRevokeRoute: typeof OauthRevokeRoute
   OauthTokenRoute: typeof OauthTokenRoute
-  PHandleRoute: typeof PHandleRoute
+  PHandleRoute: typeof PHandleRouteWithChildren
   PostCheckoutCanceledRoute: typeof PostCheckoutCanceledRoute
   PostSuccessRoute: typeof PostSuccessRoute
   ProductsProductSlugRoute: typeof ProductsProductSlugRoute
@@ -1744,12 +1869,13 @@ export interface RootRouteChildren {
   BlogAuthorAuthorSlugRoute: typeof BlogAuthorAuthorSlugRoute
   BlogOgChar123postSlugChar125DotjsonRoute: typeof BlogOgChar123postSlugChar125DotjsonRoute
   BlogTagTagSlugRoute: typeof BlogTagTagSlugRoute
+  CompaniesCompanySlugOgRoute: typeof CompaniesCompanySlugOgRoute
   CompaniesMarketsMarketRoute: typeof CompaniesMarketsMarketRoute
   EmployerInvitesAcceptRoute: typeof EmployerInvitesAcceptRoute
   EmployersClientRequestsConfirmRoute: typeof EmployersClientRequestsConfirmRoute
   EmployersInvitesAcceptRoute: typeof EmployersInvitesAcceptRoute
   EmployersOnboardingSlugRoute: typeof EmployersOnboardingSlugRoute
-  HelpArticlesHelpArticleSlugRoute: typeof HelpArticlesHelpArticleSlugRoute
+  HelpArticlesHelpArticleSlugRoute: typeof HelpArticlesHelpArticleSlugRouteWithChildren
   HelpCategoriesHelpCategorySlugRoute: typeof HelpCategoriesHelpCategorySlugRoute
   JobsSkillsSkillRoute: typeof JobsSkillsSkillRoute
   TalentLocationsLocationRoute: typeof TalentLocationsLocationRoute
@@ -1762,18 +1888,22 @@ export interface RootRouteChildren {
   SalariesTitlesIndexRoute: typeof SalariesTitlesIndexRoute
   TalentLocationsIndexRoute: typeof TalentLocationsIndexRoute
   CompaniesCompanySlugJobsJobSlugRoute: typeof CompaniesCompanySlugJobsJobSlugRouteWithChildren
-  CompaniesCompanySlugSalariesCategorySlugRoute: typeof CompaniesCompanySlugSalariesCategorySlugRoute
+  CompaniesCompanySlugSalariesCategorySlugRoute: typeof CompaniesCompanySlugSalariesCategorySlugRouteWithChildren
+  CompaniesCompanySlugSalariesOgRoute: typeof CompaniesCompanySlugSalariesOgRoute
   EmployerSlugJobsNewRoute: typeof EmployerSlugJobsNewRoute
   EmployersCompaniesSlugClientsRoute: typeof EmployersCompaniesSlugClientsRoute
   EmployersCompaniesSlugMembersRoute: typeof EmployersCompaniesSlugMembersRoute
   EmployersCompaniesSlugProfileRoute: typeof EmployersCompaniesSlugProfileRoute
   JobsLocationsLocationKeywordRoute: typeof JobsLocationsLocationKeywordRoute
+  SalariesLocationsSlugOgRoute: typeof SalariesLocationsSlugOgRoute
   SalariesLocationsSlugSkillsRoute: typeof SalariesLocationsSlugSkillsRoute
   SalariesLocationsSlugTitlesRoute: typeof SalariesLocationsSlugTitlesRoute
-  SalariesSkillsSlugLocationSlugRoute: typeof SalariesSkillsSlugLocationSlugRoute
+  SalariesSkillsSlugLocationSlugRoute: typeof SalariesSkillsSlugLocationSlugRouteWithChildren
   SalariesSkillsSlugLocationsRoute: typeof SalariesSkillsSlugLocationsRoute
-  SalariesTitlesSlugLocationSlugRoute: typeof SalariesTitlesSlugLocationSlugRoute
+  SalariesSkillsSlugOgRoute: typeof SalariesSkillsSlugOgRoute
+  SalariesTitlesSlugLocationSlugRoute: typeof SalariesTitlesSlugLocationSlugRouteWithChildren
   SalariesTitlesSlugLocationsRoute: typeof SalariesTitlesSlugLocationsRoute
+  SalariesTitlesSlugOgRoute: typeof SalariesTitlesSlugOgRoute
   CompaniesCompanySlugJobsIndexRoute: typeof CompaniesCompanySlugJobsIndexRoute
   CompaniesCompanySlugSalariesIndexRoute: typeof CompaniesCompanySlugSalariesIndexRoute
   EmployerSlugJobsIndexRoute: typeof EmployerSlugJobsIndexRoute
@@ -2428,6 +2558,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompaniesCompanySlugIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/companies/$companySlug/og': {
+      id: '/companies/$companySlug/og'
+      path: '/companies/$companySlug/og'
+      fullPath: '/companies/$companySlug/og'
+      preLoaderRoute: typeof CompaniesCompanySlugOgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/companies/markets/$market': {
       id: '/companies/markets/$market'
       path: '/companies/markets/$market'
@@ -2490,6 +2627,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/jobs/skills/$skill'
       preLoaderRoute: typeof JobsSkillsSkillRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/p/$handle/og': {
+      id: '/p/$handle/og'
+      path: '/og'
+      fullPath: '/p/$handle/og'
+      preLoaderRoute: typeof PHandleOgRouteImport
+      parentRoute: typeof PHandleRoute
     }
     '/salaries/companies/': {
       id: '/salaries/companies/'
@@ -2561,6 +2705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CompaniesCompanySlugSalariesCategorySlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/companies/$companySlug/salaries/og': {
+      id: '/companies/$companySlug/salaries/og'
+      path: '/companies/$companySlug/salaries/og'
+      fullPath: '/companies/$companySlug/salaries/og'
+      preLoaderRoute: typeof CompaniesCompanySlugSalariesOgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/employer/$slug/jobs/': {
       id: '/employer/$slug/jobs/'
       path: '/employer/$slug/jobs'
@@ -2603,6 +2754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmployersCompaniesSlugProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help/articles/$helpArticleSlug/og': {
+      id: '/help/articles/$helpArticleSlug/og'
+      path: '/og'
+      fullPath: '/help/articles/$helpArticleSlug/og'
+      preLoaderRoute: typeof HelpArticlesHelpArticleSlugOgRouteImport
+      parentRoute: typeof HelpArticlesHelpArticleSlugRoute
+    }
     '/jobs/locations/$location/': {
       id: '/jobs/locations/$location/'
       path: '/jobs/locations/$location'
@@ -2622,6 +2780,13 @@ declare module '@tanstack/react-router' {
       path: '/salaries/locations/$slug'
       fullPath: '/salaries/locations/$slug/'
       preLoaderRoute: typeof SalariesLocationsSlugIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/salaries/locations/$slug/og': {
+      id: '/salaries/locations/$slug/og'
+      path: '/salaries/locations/$slug/og'
+      fullPath: '/salaries/locations/$slug/og'
+      preLoaderRoute: typeof SalariesLocationsSlugOgRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/salaries/locations/$slug/skills': {
@@ -2659,6 +2824,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SalariesSkillsSlugLocationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/salaries/skills/$slug/og': {
+      id: '/salaries/skills/$slug/og'
+      path: '/salaries/skills/$slug/og'
+      fullPath: '/salaries/skills/$slug/og'
+      preLoaderRoute: typeof SalariesSkillsSlugOgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/salaries/titles/$slug/': {
       id: '/salaries/titles/$slug/'
       path: '/salaries/titles/$slug'
@@ -2680,12 +2852,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SalariesTitlesSlugLocationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/salaries/titles/$slug/og': {
+      id: '/salaries/titles/$slug/og'
+      path: '/salaries/titles/$slug/og'
+      fullPath: '/salaries/titles/$slug/og'
+      preLoaderRoute: typeof SalariesTitlesSlugOgRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/companies/$companySlug/jobs/$jobSlug/og': {
       id: '/companies/$companySlug/jobs/$jobSlug/og'
       path: '/og'
       fullPath: '/companies/$companySlug/jobs/$jobSlug/og'
       preLoaderRoute: typeof CompaniesCompanySlugJobsJobSlugOgRouteImport
       parentRoute: typeof CompaniesCompanySlugJobsJobSlugRoute
+    }
+    '/companies/$companySlug/salaries/$categorySlug/og': {
+      id: '/companies/$companySlug/salaries/$categorySlug/og'
+      path: '/og'
+      fullPath: '/companies/$companySlug/salaries/$categorySlug/og'
+      preLoaderRoute: typeof CompaniesCompanySlugSalariesCategorySlugOgRouteImport
+      parentRoute: typeof CompaniesCompanySlugSalariesCategorySlugRoute
     }
     '/employer/$slug/jobs/$jobId/applicants': {
       id: '/employer/$slug/jobs/$jobId/applicants'
@@ -2707,6 +2893,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/jobs/locations/$location/skills/$skill'
       preLoaderRoute: typeof JobsLocationsLocationSkillsSkillRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/salaries/skills/$slug/$locationSlug/og': {
+      id: '/salaries/skills/$slug/$locationSlug/og'
+      path: '/og'
+      fullPath: '/salaries/skills/$slug/$locationSlug/og'
+      preLoaderRoute: typeof SalariesSkillsSlugLocationSlugOgRouteImport
+      parentRoute: typeof SalariesSkillsSlugLocationSlugRoute
+    }
+    '/salaries/titles/$slug/$locationSlug/og': {
+      id: '/salaries/titles/$slug/$locationSlug/og'
+      path: '/og'
+      fullPath: '/salaries/titles/$slug/$locationSlug/og'
+      preLoaderRoute: typeof SalariesTitlesSlugLocationSlugOgRouteImport
+      parentRoute: typeof SalariesTitlesSlugLocationSlugRoute
     }
     '/employers/companies/$slug/jobs/$jobId/applicants': {
       id: '/employers/companies/$slug/jobs/$jobId/applicants'
@@ -2749,6 +2949,31 @@ const BlogPostSlugRouteWithChildren = BlogPostSlugRoute._addFileChildren(
   BlogPostSlugRouteChildren,
 )
 
+interface PHandleRouteChildren {
+  PHandleOgRoute: typeof PHandleOgRoute
+}
+
+const PHandleRouteChildren: PHandleRouteChildren = {
+  PHandleOgRoute: PHandleOgRoute,
+}
+
+const PHandleRouteWithChildren =
+  PHandleRoute._addFileChildren(PHandleRouteChildren)
+
+interface HelpArticlesHelpArticleSlugRouteChildren {
+  HelpArticlesHelpArticleSlugOgRoute: typeof HelpArticlesHelpArticleSlugOgRoute
+}
+
+const HelpArticlesHelpArticleSlugRouteChildren: HelpArticlesHelpArticleSlugRouteChildren =
+  {
+    HelpArticlesHelpArticleSlugOgRoute: HelpArticlesHelpArticleSlugOgRoute,
+  }
+
+const HelpArticlesHelpArticleSlugRouteWithChildren =
+  HelpArticlesHelpArticleSlugRoute._addFileChildren(
+    HelpArticlesHelpArticleSlugRouteChildren,
+  )
+
 interface CompaniesCompanySlugJobsJobSlugRouteChildren {
   CompaniesCompanySlugJobsJobSlugOgRoute: typeof CompaniesCompanySlugJobsJobSlugOgRoute
 }
@@ -2762,6 +2987,51 @@ const CompaniesCompanySlugJobsJobSlugRouteChildren: CompaniesCompanySlugJobsJobS
 const CompaniesCompanySlugJobsJobSlugRouteWithChildren =
   CompaniesCompanySlugJobsJobSlugRoute._addFileChildren(
     CompaniesCompanySlugJobsJobSlugRouteChildren,
+  )
+
+interface CompaniesCompanySlugSalariesCategorySlugRouteChildren {
+  CompaniesCompanySlugSalariesCategorySlugOgRoute: typeof CompaniesCompanySlugSalariesCategorySlugOgRoute
+}
+
+const CompaniesCompanySlugSalariesCategorySlugRouteChildren: CompaniesCompanySlugSalariesCategorySlugRouteChildren =
+  {
+    CompaniesCompanySlugSalariesCategorySlugOgRoute:
+      CompaniesCompanySlugSalariesCategorySlugOgRoute,
+  }
+
+const CompaniesCompanySlugSalariesCategorySlugRouteWithChildren =
+  CompaniesCompanySlugSalariesCategorySlugRoute._addFileChildren(
+    CompaniesCompanySlugSalariesCategorySlugRouteChildren,
+  )
+
+interface SalariesSkillsSlugLocationSlugRouteChildren {
+  SalariesSkillsSlugLocationSlugOgRoute: typeof SalariesSkillsSlugLocationSlugOgRoute
+}
+
+const SalariesSkillsSlugLocationSlugRouteChildren: SalariesSkillsSlugLocationSlugRouteChildren =
+  {
+    SalariesSkillsSlugLocationSlugOgRoute:
+      SalariesSkillsSlugLocationSlugOgRoute,
+  }
+
+const SalariesSkillsSlugLocationSlugRouteWithChildren =
+  SalariesSkillsSlugLocationSlugRoute._addFileChildren(
+    SalariesSkillsSlugLocationSlugRouteChildren,
+  )
+
+interface SalariesTitlesSlugLocationSlugRouteChildren {
+  SalariesTitlesSlugLocationSlugOgRoute: typeof SalariesTitlesSlugLocationSlugOgRoute
+}
+
+const SalariesTitlesSlugLocationSlugRouteChildren: SalariesTitlesSlugLocationSlugRouteChildren =
+  {
+    SalariesTitlesSlugLocationSlugOgRoute:
+      SalariesTitlesSlugLocationSlugOgRoute,
+  }
+
+const SalariesTitlesSlugLocationSlugRouteWithChildren =
+  SalariesTitlesSlugLocationSlugRoute._addFileChildren(
+    SalariesTitlesSlugLocationSlugRouteChildren,
   )
 
 const rootRouteChildren: RootRouteChildren = {
@@ -2831,7 +3101,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthRegisterRoute: OauthRegisterRoute,
   OauthRevokeRoute: OauthRevokeRoute,
   OauthTokenRoute: OauthTokenRoute,
-  PHandleRoute: PHandleRoute,
+  PHandleRoute: PHandleRouteWithChildren,
   PostCheckoutCanceledRoute: PostCheckoutCanceledRoute,
   PostSuccessRoute: PostSuccessRoute,
   ProductsProductSlugRoute: ProductsProductSlugRoute,
@@ -2855,12 +3125,14 @@ const rootRouteChildren: RootRouteChildren = {
   BlogOgChar123postSlugChar125DotjsonRoute:
     BlogOgChar123postSlugChar125DotjsonRoute,
   BlogTagTagSlugRoute: BlogTagTagSlugRoute,
+  CompaniesCompanySlugOgRoute: CompaniesCompanySlugOgRoute,
   CompaniesMarketsMarketRoute: CompaniesMarketsMarketRoute,
   EmployerInvitesAcceptRoute: EmployerInvitesAcceptRoute,
   EmployersClientRequestsConfirmRoute: EmployersClientRequestsConfirmRoute,
   EmployersInvitesAcceptRoute: EmployersInvitesAcceptRoute,
   EmployersOnboardingSlugRoute: EmployersOnboardingSlugRoute,
-  HelpArticlesHelpArticleSlugRoute: HelpArticlesHelpArticleSlugRoute,
+  HelpArticlesHelpArticleSlugRoute:
+    HelpArticlesHelpArticleSlugRouteWithChildren,
   HelpCategoriesHelpCategorySlugRoute: HelpCategoriesHelpCategorySlugRoute,
   JobsSkillsSkillRoute: JobsSkillsSkillRoute,
   TalentLocationsLocationRoute: TalentLocationsLocationRoute,
@@ -2876,18 +3148,24 @@ const rootRouteChildren: RootRouteChildren = {
   CompaniesCompanySlugJobsJobSlugRoute:
     CompaniesCompanySlugJobsJobSlugRouteWithChildren,
   CompaniesCompanySlugSalariesCategorySlugRoute:
-    CompaniesCompanySlugSalariesCategorySlugRoute,
+    CompaniesCompanySlugSalariesCategorySlugRouteWithChildren,
+  CompaniesCompanySlugSalariesOgRoute: CompaniesCompanySlugSalariesOgRoute,
   EmployerSlugJobsNewRoute: EmployerSlugJobsNewRoute,
   EmployersCompaniesSlugClientsRoute: EmployersCompaniesSlugClientsRoute,
   EmployersCompaniesSlugMembersRoute: EmployersCompaniesSlugMembersRoute,
   EmployersCompaniesSlugProfileRoute: EmployersCompaniesSlugProfileRoute,
   JobsLocationsLocationKeywordRoute: JobsLocationsLocationKeywordRoute,
+  SalariesLocationsSlugOgRoute: SalariesLocationsSlugOgRoute,
   SalariesLocationsSlugSkillsRoute: SalariesLocationsSlugSkillsRoute,
   SalariesLocationsSlugTitlesRoute: SalariesLocationsSlugTitlesRoute,
-  SalariesSkillsSlugLocationSlugRoute: SalariesSkillsSlugLocationSlugRoute,
+  SalariesSkillsSlugLocationSlugRoute:
+    SalariesSkillsSlugLocationSlugRouteWithChildren,
   SalariesSkillsSlugLocationsRoute: SalariesSkillsSlugLocationsRoute,
-  SalariesTitlesSlugLocationSlugRoute: SalariesTitlesSlugLocationSlugRoute,
+  SalariesSkillsSlugOgRoute: SalariesSkillsSlugOgRoute,
+  SalariesTitlesSlugLocationSlugRoute:
+    SalariesTitlesSlugLocationSlugRouteWithChildren,
   SalariesTitlesSlugLocationsRoute: SalariesTitlesSlugLocationsRoute,
+  SalariesTitlesSlugOgRoute: SalariesTitlesSlugOgRoute,
   CompaniesCompanySlugJobsIndexRoute: CompaniesCompanySlugJobsIndexRoute,
   CompaniesCompanySlugSalariesIndexRoute:
     CompaniesCompanySlugSalariesIndexRoute,

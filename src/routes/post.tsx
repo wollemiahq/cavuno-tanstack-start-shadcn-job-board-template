@@ -26,9 +26,16 @@ export const Route = createFileRoute('/post')({
   validateSearch: (search: UrlSearchInput): PostSearch => ({
     plan: searchString(search.plan)?.trim() || undefined,
   }),
-  head: ({ loaderData }) => ({
-    meta: [{ title: headTitle(loaderData?.seo.boardName, m.postJob_title()) }],
-  }),
+  head: ({ loaderData }) => {
+    const title = headTitle(loaderData?.seo.boardName, m.postJob_title());
+    return {
+      meta: [
+        { title },
+        { property: 'og:title', content: title },
+        { property: 'og:type', content: 'website' },
+      ],
+    };
+  },
   loader: createPostLoader(),
   component: PostJobPage,
 });

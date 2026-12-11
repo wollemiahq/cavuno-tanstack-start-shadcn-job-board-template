@@ -92,7 +92,16 @@ export const MACHINE_TEMPLATES: readonly string[] = [
   '/blog/rss.xml',
   '/blog/og/$',
   '/blog/$postSlug/og',
+  '/companies/$companySlug/og',
   '/companies/$companySlug/jobs/$jobSlug/og',
+  '/companies/$companySlug/salaries/og',
+  '/companies/$companySlug/salaries/$categorySlug/og',
+  '/help/articles/$helpArticleSlug/og',
+  '/salaries/titles/$slug/og',
+  '/salaries/titles/$slug/$locationSlug/og',
+  '/salaries/skills/$slug/og',
+  '/salaries/skills/$slug/$locationSlug/og',
+  '/salaries/locations/$slug/og',
 ];
 
 type TemplateSegment =
