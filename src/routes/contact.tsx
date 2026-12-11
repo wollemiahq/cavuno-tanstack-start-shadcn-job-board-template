@@ -7,6 +7,8 @@ import { PageLayout } from '../components/layout/page-layout';
 import { m } from '../paraglide/messages';
 import { getContact } from '../server/contact';
 
+import { selfUrl } from '@/lib/self-url';
+
 export const Route = createFileRoute('/contact')({
   staticData: { ownsMain: true },
   loader: async () => {
@@ -19,6 +21,9 @@ export const Route = createFileRoute('/contact')({
       ? `${m.contact_title()} | ${loaderData.boardName}`
       : m.contact_title();
     const description = m.contact_description();
+    const canonical = loaderData?.origin
+      ? selfUrl(loaderData.origin, '/contact')
+      : null;
     return {
       meta: [
         { title },
@@ -26,7 +31,9 @@ export const Route = createFileRoute('/contact')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'website' },
+        ...(canonical ? [{ property: 'og:url', content: canonical }] : []),
       ],
+      links: canonical ? [{ rel: 'canonical', href: canonical }] : [],
     };
   },
   component: ContactPage,

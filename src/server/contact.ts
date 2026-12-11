@@ -3,6 +3,7 @@ import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
+import { readPublicOrigin } from '../lib/public-origin';
 import { sessionMiddleware } from '../lib/session-middleware';
 import { gatedRead } from './board-access';
 
@@ -73,8 +74,14 @@ export function validateContactInput(input: ContactInput): BoardContactInput {
 }
 
 /** Read the operator's contact-form switch. Older APIs safely appear disabled. */
-export const getContact = createServerFn({ method: 'GET' }).handler(() =>
-  getBoard().client.fetch<BoardContact>('/contact'),
+export const getContact = createServerFn({ method: 'GET' }).handler(
+  async () => {
+    const [contact, origin] = await Promise.all([
+      getBoard().client.fetch<BoardContact>('/contact'),
+      readPublicOrigin(),
+    ]);
+    return { ...contact, origin };
+  },
 );
 
 /**
