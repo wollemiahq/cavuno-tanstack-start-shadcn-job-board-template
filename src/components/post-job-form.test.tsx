@@ -203,6 +203,30 @@ describe('PostJobForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('allows decimal salary inputs for hourly rates', () => {
+    render(
+      <PostJobForm
+        DescriptionEditor={DescriptionEditor}
+        customFields={[]}
+        remotePermits={null}
+        locale="en"
+        officeLocationSuggestions={officeLocationSuggestions}
+        plans={plans}
+        onSubmit={vi.fn()}
+        onLogoFetch={vi.fn()}
+        onLogoUpload={vi.fn()}
+        onCheckout={vi.fn()}
+      />,
+    );
+
+    const minInput = screen.getByLabelText(m.postJob_salaryMinLabel());
+    const maxInput = screen.getByLabelText(m.postJob_salaryMaxLabel());
+    expect(minInput).toHaveAttribute('step', 'any');
+    expect(minInput).toHaveAttribute('inputmode', 'decimal');
+    expect(maxInput).toHaveAttribute('step', 'any');
+    expect(maxInput).toHaveAttribute('inputmode', 'decimal');
+  });
+
   it('sends an untouched required Yes/No field as No, and leaves an optional one unanswered', async () => {
     const onSubmit = vi.fn().mockResolvedValue({
       ok: true,

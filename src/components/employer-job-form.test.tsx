@@ -380,6 +380,40 @@ describe('EmployerJobForm', () => {
     expect('salaryMax' in body).toBe(false);
   });
 
+  it('allows and submits decimal hourly salary rates', async () => {
+    mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-1' } });
+
+    const { container } = await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="acme"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        mode={{ kind: 'edit', jobId: 'job-1', status: 'published' }}
+        job={{ ...draftJob, salaryTimeframe: 'per_hour' }}
+      />,
+    );
+
+    const minInput = container.querySelector('#job-salary-min')!;
+    const maxInput = container.querySelector('#job-salary-max')!;
+    expect(minInput).toHaveAttribute('step', 'any');
+    expect(minInput).toHaveAttribute('inputmode', 'decimal');
+    expect(maxInput).toHaveAttribute('step', 'any');
+    expect(maxInput).toHaveAttribute('inputmode', 'decimal');
+
+    fireEvent.change(minInput, { target: { value: '20.68' } });
+    fireEvent.change(maxInput, { target: { value: '24.5' } });
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => expect(mocks.updateJob).toHaveBeenCalledTimes(1));
+    const body = mocks.updateJob.mock.calls[0]![0].data.body;
+    expect(body.salaryMin).toBe(20.68);
+    expect(body.salaryMax).toBe(24.5);
+  });
+
   it('renews an expired job: shows the plan picker and checks out on save', async () => {
     // "Republish" on the jobs list lands an expired job here after the board
     // answers 402. If the picker stayed hidden there was no way to pay for a
