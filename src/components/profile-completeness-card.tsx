@@ -4,6 +4,7 @@ import { CheckCircle2, Circle } from 'lucide-react';
 
 import { m } from '../paraglide/messages';
 
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -20,6 +21,8 @@ export type ProfileChecklistItem = {
   done: boolean;
   /** Anchor of the section that completes the item (e.g. `#experience`). */
   href?: string;
+  /** Required before the profile appears in the talent directory. */
+  required?: boolean;
 };
 
 /**
@@ -59,11 +62,14 @@ export function ProfileCompletenessCard({
           {items.map((item) => (
             <li key={item.key} className="flex items-center gap-2 text-sm">
               {item.done ? (
-                <CheckCircle2 aria-hidden className="text-primary size-4" />
+                <CheckCircle2
+                  aria-hidden
+                  className="text-primary size-4 shrink-0"
+                />
               ) : (
                 <Circle
                   aria-hidden
-                  className="text-muted-foreground/50 size-4"
+                  className="text-muted-foreground/50 size-4 shrink-0"
                 />
               )}
               {item.done || !item.href ? (
@@ -78,6 +84,11 @@ export function ProfileCompletenessCard({
                   {item.label}
                 </a>
               )}
+              {item.required && !item.done ? (
+                <Badge variant="outline" className="ms-auto">
+                  {m.profileCompleteness_requiredBadge()}
+                </Badge>
+              ) : null}
             </li>
           ))}
         </ul>
