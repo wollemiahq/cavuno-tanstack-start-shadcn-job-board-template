@@ -33,16 +33,14 @@ import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { contentLocaleQuery } from '../lib/content-locale';
-import {
-  jobLandingCanonicalPath,
-  jobLandingConsolidation,
-} from '../lib/job-landing';
+import { jobLandingCanonicalPath } from '../lib/job-landing';
 import { localizePath } from '../lib/localized-path';
 import { readPlacesTree } from '../lib/places-tree-cache';
 import { readPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
+import { jobLocationLinks, jobLocationPageLinks } from './job-location-scope';
 import {
   combinationInPlaceCountCache,
   listingCacheKey,
@@ -188,7 +186,7 @@ async function placeSeoBase() {
       language: boardContext.language,
       origin,
     },
-    consolidation: jobLandingConsolidation(boardContext),
+    boardContext,
   };
 }
 
@@ -721,10 +719,40 @@ export const getJobsLocationsIndexPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
-      const [places, { seo, consolidation }] = await Promise.all([
+      const [tree, { seo, boardContext }] = await Promise.all([
         readPlacesTree(headers),
         placeSeoBase(),
       ]);
+      const { places: data, consolidation } = jobLocationLinks(
+        boardContext,
+        tree.data,
+      );
+      // /places includes countries selected by remote jobs, not the Remote
+      // arrangement itself. Its total is not the sum of those countries.
+      if (boardContext.jobLocationScope) {
+        const remote = await getBoard().jobs.list(
+          { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
+          { headers },
+        );
+        const jobCount = catalogJobCount(remote.count, remote.gatedCount);
+        if (jobCount)
+          data.push({
+            object: 'place',
+            id: 'arrangement:remote',
+            parentId: null,
+            slug: INDEXABLE_WORK_ARRANGEMENT,
+            canonicalSlug: INDEXABLE_WORK_ARRANGEMENT,
+            placeType: 'arrangement',
+            countryCode: null,
+            regionCode: null,
+            name: m.label_remoteRemote(),
+            displayName: m.label_remoteRemote(),
+            jobCount,
+          });
+      }
+      const places = boardContext.jobLocationScope
+        ? { ...tree, data, count: data.length }
+        : tree;
       const head = listingHead({
         title: listingPageTitle({
           heading: m.jobsLocationsIndex_heading(),
@@ -807,7 +835,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         placeRead,
         headers,
       );
-      const [place, listResult, { seo, consolidation }, placeTree] =
+      const [place, listResult, { seo, boardContext }, placeTree] =
         await Promise.all([
           placeRead,
           settled(
@@ -854,6 +882,12 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
       const list = listResult.value;
       const relatedSearches =
         'relatedSearches' in list ? list.relatedSearches : undefined;
+      const { places, current, consolidation, outside } = jobLocationPageLinks(
+        boardContext,
+        placeTree,
+        place,
+        arrangement,
+      );
       const searchRadius = placeSearchRadius(
         place,
         data.within,
@@ -864,7 +898,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
       const headingPlace = {
         displayName: arrangement
           ? place.displayName
-          : consolidatedPlaceName(placeTree?.data ?? [], place, {
+          : consolidatedPlaceName(places, current, {
               consolidation,
             }),
       };
@@ -880,7 +914,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         { name: crumbs.jobs, href: BOARD_PATHS.jobs },
         ...(arrangement
           ? [{ name: heading }]
-          : toJobsLocationHierarchyCrumbs(placeTree?.data ?? [], place, {
+          : toJobsLocationHierarchyCrumbs(places, current, {
               consolidation,
             })),
       ];
@@ -915,25 +949,26 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         // on-site and hybrid jobs within it. A work arrangement page's own
         // count is the listing's total: on the plain view it is unfiltered.
         // Plain views of standard places match the sitemap's 5-job floor.
-        arrangement
-          ? isWorkArrangementPageNoindex(
-              arrangement,
-              data,
-              catalogJobCount(list.count, list.gatedCount),
-            )
-          : place.suggested
-            ? (indexJobCount ?? 0) < SUGGESTED_PLACE_INDEX_MIN_JOBS
-            : isSearchRadiusViewNoindex(
-                searchRadius,
-                placeJobCount(placeTree?.data, place),
-              ) ||
-              (isPlainListingView(data) &&
-                isBelowJobsIndexingFloor(
-                  searchRadius
-                    ? placeJobCount(placeTree?.data, place)
-                    : (placeJobCount(placeTree?.data, place) ??
-                        catalogJobCount(list.count, list.gatedCount)),
-                )),
+        outside ||
+          (arrangement
+            ? isWorkArrangementPageNoindex(
+                arrangement,
+                data,
+                catalogJobCount(list.count, list.gatedCount),
+              )
+            : place.suggested
+              ? (indexJobCount ?? 0) < SUGGESTED_PLACE_INDEX_MIN_JOBS
+              : isSearchRadiusViewNoindex(
+                  searchRadius,
+                  placeJobCount(placeTree?.data, place),
+                ) ||
+                (isPlainListingView(data) &&
+                  isBelowJobsIndexingFloor(
+                    searchRadius
+                      ? placeJobCount(placeTree?.data, place)
+                      : (placeJobCount(placeTree?.data, place) ??
+                          catalogJobCount(list.count, list.gatedCount)),
+                  ))),
       );
       const jsonLd = asJsonObjects(
         [
@@ -954,12 +989,15 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         list,
         seo,
         relatedSearches,
-        relatedSearchesPlace: relatedSearchesPlace(
-          place,
-          arrangement,
-          searchRadius,
-          consolidation,
-        ),
+        suppressAlternates: outside,
+        relatedSearchesPlace: outside
+          ? null
+          : relatedSearchesPlace(
+              place,
+              arrangement,
+              searchRadius,
+              consolidation,
+            ),
         searchRadius,
         head,
         jsonLd,
@@ -1038,7 +1076,7 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         place,
         category,
         listResult,
-        { seo, consolidation },
+        { seo, boardContext },
         placeTree,
         inPlaceJobCount,
       ] = await Promise.all([
@@ -1068,6 +1106,8 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         ),
       ]);
       if (!place || !category) return { kind: 'not_found' as const };
+      const { places, current, consolidation, outside, allowed } =
+        jobLocationPageLinks(boardContext, placeTree, place, arrangement);
       if (place.redirectTo || category.redirectTo) {
         return {
           kind: 'redirect' as const,
@@ -1085,7 +1125,7 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
       const headingPlace = {
         displayName: arrangement
           ? place.displayName
-          : consolidatedPlaceName(placeTree?.data ?? [], place, {
+          : consolidatedPlaceName(places, current, {
               term: { categorySlug: category.canonicalSlug },
               consolidation,
             }),
@@ -1105,8 +1145,8 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         { name: crumbs.jobs, href: BOARD_PATHS.jobs },
         ...(arrangement
           ? [workArrangementCrumb(arrangement, place)]
-          : toJobsLocationHierarchyCrumbs(placeTree?.data ?? [], place, {
-              linkCurrent: true,
+          : toJobsLocationHierarchyCrumbs(places, current, {
+              linkCurrent: !outside,
               term: { categorySlug: category.canonicalSlug },
               consolidation,
             })),
@@ -1126,7 +1166,8 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
             jobLandingCanonicalPath(
               { placeSlug: data.locationSlug, categorySlug: data.categorySlug },
               consolidation,
-              list,
+              outside ? undefined : list,
+              allowed,
             ),
           ),
           description: listingMetaDescription({
@@ -1138,7 +1179,8 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         }),
         // Work arrangement combinations are not in the sitemap. Plain views
         // of standard combinations match the sitemap's 5-job floor.
-        arrangement !== null ||
+        outside ||
+          arrangement !== null ||
           isSearchRadiusViewNoindex(
             searchRadius,
             combinationNoindexCount(placeTree, place, inPlaceJobCount),
@@ -1168,12 +1210,15 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         list,
         seo,
         relatedSearches: list.relatedSearches,
-        relatedSearchesPlace: relatedSearchesPlace(
-          place,
-          arrangement,
-          searchRadius,
-          consolidation,
-        ),
+        suppressAlternates: outside,
+        relatedSearchesPlace: outside
+          ? null
+          : relatedSearchesPlace(
+              place,
+              arrangement,
+              searchRadius,
+              consolidation,
+            ),
         searchRadius,
         head,
         jsonLd,
@@ -1248,7 +1293,7 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         place,
         skill,
         listResult,
-        { seo, consolidation },
+        { seo, boardContext },
         placeTree,
         inPlaceJobCount,
       ] = await Promise.all([
@@ -1278,6 +1323,8 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         ),
       ]);
       if (!place || !skill) return { kind: 'not_found' as const };
+      const { places, current, consolidation, outside, allowed } =
+        jobLocationPageLinks(boardContext, placeTree, place, arrangement);
       if (place.redirectTo || skill.redirectTo) {
         return {
           kind: 'redirect' as const,
@@ -1295,7 +1342,7 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
       const headingPlace = {
         displayName: arrangement
           ? place.displayName
-          : consolidatedPlaceName(placeTree?.data ?? [], place, {
+          : consolidatedPlaceName(places, current, {
               term: { skillSlug: skill.canonicalSlug },
               consolidation,
             }),
@@ -1315,8 +1362,8 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         { name: crumbs.jobs, href: BOARD_PATHS.jobs },
         ...(arrangement
           ? [workArrangementCrumb(arrangement, place)]
-          : toJobsLocationHierarchyCrumbs(placeTree?.data ?? [], place, {
-              linkCurrent: true,
+          : toJobsLocationHierarchyCrumbs(places, current, {
+              linkCurrent: !outside,
               term: { skillSlug: skill.canonicalSlug },
               consolidation,
             })),
@@ -1336,7 +1383,8 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
             jobLandingCanonicalPath(
               { placeSlug: data.locationSlug, skillSlug: data.skillSlug },
               consolidation,
-              list,
+              outside ? undefined : list,
+              allowed,
             ),
           ),
           description: listingMetaDescription({
@@ -1348,7 +1396,8 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         }),
         // Work arrangement combinations are not in the sitemap. Plain views
         // of standard combinations match the sitemap's 5-job floor.
-        arrangement !== null ||
+        outside ||
+          arrangement !== null ||
           isSearchRadiusViewNoindex(
             searchRadius,
             combinationNoindexCount(placeTree, place, inPlaceJobCount),
@@ -1378,12 +1427,15 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         list,
         seo,
         relatedSearches: list.relatedSearches,
-        relatedSearchesPlace: relatedSearchesPlace(
-          place,
-          arrangement,
-          searchRadius,
-          consolidation,
-        ),
+        suppressAlternates: outside,
+        relatedSearchesPlace: outside
+          ? null
+          : relatedSearchesPlace(
+              place,
+              arrangement,
+              searchRadius,
+              consolidation,
+            ),
         searchRadius,
         head,
         jsonLd,
