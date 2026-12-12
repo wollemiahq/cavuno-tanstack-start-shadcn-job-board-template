@@ -38,6 +38,27 @@ afterEach(() => {
 
 describe('server /.well-known/cavuno analytics mount', () => {
   it('handles GET /.well-known/cavuno/analytics.js without hitting Start', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('script()', {
+          headers: { 'Content-Type': 'text/javascript' },
+        }),
+      ),
+    );
+    const response = await serverEntry.fetch(
+      new Request(
+        `https://board.example.com${WELL_KNOWN_ANALYTICS_SCRIPT_PATH}`,
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('script()');
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(startFetch).not.toHaveBeenCalled();
+  });
+
+  it('redirects when the analytics script is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     const response = await serverEntry.fetch(
       new Request(
         `https://board.example.com${WELL_KNOWN_ANALYTICS_SCRIPT_PATH}`,

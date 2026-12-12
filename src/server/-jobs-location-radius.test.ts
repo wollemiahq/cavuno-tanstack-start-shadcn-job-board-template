@@ -65,6 +65,7 @@ import {
   getJobsCategoryPage,
   getJobsLocationCategoryPage,
   getJobsLocationPage,
+  getJobsLocationsIndexPage,
   getJobsLocationSkillPage,
   getJobsSkillPage,
 } from './jobs-listing-pages';
@@ -140,6 +141,105 @@ beforeEach(() => {
   });
   mocks.list.mockResolvedValue(emptyList);
   mocks.search.mockResolvedValue({ ...emptyList, object: 'search_result' });
+});
+
+describe('scoped job locations', () => {
+  beforeEach(() => {
+    mocks.context.mockResolvedValue({
+      name: 'Fixture',
+      language: 'en',
+      jobLocationScope: { countries: ['NL'], subdivisions: [] },
+      jobLandingConsolidation: {
+        places: { 'fixture-place': 'foreign', foreign: null },
+      },
+    });
+    mocks.tree.mockResolvedValue({
+      count: 3,
+      data: [
+        { slug: 'fixture-place', countryCode: 'NL', jobCount: 12 },
+        { slug: 'foreign', countryCode: 'DE', jobCount: 22 },
+        {
+          id: 'remote-country:GB',
+          slug: 'britain',
+          countryCode: 'GB',
+          jobCount: 40,
+        },
+      ],
+    });
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: 12,
+      canonicalPath: '/jobs/locations/foreign/design',
+    });
+  });
+
+  it('counts only Dutch places and Remote without changing the shared places tree', async () => {
+    const directory = await getJobsLocationsIndexPage();
+    expect(directory.places.data.map((row) => row.slug)).toEqual([
+      'fixture-place',
+      'remote',
+    ]);
+    expect(directory.places.count).toBe(2);
+    expect(directory.consolidation?.places).toEqual({});
+    expect(placesTreeCache.get('board')?.data).toHaveLength(3);
+  });
+
+  it('keeps an in-scope combination indexable and refuses both foreign canonical sources', async () => {
+    mocks.resolve.mockResolvedValue(resolution('country', 'NL'));
+    const result = await getJobsLocationCategoryPage({
+      data: { ...page, categorySlug: 'design' },
+    });
+    if (result.kind !== 'ok') throw new Error('expected a listing');
+    expect(robots(result.head)).toBeUndefined();
+    expect(result.relatedSearchesPlace).toBe('fixture-place');
+    expect(result.head.links[0]?.href).toBe(
+      `https://fixture.example${localizePath('/jobs/locations/fixture-place/design')}`,
+    );
+  });
+
+  it('serves foreign listings and combinations without indexing, alternate or foreign facet links', async () => {
+    mocks.resolve.mockResolvedValue({
+      ...resolution('country', 'DE'),
+      sourceSlug: 'foreign',
+      canonicalSlug: 'foreign',
+    });
+    mocks.list.mockResolvedValue({
+      ...emptyList,
+      count: 22,
+      canonicalPath: '/jobs/design',
+    });
+    const data = { ...page, locationSlug: 'foreign' };
+    const results = await Promise.all([
+      getJobsLocationPage({ data }),
+      getJobsLocationCategoryPage({
+        data: { ...data, categorySlug: 'design' },
+      }),
+      getJobsLocationSkillPage({ data: { ...data, skillSlug: 'python' } }),
+      getJobsLocationPage({ data: { ...data, q: 'design' } }),
+    ]);
+    for (const [index, result] of results.entries()) {
+      if (result.kind !== 'ok') throw new Error('expected a listing');
+      expect(robots(result.head)?.content).toBe('noindex, follow');
+      expect(result.suppressAlternates).toBe(true);
+      expect(result.relatedSearchesPlace).toBeNull();
+      expect(
+        result.breadcrumbTrail.some(
+          (item) => 'href' in item && item.href?.includes('/locations/'),
+        ),
+      ).toBe(false);
+      const suffix = ['', '/design', '/skills/python', ''][index];
+      expect(result.head.links[0]?.href).toBe(
+        `https://fixture.example${localizePath(`/jobs/locations/foreign${suffix}`)}`,
+      );
+    }
+    expect(mocks.search).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ location: 'foreign' }),
+      }),
+      undefined,
+      expect.anything(),
+    );
+  });
 });
 
 describe('location listing search distance', () => {

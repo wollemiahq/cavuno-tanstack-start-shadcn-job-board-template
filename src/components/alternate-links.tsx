@@ -17,7 +17,8 @@
  * so alternates pointing at THIS origin under a canonical pointing at
  * ANOTHER origin is the classic "hreflang conflicts with canonical"
  * Search Console error. Derived generically from the canonical the
- * matched route put in its loader data — no per-route flags to forget.
+ * matched route put in its loader data. Out-of-scope job locations opt
+ * out explicitly because they remain self-canonical for search visitors.
  */
 import { useRouterState } from '@tanstack/react-router';
 
@@ -38,17 +39,19 @@ interface HeadWithLinks {
   links?: Array<{ rel?: string; href?: string }>;
 }
 
-export function matchesDeclareExternalCanonical(
+export function matchesSuppressAlternates(
   matches: Array<{ loaderData?: unknown }>,
   origin: string,
 ): boolean {
   return matches.some((match) => {
     // SAFETY: Route loaderData contracts are heterogeneous; this head probe
-    // only reads an optional canonical link shape before deciding hreflang output.
-    const head = (match.loaderData as { head?: HeadWithLinks } | undefined)
-      ?.head;
+    // reads only the optional opt-out and canonical link shape.
+    const data = match.loaderData as
+      | { head?: HeadWithLinks; suppressAlternates?: boolean }
+      | undefined;
+    if (data?.suppressAlternates === true) return true;
     return (
-      head?.links?.some(
+      data?.head?.links?.some(
         (link) =>
           link.rel === 'canonical' &&
           link.href !== undefined &&
@@ -62,12 +65,12 @@ export function AlternateLinks({ origin }: { origin: string }) {
   // The router exposes the DELOCALIZED href (rewrite.input) — exactly the
   // canonical path localizeHref expects.
   const href = useRouterState({ select: (state) => state.location.href });
-  const externalCanonical = useRouterState({
-    select: (state) => matchesDeclareExternalCanonical(state.matches, origin),
+  const suppressAlternates = useRouterState({
+    select: (state) => matchesSuppressAlternates(state.matches, origin),
   });
   const path = href.split(/[?#]/, 1)[0] ?? '/';
   if (EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
-  if (externalCanonical) return null;
+  if (suppressAlternates) return null;
   const activeLocale = getLocale();
   // QA builds compile pseudo-locales into `locales`; never advertise them.
   // English-only (the default) has no alternate language versions to declare.

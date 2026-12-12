@@ -70,6 +70,7 @@ describe('location jobs route — combined keyword and place filtering', () => {
       },
       relatedSearches: undefined,
       relatedSearchesPlace: 'sydney',
+      suppressAlternates: false,
       searchRadius: null,
       head: { meta: [], links: [] },
       jsonLd: [],

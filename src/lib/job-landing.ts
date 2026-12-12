@@ -34,8 +34,13 @@ export function jobLandingCanonicalPath(
   page: JobLandingPageInput,
   consolidation: JobLandingConsolidationMap | undefined,
   listing: { readonly canonicalPath?: string } & object = {},
+  allowed?: ReadonlySet<string>,
 ): string {
   const resolved = resolveJobLandingPage(page, consolidation);
+  const target = listing.canonicalPath?.match(
+    /^\/jobs\/locations\/([^/]+)/,
+  )?.[1];
+  if (allowed && target && !allowed.has(target)) return resolved.path;
   return resolved.placeSlug === page.placeSlug
     ? (listing.canonicalPath ?? resolved.path)
     : resolved.path;

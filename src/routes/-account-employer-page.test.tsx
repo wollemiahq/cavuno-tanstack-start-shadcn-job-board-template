@@ -51,6 +51,8 @@ const profile = {
   commuteRadiusKm: null,
   commuteRadiusDefaultKm: 50,
   interestedRoles: [],
+  profileComplete: true,
+  missingRequiredFields: [],
 } satisfies CandidateProfile;
 
 function renderPage() {
