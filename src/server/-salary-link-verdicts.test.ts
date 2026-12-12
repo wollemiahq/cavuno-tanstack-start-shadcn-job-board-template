@@ -52,7 +52,10 @@ vi.mock('../lib/board', () => ({
   }),
 }));
 import { getJobsCategoryPage } from './jobs-listing-pages';
-import { jobsCategorySlug } from './salary-link-verdicts';
+import {
+  indexableSalaryTitleSlug,
+  jobsCategorySlug,
+} from './salary-link-verdicts';
 
 const notFound = () =>
   new BoardApiError({
@@ -64,7 +67,7 @@ const notFound = () =>
 
 let run = 0;
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   mocks.dataSource.current = `board-${++run}`;
   mocks.resolve.mockResolvedValue({
@@ -85,6 +88,60 @@ function loadCategory() {
 function title(indexable: boolean) {
   return { canonicalSlug: 'fixture-role-salary', indexable };
 }
+
+describe.each([
+  { name: 'salary', lookup: indexableSalaryTitleSlug, api: mocks.title },
+  { name: 'category', lookup: jobsCategorySlug, api: mocks.resolve },
+])('$name verdict isolation', ({ lookup, api }) => {
+  const auth = { Authorization: 'Bearer fixture' };
+  const password = { 'x-board-access': 'fixture' };
+  const visible = { canonicalSlug: 'visible', indexable: true };
+
+  it('bypasses public verdicts without replacing them', async () => {
+    api.mockResolvedValueOnce(visible).mockRejectedValue(notFound());
+    expect(await lookup('role', {})).toBe('visible');
+    expect(await lookup('role', auth)).toBeNull();
+    expect(await lookup('role', password)).toBeNull();
+    expect(await lookup('role', {})).toBe('visible');
+    expect(api).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps private successes, misses and failures out of public caches', async () => {
+    api
+      .mockResolvedValueOnce(visible)
+      .mockRejectedValueOnce(notFound())
+      .mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValue({ ...visible, canonicalSlug: 'public' });
+    expect(await lookup('role', password)).toBe('visible');
+    expect(await lookup('role', auth)).toBeNull();
+    expect(await lookup('role', password)).toBeNull();
+    expect(await lookup('role', {})).toBe('public');
+    expect(await lookup('role', {})).toBe('public');
+    expect(api).toHaveBeenCalledTimes(4);
+  });
+
+  it('isolates timeouts and late results, but respects public back-off', async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = Promise.withResolvers<typeof visible>();
+      api
+        .mockReturnValueOnce(pending.promise)
+        .mockRejectedValueOnce(new Error('unavailable'))
+        .mockResolvedValue(visible);
+      const slow = lookup('role', auth);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(await slow).toBeNull();
+      expect(await lookup('role', {})).toBeNull();
+      expect(api).toHaveBeenCalledTimes(2);
+      pending.resolve(visible);
+      expect(await lookup('role', password)).toBe('visible');
+      expect(await lookup('role', {})).toBeNull();
+      expect(api).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('jobs category salary link verdict', () => {
   it("names the role's salary page when its own read says indexable", async () => {
