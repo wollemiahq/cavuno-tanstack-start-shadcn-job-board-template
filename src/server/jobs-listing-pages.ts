@@ -729,13 +729,7 @@ export const getJobsLocationsIndexPage = createServerFn({ method: 'GET' })
       );
       // /places includes countries selected by remote jobs, not the Remote
       // arrangement itself. Its total is not the sum of those countries.
-      if (
-        boardContext.jobLocationScope &&
-        !data.some(
-          (row) =>
-            (row.canonicalSlug ?? row.slug) === INDEXABLE_WORK_ARRANGEMENT,
-        )
-      ) {
+      if (boardContext.jobLocationScope) {
         const remote = await getBoard().jobs.list(
           { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
           { headers },

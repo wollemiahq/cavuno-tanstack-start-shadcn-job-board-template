@@ -1,7 +1,7 @@
 import { isJobLocationInScope } from '@cavuno/board/paths';
 
 import { jobLandingConsolidation } from '../lib/job-landing';
-import { INDEXABLE_WORK_ARRANGEMENT } from '../lib/work-arrangement';
+import { isWorkArrangementSlug } from '../lib/work-arrangement';
 
 import type {
   PublicBoard,
@@ -16,14 +16,15 @@ export function jobLocationLinks(board: PublicBoard, places: PublicPlace[]) {
   const map = jobLandingConsolidation(board);
   if (!scope) return { places, consolidation: map, allowed: undefined };
 
-  const allowed = new Set<string>([INDEXABLE_WORK_ARRANGEMENT]);
+  const allowed = new Set<string>();
   const visible = places.filter((place) => {
     if (
-      (place.canonicalSlug ?? place.slug) !== INDEXABLE_WORK_ARRANGEMENT &&
+      isWorkArrangementSlug(place.canonicalSlug ?? place.slug ?? undefined) ||
       !isJobLocationInScope(scope, place)
     )
       return false;
-    if (place.slug) allowed.add(place.slug);
+    if (place.slug && !isWorkArrangementSlug(place.slug))
+      allowed.add(place.slug);
     if (place.canonicalSlug) allowed.add(place.canonicalSlug);
     return true;
   });

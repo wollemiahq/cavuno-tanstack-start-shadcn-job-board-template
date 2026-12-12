@@ -184,6 +184,28 @@ describe('scoped job locations', () => {
     expect(placesTreeCache.get('board')?.data).toHaveLength(3);
   });
 
+  it('never uses a geographic slug as evidence of arrangement inventory', async () => {
+    mocks.tree.mockResolvedValue({
+      count: 3,
+      data: [
+        {
+          slug: 'foreign',
+          canonicalSlug: 'remote',
+          countryCode: 'DE',
+          jobCount: 12,
+        },
+        { slug: 'hybrid', countryCode: 'NL', jobCount: 9 },
+        { slug: 'on-site', countryCode: 'NL', jobCount: 8 },
+      ],
+    });
+    mocks.list.mockResolvedValue(emptyList);
+    expect((await getJobsLocationsIndexPage()).places.data).toEqual([]);
+    mocks.list.mockResolvedValue({ ...emptyList, count: 2, gatedCount: 3 });
+    expect((await getJobsLocationsIndexPage()).places.data).toEqual([
+      expect.objectContaining({ slug: 'remote', jobCount: 5 }),
+    ]);
+  });
+
   it('keeps an in-scope combination indexable and refuses both foreign canonical sources', async () => {
     mocks.resolve.mockResolvedValue(resolution('country', 'NL'));
     const result = await getJobsLocationCategoryPage({
