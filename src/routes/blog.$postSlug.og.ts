@@ -16,6 +16,7 @@ import { buildBlogOgHtml, truncate } from '../lib/blog-og';
 import { getBoard } from '../lib/board';
 import { rethrowBoardApiShed } from '../lib/board-api-shed.server';
 import { readBoardContext } from '../lib/board-context-cache';
+import { readBoardSeo } from '../lib/board-seo-cache';
 import { loadOgFont, ogFontStack } from '../lib/og-font';
 import { ogNotFoundResponse, ogUnavailableResponse } from '../lib/og-http';
 import { ogImageSrc } from '../lib/og-image';
@@ -78,7 +79,7 @@ async function renderBlogOg(post: Post): Promise<Response> {
   // `null` drops the frame with it (see og-image.ts).
   const avatarSrc = ogImageSrc(author?.avatarUrl);
   const [seo, { language }] = await Promise.all([
-    getBoard().seo(),
+    readBoardSeo(),
     readBoardContext(),
   ]);
 

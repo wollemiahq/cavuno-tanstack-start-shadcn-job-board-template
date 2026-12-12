@@ -34,6 +34,10 @@ export const getTipPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
+      const boardContextRead = readBoardContext();
+      const originRead = readPublicOrigin();
+      boardContextRead.catch(() => undefined);
+      originRead.catch(() => undefined);
       let tipJar: TipJar;
       try {
         tipJar = await getBoard().tipJar.get({ headers });
@@ -42,8 +46,8 @@ export const getTipPage = createServerFn({ method: 'GET' })
         throw error;
       }
       const [boardContext, origin] = await Promise.all([
-        readBoardContext(),
-        readPublicOrigin(),
+        boardContextRead,
+        originRead,
       ]);
       const canonical = selfUrl(origin, BOARD_PATHS.tip);
       const description =

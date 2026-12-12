@@ -52,12 +52,11 @@ export const getLegalPageView = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async () => {
       const meta = LEGAL_PAGES[data.type];
-      const boardContext = await readBoardContext();
 
       // The Impressum is published once the operator has written it, in
       // any language (`impressumHasContent`, the rule the footer link,
-      // sitemap and well-known manifest share). Checked before the origin
-      // read and metadata so an unwritten one 404s cheaply.
+      // sitemap and well-known manifest share). Checked before any network
+      // read so an unwritten page 404s cheaply.
       if (data.type === 'impressum' && !impressumHasContent()) {
         throw notFound();
       }
@@ -65,7 +64,10 @@ export const getLegalPageView = createServerFn({ method: 'GET' })
       const content = resolveLegalContent(data.type);
       if (content === null) throw notFound();
 
-      const origin = await readPublicOrigin();
+      const [boardContext, origin] = await Promise.all([
+        readBoardContext(),
+        readPublicOrigin(),
+      ]);
       const seo = {
         boardName: boardContext.name,
         language: boardContext.language,

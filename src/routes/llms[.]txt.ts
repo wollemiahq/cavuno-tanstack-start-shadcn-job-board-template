@@ -11,7 +11,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { resolveLegalContent } from '../content/legal';
 import { impressumHasContent } from '../content/legal/impressum-availability';
-import { getPrimaryBoard } from '../lib/board';
+import { readPrimaryBoardContext } from '../lib/board-context-cache';
 import { readPrimaryPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
 import { resolveHomeCopy } from '../server/home-copy';
@@ -25,7 +25,7 @@ const LEGAL_PAGES = [
 
 async function handle(request: Request): Promise<Response> {
   const [context, origin] = await Promise.all([
-    getPrimaryBoard().context(),
+    readPrimaryBoardContext(),
     readPrimaryPublicOrigin(),
   ]);
   // The home page's meta description, without the counts it never reads

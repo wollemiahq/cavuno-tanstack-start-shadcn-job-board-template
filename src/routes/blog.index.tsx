@@ -9,7 +9,6 @@ import {
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { subscribeNewsletter } from '../server/newsletter';
-import { getBoardContext } from '../server/queries';
 import { createBlogIndexLoader, type BlogSearch } from './-blog-index-loader';
 
 import { BlogArchivePage } from '@/components/board/blog-archive-page';
@@ -35,10 +34,7 @@ export const Route = createFileRoute('/blog/')({
     q: searchQueryString(search.q),
   }),
   loaderDeps: ({ search }) => search,
-  loader: createBlogIndexLoader(undefined, async () => {
-    const board = await getBoardContext();
-    return board.features.blog === true;
-  }),
+  loader: createBlogIndexLoader(),
   head: ({ loaderData }) =>
     loaderData
       ? { ...loaderData.head, scripts: jsonLdHeadScripts(loaderData.jsonLd) }

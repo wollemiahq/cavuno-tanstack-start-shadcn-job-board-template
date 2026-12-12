@@ -12,6 +12,7 @@ import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import { readPublicPlans } from '../lib/public-plans-cache';
 import { m } from '../paraglide/messages';
 import { gatedRead } from './board-access';
 
@@ -59,11 +60,13 @@ export const getMembershipsPage = createServerFn({ method: 'GET' })
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
       const [plansEnvelope, boardContext, origin] = await Promise.all([
-        getBoard().plans.list({ purpose: 'membership' }, { headers }),
+        readPublicPlans(headers),
         readBoardContext(),
         readPublicOrigin(),
       ]);
-      const plans = [...plansEnvelope.data].sort(byDisplayOrder);
+      const plans = plansEnvelope.data
+        .filter((plan) => plan.purpose === 'membership')
+        .sort(byDisplayOrder);
       const seo = {
         boardName: boardContext.name,
         contactEmail: boardContext.contact?.email ?? null,
@@ -132,10 +135,9 @@ export const getPostingMembershipPlans = createServerFn({ method: 'GET' })
     gatedRead(context, async (headers) => {
       const board = await readBoardContext();
       if (!board.posting?.requiresMembership) return [];
-      const plans = await getBoard().plans.list(
-        { purpose: 'membership' },
-        { headers },
-      );
-      return [...plans.data].sort(byDisplayOrder);
+      const plans = await readPublicPlans(headers);
+      return plans.data
+        .filter((plan) => plan.purpose === 'membership')
+        .sort(byDisplayOrder);
     }),
   );

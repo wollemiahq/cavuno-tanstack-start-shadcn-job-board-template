@@ -7,7 +7,7 @@ import type { getBlogPostPage } from '../server/blog-pages';
 import type { resolveRedirect } from '../server/queries';
 
 export interface BlogPostLoaderDependencies {
-  getBoardContext: () => Promise<{ features: { blog?: boolean } }>;
+  getBoardContext?: () => Promise<{ features: { blog?: boolean } }>;
   getBlogPostPage: typeof getBlogPostPage;
   resolveRedirect: typeof resolveRedirect;
 }
@@ -28,10 +28,14 @@ export function createBlogPostLoader(deps: BlogPostLoaderDependencies) {
   }) => {
     let page: Awaited<ReturnType<typeof getBlogPostPage>>;
     try {
-      page = await loadIfBlogEnabled(
-        async () => (await deps.getBoardContext()).features.blog === true,
-        () => deps.getBlogPostPage({ data: { postSlug: params.postSlug } }),
-      );
+      const read = () =>
+        deps.getBlogPostPage({ data: { postSlug: params.postSlug } });
+      page = await (deps.getBoardContext
+        ? loadIfBlogEnabled(
+            async () => (await deps.getBoardContext!()).features.blog === true,
+            read,
+          )
+        : read());
     } catch (error) {
       if (!isNotFound(error)) throw error;
       return followManagedRedirect(

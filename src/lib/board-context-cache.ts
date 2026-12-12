@@ -31,7 +31,7 @@
  * A rejected read is never retained: the entry is dropped so the next
  * request retries instead of pinning a failure for the whole TTL.
  */
-import { getBoard } from './board';
+import { getBoard, getPrimaryBoard } from './board';
 import { createBoardContextCache } from './board-context-cache-core';
 import { tryGetRequest } from './current-request.server';
 import { getDataSource } from './data-source.server';
@@ -100,6 +100,25 @@ const cache = createBoardContextCache<BoardContext>(
 
 export const readBoardContext = cache.readBoardContext;
 
+const primaryCache = createBoardContextCache<BoardContext>(
+  {
+    getBoardContext: () =>
+      getPrimaryBoard().context(BOARD_CONTEXT_FETCH_OPTIONS),
+    getFreshBoardContext: () =>
+      getPrimaryBoard().context(BOARD_CONTEXT_FETCH_OPTIONS),
+    getDataSource: () => 'board',
+    now: Date.now,
+    getRequestScope: tryGetRequest,
+  },
+  CONTEXT_TTL_MS,
+  OFFER_GATE_TTL_MS,
+  PRODUCTS_GATE_TTL_MS,
+  TIP_JAR_GATE_TTL_MS,
+);
+
+/** Deployment-wide primary board context (never follows a demo preference cookie). */
+export const readPrimaryBoardContext = primaryCache.readBoardContext;
+
 /** Bypass isolate and shared edge caches for operator kill switches. */
 export const refreshBoardContext = cache.refreshBoardContext;
 
@@ -109,6 +128,9 @@ export const readStaleBoardContext = cache.readStaleBoardContext;
 /** Test seam: drop everything held for the current or all data sources. */
 export function resetBoardContextCache(source?: DataSource): void {
   cache.resetBoardContextCache(source);
+  if (!source || source === 'board') {
+    primaryCache.resetBoardContextCache('board');
+  }
 }
 
 /**

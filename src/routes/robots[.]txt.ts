@@ -6,7 +6,7 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
-import { getPrimaryBoard } from '../lib/board';
+import { readPrimaryBoardSeo } from '../lib/board-seo-cache';
 import { robotsResponse } from '../lib/seo-handlers';
 
 const ROBOTS_EDGE_CACHE_CONTROL =
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/robots.txt')({
   server: {
     handlers: {
       GET: async () => {
-        const res = robotsResponse(await getPrimaryBoard().seo());
+        const res = robotsResponse(await readPrimaryBoardSeo());
         if (res.status === 200) {
           res.headers.set(
             'Cloudflare-CDN-Cache-Control',

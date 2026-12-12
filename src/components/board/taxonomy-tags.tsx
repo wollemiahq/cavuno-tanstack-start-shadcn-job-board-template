@@ -42,7 +42,7 @@ export function TaxonomyTags({
       {chips.map((chip) => (
         <Badge
           key={chip.key}
-          render={<Link to={chip.href} {...newTabProps} />}
+          render={<Link to={chip.href} preload={false} {...newTabProps} />}
           variant="outline"
           className={cn(chipSize[size], 'hover:no-underline')}
         >

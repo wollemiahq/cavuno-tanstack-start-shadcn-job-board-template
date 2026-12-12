@@ -4,7 +4,7 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
-import { getPrimaryBoard } from '../lib/board';
+import { readPrimaryBoardSeo } from '../lib/board-seo-cache';
 import { indexNowResponse } from '../lib/seo-handlers';
 
 const INDEXNOW_EDGE_CACHE_CONTROL =
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/indexnow-key.txt')({
   server: {
     handlers: {
       GET: async () => {
-        const res = indexNowResponse(await getPrimaryBoard().seo());
+        const res = indexNowResponse(await readPrimaryBoardSeo());
         if (res.status === 200) {
           res.headers.set(
             'Cloudflare-CDN-Cache-Control',

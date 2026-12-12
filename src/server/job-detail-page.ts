@@ -10,15 +10,17 @@
  * Replaces the route's getJob + getSeoBase pair with a single RPC so client
  * navigation does not grow a second head-only round trip.
  */
+import { isBoardApiError, isNotFound, type BoardUser } from '@cavuno/board';
 import {
   confidentialCompanySlug,
   isConfidentialCompanySlug,
   jobDetailPath,
 } from '@cavuno/board/paths';
 import { createJobPostingJsonLd, listingJsonLd } from '@cavuno/board/seo';
-import { notFound } from '@tanstack/react-router';
+import { isRedirect, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
+import { resolveRuntimeFeatureFlags } from '../board/board-feature-flags';
 import { APPLY_GATEWAY_QUERY, getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
@@ -48,6 +50,63 @@ function asJsonObjects<T>(value: T): JsonObject[] {
   return JSON.parse(JSON.stringify(value)) as JsonObject[];
 }
 
+export type JobDetailApplicationState =
+  | 'applied'
+  | 'not-applied'
+  | 'not-requested'
+  | 'unknown';
+
+/**
+ * Resolve the signed-in viewer and prior application state in the same server
+ * call as the public job detail read, avoiding separate `/_serverFn` RPCs and
+ * eliminating the duplicate `me.retrieve` round trip.
+ */
+export async function readJobDetailViewerState<TApplication>(options: {
+  hasSession: boolean;
+  jobSlug: string;
+  readNativeApplicationsEnabled: () => Promise<boolean>;
+  retrieveMe: () => Promise<BoardUser>;
+  retrieveMyApplication: (jobSlug: string) => Promise<TApplication | null>;
+}): Promise<{
+  user: BoardUser | null;
+  applicationState: JobDetailApplicationState;
+}> {
+  if (!options.hasSession) {
+    return { user: null, applicationState: 'not-requested' };
+  }
+  let user: BoardUser;
+  try {
+    user = await options.retrieveMe();
+  } catch (error) {
+    if (isRedirect(error)) throw error;
+    return { user: null, applicationState: 'not-requested' };
+  }
+  if (!user.emailVerified) {
+    return { user, applicationState: 'not-requested' };
+  }
+  if (!(await options.readNativeApplicationsEnabled())) {
+    return { user, applicationState: 'not-applied' };
+  }
+  try {
+    const application = await options.retrieveMyApplication(options.jobSlug);
+    return {
+      user,
+      applicationState: application === null ? 'not-applied' : 'applied',
+    };
+  } catch (error) {
+    if (isNotFound(error)) {
+      return { user, applicationState: 'not-applied' };
+    }
+    if (
+      isBoardApiError(error) &&
+      error.code === 'applications_native_disabled'
+    ) {
+      return { user, applicationState: 'not-applied' };
+    }
+    return { user, applicationState: 'unknown' };
+  }
+}
+
 export const getJobDetailPage = createServerFn({ method: 'GET' })
   .validator((input: { jobSlug: string; companySlug?: string }) => input)
   .middleware([boardAccessMiddleware])
@@ -56,16 +115,30 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
       const board = getBoard();
       const skipCompanyLookup =
         !data.companySlug || isConfidentialCompanySlug(data.companySlug);
-      const [job, boardContext, origin, fetchedCompany] = await Promise.all([
-        board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
-        readBoardContext(),
-        readPublicOrigin(),
-        skipCompanyLookup
-          ? Promise.resolve(null)
-          : board.companies
-              .retrieve(data.companySlug!, undefined, { headers })
-              .catch(() => null),
-      ]);
+      const boardContextRead = readBoardContext();
+      const viewerRead = readJobDetailViewerState({
+        hasSession: context.session !== null,
+        jobSlug: data.jobSlug,
+        readNativeApplicationsEnabled: async () =>
+          resolveRuntimeFeatureFlags((await boardContextRead).features)
+            .nativeApplications,
+        retrieveMe: () => board.me.retrieve(undefined, { headers }),
+        retrieveMyApplication: (jobSlug) =>
+          board.jobs.myApplication(jobSlug, { headers }),
+      });
+      viewerRead.catch(() => undefined);
+      const [job, boardContext, origin, fetchedCompany, viewer] =
+        await Promise.all([
+          board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
+          boardContextRead,
+          readPublicOrigin(),
+          skipCompanyLookup
+            ? Promise.resolve(null)
+            : board.companies
+                .retrieve(data.companySlug!, undefined, { headers })
+                .catch(() => null),
+          viewerRead,
+        ]);
       const isConfidential = job.isConfidential === true;
       if (
         isConfidential &&
@@ -227,6 +300,8 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
 
       return {
         job,
+        user: viewer.user,
+        applicationState: viewer.applicationState,
         companySummary: company?.summary ?? null,
         companyMembershipPlanName: company?.membership?.planName ?? null,
         // A company salaries page is indexable whenever it exists, which the

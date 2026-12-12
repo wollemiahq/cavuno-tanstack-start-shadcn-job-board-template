@@ -5,6 +5,7 @@ import { getRequest } from '@tanstack/react-start/server';
 
 import { blogDisabledResponse } from '../lib/blog-enabled';
 import { getPrimaryBoard } from '../lib/board';
+import { readPrimaryBoardContext } from '../lib/board-context-cache';
 import { localizePath } from '../lib/localized-path';
 import { readPrimaryPublicOrigin } from '../lib/public-origin';
 import { m } from '../paraglide/messages';
@@ -72,7 +73,7 @@ export const Route = createFileRoute('/blog/rss.xml')({
         // A cacheable discovery file belongs to the primary deployment even
         // while this browser previews a demo board with different features.
         const board = getPrimaryBoard();
-        const context = await board.context({ cache: 'no-store' });
+        const context = await readPrimaryBoardContext();
         if (context.features.blog !== true) return blogDisabledResponse();
         const [origin, posts] = await Promise.all([
           readPrimaryPublicOrigin(),

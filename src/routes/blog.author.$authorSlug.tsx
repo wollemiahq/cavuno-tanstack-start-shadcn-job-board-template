@@ -8,8 +8,6 @@ import {
 } from '@tanstack/react-router';
 
 import { m } from '../paraglide/messages';
-import { getBoardContext } from '../server/queries';
-import { loadIfBlogEnabled } from './-blog-enabled';
 
 import { BlogArchivePage } from '@/components/board/blog-archive-page';
 import { CursorPagination } from '@/components/board/cursor-pagination';
@@ -39,15 +37,10 @@ export const Route = createFileRoute('/blog/author/$authorSlug')({
     cursor: cursorSearchValue(search.cursor),
   }),
   loaderDeps: ({ search }) => search,
-  loader: async ({ params, deps }) => {
-    return loadIfBlogEnabled(
-      async () => (await getBoardContext()).features.blog === true,
-      () =>
-        getBlogAuthorPage({
-          data: { authorSlug: params.authorSlug, cursor: deps.cursor },
-        }),
-    );
-  },
+  loader: ({ params, deps }) =>
+    getBlogAuthorPage({
+      data: { authorSlug: params.authorSlug, cursor: deps.cursor },
+    }),
   head: ({ loaderData }) =>
     loaderData
       ? { ...loaderData.head, scripts: jsonLdHeadScripts(loaderData.jsonLd) }

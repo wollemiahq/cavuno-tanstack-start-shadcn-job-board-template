@@ -132,6 +132,7 @@ function FooterLinkItem({ link }: { link: FooterLink }) {
       ) : (
         <Link
           to={link.href}
+          preload={false}
           className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-sm transition-colors outline-none hover:no-underline focus-visible:ring-2"
         >
           {link.label}
@@ -453,6 +454,7 @@ export default function Footer({
             <div className="max-w-xs space-y-4">
               <Link
                 to="/"
+                preload={false}
                 className="text-foreground focus-visible:ring-ring/50 flex items-center gap-2.5 rounded-md text-lg font-semibold outline-none hover:no-underline focus-visible:ring-2"
               >
                 {logoUrl ? (
@@ -541,6 +543,7 @@ export default function Footer({
                   <Link
                     key={link.href}
                     to={link.href}
+                    preload={false}
                     className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-sm transition-colors outline-none hover:no-underline focus-visible:ring-2"
                   >
                     {link.label}

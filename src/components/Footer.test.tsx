@@ -10,9 +10,14 @@ import Footer, { type BoardContextFooter } from './Footer';
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
     to,
+    preload: _preload,
     children,
     ...props
-  }: React.PropsWithChildren<{ to: string; className?: string }>) => (
+  }: React.PropsWithChildren<{
+    to: string;
+    preload?: boolean | string;
+    className?: string;
+  }>) => (
     <a href={to} {...props}>
       {children}
     </a>

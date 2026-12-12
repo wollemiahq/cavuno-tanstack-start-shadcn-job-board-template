@@ -27,7 +27,11 @@ vi.mock('../lib/board-access-middleware', () => ({
   boardAccessMiddleware: {},
 }));
 vi.mock('../lib/board-context-cache', () => ({
-  readBoardContext: async () => ({ name: 'Fixture', language: 'en' }),
+  readBoardContext: async () => ({
+    name: 'Fixture',
+    language: 'en',
+    features: { blog: true },
+  }),
 }));
 vi.mock('../lib/public-origin', () => ({
   readPublicOrigin: async () => 'https://fixture.example',
@@ -114,6 +118,22 @@ describe('blog post reads', () => {
     const page = await getBlogPostPage({ data: { postSlug: 'old-slug' } });
 
     expect(page.post.slug).toBe('new-slug');
+    expect(page.adjacent).toMatchObject({ previous: null, next: null });
+  });
+
+  it('degrades a 404 from adjacent to empty neighbours instead of failing the post', async () => {
+    mocks.retrieve.mockResolvedValue(POST);
+    mocks.adjacent.mockRejectedValue(
+      Object.assign(new Error('not found'), {
+        name: 'BoardApiError',
+        status: 404,
+        code: 'not_found',
+      }),
+    );
+
+    const page = await getBlogPostPage({ data: { postSlug: 'fixture-post' } });
+
+    expect(page.post.slug).toBe('fixture-post');
     expect(page.adjacent).toMatchObject({ previous: null, next: null });
   });
 });

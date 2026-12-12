@@ -52,6 +52,7 @@ import { readBoardContext } from '../lib/board-context-cache';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import { readSalaryLocations } from '../lib/salary-locations-cache';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -115,7 +116,7 @@ export const getSalaryHubPage = createServerFn({ method: 'GET' })
         board.salaries.companies.list({ headers }),
         board.salaries.titles.list({ locale }, { headers }),
         board.salaries.skills.list({ locale }, { headers }),
-        board.salaries.locations.list({ locale }, { headers }),
+        readSalaryLocations(locale, headers),
         seoBase(),
       ]);
       const c = breadcrumbsCopy();
@@ -291,10 +292,7 @@ export const getSalaryLocationsIndexPage = createServerFn({ method: 'GET' })
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
       const [locations, seo] = await Promise.all([
-        getBoard().salaries.locations.list(
-          { locale: getLocale() },
-          { headers },
-        ),
+        readSalaryLocations(getLocale(), headers),
         seoBase(),
       ]);
       const c = breadcrumbsCopy();
@@ -494,18 +492,17 @@ export const getLocationSalaryPage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
+      const requestLocale = getLocale();
       const [salary, seo, tree] = await Promise.all([
         board.salaries.locations.retrieve(
           data.slug,
-          { locale: getLocale() },
+          { locale: requestLocale },
           { headers },
         ),
         seoBase(),
         // Breadcrumb enrichment only: on failure the trail degrades to the
         // place itself instead of faulting a page whose own data loaded fine.
-        board.salaries.locations
-          .list({ locale: getLocale() }, { headers })
-          .catch(() => null),
+        readSalaryLocations(requestLocale, headers).catch(() => null),
       ]);
       const locale = seo.language;
       const c = breadcrumbsCopy();

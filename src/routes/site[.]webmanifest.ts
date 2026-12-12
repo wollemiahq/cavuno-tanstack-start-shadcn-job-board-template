@@ -6,9 +6,12 @@
  */
 import { createFileRoute } from '@tanstack/react-router';
 
-import { getPrimaryBoard } from '../lib/board';
+import { readPrimaryBoardContext } from '../lib/board-context-cache';
 import { boardManifestIcons } from '../lib/board-icons';
-import { carriesDocVaryCookie } from '../lib/public-html-cache';
+import {
+  carriesDocVaryCookie,
+  DOC_VARY_COOKIE_PREFIXES,
+} from '../lib/public-html-cache';
 import { themeTokens } from '../theme/resolved';
 
 const MANIFEST_CACHE_CONTROL =
@@ -18,7 +21,7 @@ export const Route = createFileRoute('/site.webmanifest')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const board = await getPrimaryBoard().context({ cache: 'no-store' });
+        const board = await readPrimaryBoardContext();
         const name = board.name?.trim() || 'Board';
 
         const doc = {
@@ -40,6 +43,7 @@ export const Route = createFileRoute('/site.webmanifest')({
           !carriesDocVaryCookie(request.headers.get('cookie'))
         ) {
           headers.set('cloudflare-cdn-cache-control', MANIFEST_CACHE_CONTROL);
+          headers.set('x-cavuno-doc-vary', DOC_VARY_COOKIE_PREFIXES.join(', '));
         }
 
         return new Response(JSON.stringify(doc), { headers });

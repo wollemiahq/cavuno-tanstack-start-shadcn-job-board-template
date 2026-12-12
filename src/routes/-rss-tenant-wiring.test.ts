@@ -27,6 +27,7 @@ vi.mock('../lib/board', () => ({
 }));
 vi.mock('../lib/board-context-cache', () => ({
   readBoardContext: fixture.activeContext,
+  readPrimaryBoardContext: fixture.primaryContext,
 }));
 vi.mock('../lib/public-origin', () => ({
   readPublicOrigin: async () => 'https://demo.example',
@@ -83,7 +84,7 @@ describe('RSS deployment identity with a demo preference', () => {
     expect(xml).toContain(m.rssBlog_channelTitle({ name: 'Primary fixture' }));
     expect(xml).toContain('https://primary.example/blog/rss.xml');
     expect(fixture.primaryPosts).toHaveBeenCalled();
-    expect(fixture.primaryContext).toHaveBeenCalledWith({ cache: 'no-store' });
+    expect(fixture.primaryContext).toHaveBeenCalled();
     expect(fixture.activeContext).not.toHaveBeenCalled();
     expect(fixture.activePosts).not.toHaveBeenCalled();
   });

@@ -13,11 +13,10 @@ export type BlogIndexPageLoader = (options: {
 
 export function createBlogIndexLoader(
   loadPage: BlogIndexPageLoader = getBlogIndexPage,
-  isBlogEnabled: () => Promise<boolean> = async () => true,
+  isBlogEnabled?: () => Promise<boolean>,
 ) {
   return async ({ deps }: { deps: BlogSearch }) => {
-    return loadIfBlogEnabled(isBlogEnabled, () =>
-      loadPage({ data: { cursor: deps.cursor, q: deps.q } }),
-    );
+    const read = () => loadPage({ data: { cursor: deps.cursor, q: deps.q } });
+    return isBlogEnabled ? loadIfBlogEnabled(isBlogEnabled, read) : read();
   };
 }

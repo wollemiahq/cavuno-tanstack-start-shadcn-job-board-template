@@ -4,7 +4,7 @@ import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { subscribeNewsletter } from '../server/newsletter';
-import { getBoardContext, resolveRedirect } from '../server/queries';
+import { resolveRedirect } from '../server/queries';
 import { createBlogPostLoader } from './-blog-post-loader';
 
 import { BlogArchivePage } from '@/components/board/blog-archive-page';
@@ -23,7 +23,6 @@ export const Route = createFileRoute('/blog/$postSlug')({
     <PublicContentPending label={m.publicContent_loadingLabel()} />
   ),
   loader: createBlogPostLoader({
-    getBoardContext,
     getBlogPostPage,
     resolveRedirect,
   }),

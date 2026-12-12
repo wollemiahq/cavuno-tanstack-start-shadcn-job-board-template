@@ -161,6 +161,8 @@ export const getProductPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
+      const seoRead = seoBase();
+      seoRead.catch(() => undefined);
       let product: Product;
       try {
         product = await getBoard().products.get(data.productSlug, { headers });
@@ -170,7 +172,7 @@ export const getProductPage = createServerFn({ method: 'GET' })
       }
       const [reviews, seo] = await Promise.all([
         readReviews(product, headers),
-        seoBase(),
+        seoRead,
       ]);
       const canonical = selfUrl(seo.origin, productPath(product.slug));
       const description =

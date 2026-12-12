@@ -13,6 +13,7 @@ import { talentProfileParam } from './talent-profile-path';
 const PUBLIC_DOCUMENT_PREFIXES = [
   '/blog',
   '/companies',
+  '/help',
   '/jobs',
   '/products',
   '/salaries',
@@ -22,14 +23,18 @@ const PUBLIC_DOCUMENT_PREFIXES = [
 const PUBLIC_DOCUMENT_PATHS = new Set([
   '/',
   '/about',
+  '/contact',
   '/cookie-policy',
+  '/embed/jobs',
   '/employers',
   '/job-seekers',
+  '/mcp/docs',
   '/memberships',
   '/pricing',
   '/impressum',
   '/privacy-policy',
   '/terms-of-service',
+  '/tip',
 ]);
 
 const TRACKING_QUERY_PARAMS = new Set([
@@ -130,9 +135,13 @@ export function isAnonymousPublicDocumentRequest(request: Request): boolean {
   if (request.method !== 'GET') return false;
   const url = new URL(request.url);
   if (!isPublicDocumentPath(url.pathname)) return false;
+  const normalized = pathnameWithoutLocale(url.pathname);
   if (
-    pathnameWithoutLocale(url.pathname) === '/memberships' &&
-    url.searchParams.has('session_id')
+    url.searchParams.has('session_id') &&
+    (normalized === '/memberships' ||
+      normalized === '/tip' ||
+      normalized === '/employers' ||
+      normalized.startsWith('/products/'))
   ) {
     return false;
   }
