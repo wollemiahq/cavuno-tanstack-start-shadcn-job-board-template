@@ -77,6 +77,17 @@ it('keeps public filters, removes the guest parameter and leaves private pages o
   ).toBe('https://example.test/?__cavuno_view_as=candidate-complete');
 });
 
+it('leaves a job detail only when crossing between real and sample data', () => {
+  const path = '/companies/acme/jobs/designer';
+  const job = new URL(path, 'https://example.test');
+  expect(switchScenario(job, path, 'candidate-new').pathname).toBe('/jobs');
+  job.searchParams.set('__cavuno_view_as', 'candidate-new');
+  expect(switchScenario(job, path, 'candidate-complete').pathname).toBe(path);
+  expect(switchScenario(job, path, 'guest').href).toBe(
+    'https://example.test/jobs',
+  );
+});
+
 it('keeps primary branding but separates sample product links from guest links', async () => {
   vi.stubGlobal('fetch', async (url: string) =>
     Response.json({

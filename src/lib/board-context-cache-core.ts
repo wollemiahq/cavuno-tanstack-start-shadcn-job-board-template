@@ -82,14 +82,16 @@ export function createBoardContextCache<Context>(
   const productsGateRequestMemo = createRequestMemo<Promise<boolean>>();
   const tipJarGateRequestMemo = createRequestMemo<Promise<boolean>>();
 
-  function readBoardContext(): Promise<Context> {
+  function readBoardContext(fresh = false): Promise<Context> {
     const source = dependencies.getDataSource();
-    const hit = contextCache.get(source);
+    const hit = fresh ? undefined : contextCache.get(source);
     if (hit !== undefined) return Promise.resolve(hit);
 
     const fetchAndStore = async (): Promise<Context> => {
       const readAt = dependencies.now();
-      const context = await dependencies.getBoardContext();
+      const context = fresh
+        ? await dependencies.getFreshBoardContext()
+        : await dependencies.getBoardContext();
       contextCache.set(source, context, readAt);
       return context;
     };

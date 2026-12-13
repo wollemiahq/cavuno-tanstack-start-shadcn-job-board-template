@@ -47,7 +47,10 @@ const viewAsMiddleware = createMiddleware().server(
     if (!scenario) return next();
     const board = getServerEnv().viewAsBoard;
     if (!board) return next();
-    const { features } = await readPrimaryBoardContext();
+    // Recheck roles on document navigation, even inside the 30s cache window.
+    const { features } = await readPrimaryBoardContext(
+      handlerType === 'router',
+    );
     return (
       activateSample(request, board, scenario, features, handlerType) ?? next()
     );

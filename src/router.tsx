@@ -63,9 +63,12 @@ export function getRouter() {
       // navigations and rendered hrefs on the localized form.
       input: ({ url }) => {
         const incoming = new URL(url);
-        if (sample) incoming.searchParams.delete(VIEW_AS_PARAM);
         incoming.pathname = delocalizeSegments(incoming.pathname);
-        return deLocalizeUrl(incoming);
+        const canonical = deLocalizeUrl(incoming);
+        // Singular employer aliases forward searchStr directly on a 308.
+        if (sample && !/^\/employer(\/|$)/.test(canonical.pathname))
+          canonical.searchParams.delete(VIEW_AS_PARAM);
+        return canonical;
       },
       output: ({ url }) => {
         const localized = new URL(localizeUrl(url));

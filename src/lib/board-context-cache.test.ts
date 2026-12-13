@@ -53,6 +53,15 @@ afterEach(() => {
 });
 
 describe('board context memo', () => {
+  it('checks role changes on a fresh document inside the cache window', async () => {
+    await readBoardContext();
+    contextSpy.mockResolvedValueOnce({ features: { candidates: false } });
+    expect(await readBoardContext(true)).toEqual({
+      features: { candidates: false },
+    });
+    expect(contextSpy).toHaveBeenLastCalledWith({ cache: 'no-store' });
+  });
+
   it('reuses a settled read for the rest of the window', async () => {
     await readBoardContext();
     await readBoardContext();
