@@ -35,9 +35,10 @@ import { boardLanguageUrl } from '../lib/self-url';
 import { m } from '../paraglide/messages';
 import { isLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
+import { jobLocationLinks } from './job-location-scope';
 
 import { jobBreadcrumbItems, jobBreadcrumbJsonLd } from '@/lib/job-breadcrumbs';
-import { jobLandingConsolidation } from '@/lib/job-landing';
+import { readPlacesTree } from '@/lib/places-tree-cache';
 
 /**
  * JSON-LD is schema.org-shaped nested objects. TanStack Start's server-fn
@@ -270,8 +271,25 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
         links: canonical ? [{ rel: 'canonical', href: canonical }] : [],
       };
 
-      const consolidation = jobLandingConsolidation(boardContext);
-      const breadcrumbTrail = jobBreadcrumbItems(job, consolidation);
+      // Job hierarchy entries have slugs, not country/subdivision codes.
+      // Only scoped boards need the directory to verify those links.
+      const tree =
+        boardContext.jobLocationScope && job.placeHierarchy.length
+          ? await readPlacesTree(headers).catch(() => null)
+          : null;
+      const { consolidation, allowed } = jobLocationLinks(
+        boardContext,
+        tree?.data ?? [],
+      );
+      const breadcrumbJob = allowed
+        ? {
+            ...job,
+            placeHierarchy: job.placeHierarchy.filter((place) =>
+              allowed.has(place.canonicalSlug),
+            ),
+          }
+        : job;
+      const breadcrumbTrail = jobBreadcrumbItems(breadcrumbJob, consolidation);
       const jsonLd = compactJobPostingJsonLd(
         asJsonObjects(
           [
@@ -291,7 +309,7 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
               : null,
             ...listingJsonLd({
               origin,
-              breadcrumbs: jobBreadcrumbJsonLd(job, consolidation),
+              breadcrumbs: jobBreadcrumbJsonLd(breadcrumbJob, consolidation),
             }),
           ].filter((entry) => entry !== null),
         ),
