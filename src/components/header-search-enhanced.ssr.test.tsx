@@ -58,12 +58,7 @@ describe('header search on the server', () => {
             market: null,
             setMarket: vi.fn(),
           }}
-          jobsPlaceholder="jobs-placeholder"
-          companiesPlaceholder="companies-placeholder"
-          talentPlaceholder="talent-placeholder"
-          blogPlaceholder="blog-placeholder"
-          productsPlaceholder="products-placeholder"
-          helpPlaceholder="help-placeholder"
+          placeholder={`${scope}-placeholder`}
         />,
       );
       expect(html).not.toContain('header-search-fallback');

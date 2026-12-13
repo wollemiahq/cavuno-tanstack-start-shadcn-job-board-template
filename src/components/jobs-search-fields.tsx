@@ -1,7 +1,14 @@
 'use client';
 
-import type { Ref, RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type Ref,
+  type RefObject,
+} from 'react';
 
+import type { SearchForm } from './early-jobs-search';
 import {
   KeywordCombobox,
   type KeywordSuggestionState,
@@ -46,6 +53,43 @@ export function JobsSearchFields({
   onLocationChange,
   onTermChange,
 }: JobsSearchFieldsProps) {
+  const [pending, setPending] = useState<{
+    form: HTMLFormElement;
+    state: NonNullable<SearchForm['earlySearch']>;
+  } | null>(null);
+  useEffect(() => {
+    const form = popupSpanRef?.current?.closest<SearchForm>('form');
+    const state = form?.earlySearch;
+    if (!form || !state) return;
+    state.controller?.abort();
+    delete form.earlySearch;
+    if (state.keyword !== undefined) {
+      onValueChange(state.keyword);
+      onTermChange(null);
+    }
+    if (state.submit || state.focus) setPending({ form, state });
+  }, [popupSpanRef, onValueChange, onTermChange]);
+  useLayoutEffect(() => {
+    if (!pending) return;
+    const previous = pending.state.focus;
+    if (
+      !previous?.dataset.searchField ||
+      document.activeElement !== document.body
+    )
+      return;
+    const input = pending.form.querySelector<HTMLInputElement>(
+      `input[data-search-field="${previous.dataset.searchField}"]`,
+    );
+    input?.focus({ preventScroll: true });
+    input?.setSelectionRange(previous.selectionStart, previous.selectionEnd);
+  }, [pending]);
+  // Wait for the location field's effect to invalidate its old pick before
+  // starting resolution; otherwise that invalidation cancels this search.
+  useEffect(() => {
+    if (!pending) return;
+    setPending(null);
+    if (pending.state.submit) pending.form.requestSubmit();
+  }, [pending]);
   return (
     <>
       <KeywordCombobox

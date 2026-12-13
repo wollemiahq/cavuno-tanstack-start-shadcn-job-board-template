@@ -10,10 +10,12 @@ import {
   type RefObject,
 } from 'react';
 
+import { useRouter } from '@tanstack/react-router';
 import { MapPin, X } from 'lucide-react';
 
 import { m } from '../paraglide/messages';
 
+import type { SearchForm } from './early-jobs-search';
 import type { LocationSuggestionVM } from '@/board/location-suggestion';
 import {
   Combobox,
@@ -125,6 +127,8 @@ export function LocationCombobox({
   const popupAnchor = useComboboxSpanAnchor(anchorRef, popupSpanRef);
   const inputRef = useRef<HTMLInputElement>(null);
   const resolutionGenerationRef = useRef(0);
+  const router = useRouter({ warn: false });
+  const queuedPlace = useRef(false);
   /**
    * Set when THIS component asks the caller to drop its resolved place,
    * because the visitor edited the label. The resulting `value → undefined`
@@ -159,6 +163,28 @@ export function LocationCombobox({
     setText('');
   }, [value, valueLabel]);
 
+  // The parent consumes the handoff after both fields mount. An already
+  // submitted place goes straight to resolvePending, without a second lookup.
+  useEffect(() => {
+    // SAFETY: only the jobs form sets earlySearch; other forms leave it absent.
+    const state = (inputRef.current?.form as SearchForm | null)?.earlySearch;
+    if (state?.place === undefined) return;
+    setText(state.place);
+    queuedPlace.current = Boolean(
+      state.submit &&
+      state.place.trim() &&
+      state.place !== (valueLabel ?? value),
+    );
+    if (value && state.place !== (valueLabel ?? value)) {
+      invalidatedRef.current = true;
+      onClear();
+    }
+    if (!state.submit) {
+      onQueryChange(state.place);
+      setOpen(Boolean(state.place.trim()));
+    }
+  }, [value, valueLabel, onClear, onQueryChange]);
+
   useEffect(
     () => () => {
       resolutionGenerationRef.current += 1;
@@ -179,7 +205,22 @@ export function LocationCombobox({
       const generation = ++resolutionGenerationRef.current;
       const typed = pendingText();
       if (typed === null) return { kind: 'none' };
-      const place = await resolve(typed);
+      // The loading fields have unmounted, but a queued submit can still
+      // lose the race to navigation while its place lookup is in flight.
+      const history = queuedPlace.current && router?.history;
+      queuedPlace.current = false;
+      const path = history && history.location.pathname;
+      const stop =
+        history &&
+        history.subscribe(({ action, location }) => {
+          if (action.type === 'REPLACE' && location.pathname === path) return;
+          if (generation !== resolutionGenerationRef.current) return;
+          resolutionGenerationRef.current += 1;
+          setText('');
+        });
+      const place = await resolve(typed).finally(() => {
+        if (stop) stop();
+      });
       if (generation !== resolutionGenerationRef.current) {
         return { kind: 'cancelled' };
       }
@@ -268,6 +309,7 @@ export function LocationCombobox({
       <ComboboxInput
         ref={inputRef}
         anchorRef={anchorRef}
+        data-search-field="place"
         type="text"
         aria-label={m.locationCombobox_locationAriaLabel()}
         placeholder={m.locationCombobox_placeholderText()}

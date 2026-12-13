@@ -6,6 +6,8 @@ import { createIsomorphicFn } from '@tanstack/react-start';
 import { Search, X } from 'lucide-react';
 
 import { m } from '../paraglide/messages';
+import earlySearch from './capture-jobs-search.js?raw';
+import { fieldClassName, LoadingJobsSearch } from './early-jobs-search';
 
 import type { HeaderSearchProps } from '@/components/Header';
 import { HeaderSearchBlogField } from '@/components/header-search-blog-field';
@@ -23,7 +25,10 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group';
-import type { HeaderSearchScope } from '@/lib/header-search';
+
+const captureSearch = createIsomorphicFn()
+  .server(() => `<script>${earlySearch}</script>`)
+  .client(() => '');
 
 // Server: static components. Client: lazy chunks. A server-side React.lazy
 // caches its import() promise in module scope; if the request that started
@@ -36,7 +41,9 @@ const LazyJobsSearchFields = createIsomorphicFn()
   .client(() =>
     lazy(() =>
       import('@/components/jobs-search-fields').then(
-        ({ JobsSearchFields }) => ({ default: JobsSearchFields }),
+        ({ JobsSearchFields }) => ({
+          default: JobsSearchFields,
+        }),
       ),
     ),
   )();
@@ -46,7 +53,9 @@ const LazyHeaderSearchBlogField = createIsomorphicFn()
   .client(() =>
     lazy(() =>
       import('@/components/header-search-blog-field').then(
-        ({ HeaderSearchBlogField }) => ({ default: HeaderSearchBlogField }),
+        ({ HeaderSearchBlogField }) => ({
+          default: HeaderSearchBlogField,
+        }),
       ),
     ),
   )();
@@ -73,29 +82,21 @@ const LazyLocationCombobox = createIsomorphicFn()
     ),
   )();
 
-function HeaderSearchFieldsFallback({ fields }: { fields: 1 | 2 }) {
-  return Array.from({ length: fields }, (_, index) => (
-    <span
-      key={index}
-      aria-hidden="true"
-      // data-slot opts the placeholder into ButtonGroup's segmented-corner
-      // rules, so its shape matches the real field it stands in for (right
-      // edge flattened against the search button, not a free-floating pill).
-      data-slot="header-search-fallback"
-      className="border-border bg-input/50 h-9 min-w-0 flex-1 rounded-2xl border"
-    />
-  ));
-}
+const fieldFallback = (
+  <span
+    aria-hidden="true"
+    // data-slot opts the placeholder into ButtonGroup's segmented-corner
+    // rules, so its shape matches the real field it stands in for (right
+    // edge flattened against the search button, not a free-floating pill).
+    data-slot="header-search-fallback"
+    className={`${fieldClassName} rounded-2xl border`}
+  />
+);
 
 export function HeaderSearchEnhanced({
   search,
   fields,
-  jobsPlaceholder,
-  companiesPlaceholder,
-  talentPlaceholder,
-  blogPlaceholder,
-  productsPlaceholder,
-  helpPlaceholder,
+  placeholder,
 }: HeaderSearchProps) {
   // Field state lives in Header (`fields`), NOT here: the same search form
   // renders twice while the mobile nav sheet is open (page header + sheet
@@ -115,20 +116,14 @@ export function HeaderSearchEnhanced({
   const locationRef = useRef<LocationComboboxHandle>(null);
   // Suggestion popups span the whole bar, not just their own field.
   const barRef = useRef<HTMLDivElement>(null);
-  const scopePlaceholders = {
-    jobs: jobsPlaceholder,
-    companies: companiesPlaceholder,
-    talent: talentPlaceholder,
-    blog: blogPlaceholder,
-    products: productsPlaceholder,
-    help: helpPlaceholder,
-  } satisfies Record<HeaderSearchScope, string>;
 
   return (
     <form
+      key={search.scope === 'jobs' ? 'jobs' : 'other'}
       role="search"
       data-search-scope={search.scope}
       onSubmit={(event) => {
+        if (event.defaultPrevented) return;
         event.preventDefault();
         const submission = {
           scope: search.scope,
@@ -157,6 +152,13 @@ export function HeaderSearchEnhanced({
       }}
       className="col-span-2 row-start-2 w-full min-w-0 py-2 xl:col-auto xl:row-auto xl:flex-1 xl:py-0"
     >
+      {search.scope === 'jobs' && (
+        <span
+          hidden
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: captureSearch() }}
+        />
+      )}
       <ButtonGroup
         ref={barRef}
         aria-label={m.searchBar_searchAriaLabel()}
@@ -170,7 +172,9 @@ export function HeaderSearchEnhanced({
           // the first placeholder's start radius and start border.
           <Suspense
             key={search.scope}
-            fallback={<HeaderSearchFieldsFallback fields={2} />}
+            fallback={
+              <LoadingJobsSearch fields={fields} placeholder={placeholder} />
+            }
           >
             <LazyJobsSearchFields
               keywordSuggestions={search.keywordSuggestions}
@@ -178,8 +182,8 @@ export function HeaderSearchEnhanced({
               locationRef={locationRef}
               value={value}
               location={location}
-              placeholder={scopePlaceholders.jobs}
-              locationClassName="border-border bg-input/50 h-9 min-w-0 flex-1"
+              placeholder={placeholder}
+              locationClassName={fieldClassName}
               popupSpanRef={barRef}
               onValueChange={setValue}
               onLocationChange={setLocation}
@@ -187,41 +191,35 @@ export function HeaderSearchEnhanced({
             />
           </Suspense>
         ) : search.scope === 'companies' ? (
-          <Suspense
-            key={search.scope}
-            fallback={<HeaderSearchFieldsFallback fields={1} />}
-          >
+          <Suspense key={search.scope} fallback={fieldFallback}>
             <LazyHeaderSearchCompanyField
               search={search}
               value={value}
-              placeholder={scopePlaceholders.companies}
+              placeholder={placeholder}
               onValueChange={setValue}
               onMarketChange={setMarket}
             />
           </Suspense>
         ) : search.scope === 'blog' ? (
-          <Suspense
-            key={search.scope}
-            fallback={<HeaderSearchFieldsFallback fields={1} />}
-          >
+          <Suspense key={search.scope} fallback={fieldFallback}>
             <LazyHeaderSearchBlogField
               search={search}
               value={value}
-              placeholder={scopePlaceholders.blog}
+              placeholder={placeholder}
               onValueChange={setValue}
               onTermChange={setTerm}
             />
           </Suspense>
         ) : (
           <>
-            <InputGroup className="border-border bg-input/50 h-9 min-w-0 flex-1">
+            <InputGroup className={fieldClassName}>
               <InputGroupInput
                 ref={keywordInputRef}
                 type="search"
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 aria-label={m.searchBar_keywordAriaLabel()}
-                placeholder={scopePlaceholders[search.scope]}
+                placeholder={placeholder}
                 className="min-w-0"
               />
               <InputGroupAddon>
@@ -246,7 +244,7 @@ export function HeaderSearchEnhanced({
             </InputGroup>
             {/* Talent pairs the keyword with a place; products and help search by keyword alone. */}
             {search.scope === 'talent' ? (
-              <Suspense fallback={<HeaderSearchFieldsFallback fields={1} />}>
+              <Suspense fallback={fieldFallback}>
                 <LazyLocationCombobox
                   {...search.locationSuggestions}
                   ref={locationRef}
@@ -254,7 +252,7 @@ export function HeaderSearchEnhanced({
                   valueLabel={location?.name}
                   onSelect={setLocation}
                   onClear={() => setLocation(null)}
-                  className="border-border bg-input/50 h-9 min-w-0 flex-1"
+                  className={fieldClassName}
                   popupSpanRef={barRef}
                 />
               </Suspense>
