@@ -55,13 +55,16 @@ export function incompatiblePage(path: string, scenario: Scenario) {
 }
 
 export function switchScenario(url: URL, path: string, scenario: Scenario) {
-  // A real job slug belongs to a different board than the sample listings.
+  // Company and job slugs belong to one board only.
   const wasSample = Boolean(sampleFrom(url.searchParams.get(VIEW_AS_PARAM)));
   if (
     wasSample !== (scenario !== 'guest') &&
-    /^\/companies\/[^/]+\/jobs\/[^/]+\/?$/.test(path)
+    /^\/companies\/[^/]+/.test(path)
   ) {
-    url = new URL('/jobs', url);
+    url = new URL(
+      /^\/companies\/[^/]+\/jobs(\/|$)/.test(path) ? '/jobs' : '/companies',
+      url,
+    );
   }
   // Never carry account-specific IDs, checkout or authentication state
   // into another identity. Public pages retain their filters and anchor.

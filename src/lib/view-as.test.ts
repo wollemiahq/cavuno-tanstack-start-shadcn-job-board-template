@@ -15,6 +15,7 @@ vi.mock('./env', () => ({
   getServerEnv: () => ({
     apiUrl: 'https://api.example.test',
     board: 'pk_primary',
+    viewAsBoard: 'pk_shadow',
   }),
 }));
 
@@ -78,6 +79,10 @@ it('keeps public filters, removes the guest parameter and leaves private pages o
 });
 
 it('leaves a job detail only when crossing between real and sample data', () => {
+  const company = new URL('https://example.test/companies/acme');
+  expect(
+    switchScenario(company, company.pathname, 'candidate-new').pathname,
+  ).toBe('/companies');
   const path = '/companies/acme/jobs/designer';
   const job = new URL(path, 'https://example.test');
   expect(switchScenario(job, path, 'candidate-new').pathname).toBe('/jobs');
