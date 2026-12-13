@@ -24,8 +24,11 @@ export const LOCALE_HEADER = 'x-paraglide-locale';
 export const localeHeaderMiddleware = createMiddleware({
   type: 'function',
 }).client(({ next }) => {
-  const headers: Record<string, string> = { [LOCALE_HEADER]: getLocale() };
   const scenario = documentSample();
-  if (scenario) headers[VIEW_AS_HEADER] = scenario;
-  return next({ headers });
+  return next({
+    headers: {
+      [LOCALE_HEADER]: getLocale(),
+      ...(scenario ? { [VIEW_AS_HEADER]: scenario } : {}),
+    },
+  });
 });
