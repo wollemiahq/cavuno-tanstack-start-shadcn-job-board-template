@@ -36,7 +36,7 @@ import { localeDirection } from '../lib/locale-direction';
 import { toPreviewBoardConfig } from '../lib/preview-board-config';
 import { requestOrigin } from '../lib/request-origin';
 import { emitRoutesReport } from '../lib/routes-report';
-import { documentSample, listenForViewAs } from '../lib/view-as-browser';
+import { documentSample } from '../lib/view-as-browser';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { getRootShellData } from '../server/root-shell';
@@ -307,7 +307,13 @@ function RootLayout() {
   } = Route.useLoaderData();
 
   useEffect(() => {
-    if (viewAs) return listenForViewAs(viewAs);
+    if (!viewAs) return;
+    const controller = new AbortController();
+    void import('../lib/view-as-listener').then(({ listenForViewAs }) => {
+      if (controller.signal.aborted) return;
+      controller.signal.addEventListener('abort', listenForViewAs(viewAs));
+    });
+    return () => controller.abort();
   }, [viewAs]);
 
   // Embed widget: no site chrome, no session island, no BoardAnalyticsBoot

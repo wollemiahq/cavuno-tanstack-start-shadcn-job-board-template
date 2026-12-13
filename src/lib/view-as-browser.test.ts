@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { listenForViewAs } from './view-as-browser';
+import { listenForViewAs } from './view-as-listener';
 
 afterEach(() => vi.unstubAllGlobals());
 

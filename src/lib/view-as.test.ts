@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { getBoard } from './board';
 import { readBoardContext, readProductsGate } from './board-context-cache';
 import { createSettledCache } from './settled-cache';
-import { enabledScenarios, switchScenario, VIEW_AS_HEADER } from './view-as';
+import { enabledScenarios, VIEW_AS_HEADER } from './view-as';
+import { switchScenario } from './view-as-navigation';
 import {
   activateSample,
   currentSample,

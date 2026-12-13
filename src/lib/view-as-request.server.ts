@@ -2,13 +2,13 @@ import { tryGetRequest } from './current-request.server';
 import { canonicalPathname } from './localized-path';
 import {
   enabledScenarios,
-  incompatiblePage,
   sampleFrom,
   VIEW_AS_HEADER,
   VIEW_AS_PARAM,
   type Sample,
   type ViewAs,
 } from './view-as';
+import { incompatiblePage } from './view-as-navigation';
 
 type SampleView = ViewAs & { scenario: Sample; board: string };
 const samples = new WeakMap<Request, SampleView>();
