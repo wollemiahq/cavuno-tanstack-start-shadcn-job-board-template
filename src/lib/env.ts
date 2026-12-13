@@ -15,6 +15,8 @@ export interface ServerEnv {
   apiUrl: string;
   /** Board identifier — the deployment's pk_… publishable key. */
   board: string;
+  /** Private shadow binding, injected only for working Builder previews. */
+  viewAsBoard?: string;
   /**
    * Optional demo-tenant publishable key (builder-injected). When set, the
    * preview toolbar becomes a dual data-source switcher and persona/session
@@ -41,6 +43,7 @@ export interface ServerEnv {
 type WorkerEnvBindings = {
   CAVUNO_API_URL?: string;
   CAVUNO_BOARD?: string;
+  CAVUNO_VIEW_AS_BOARD?: string;
   CAVUNO_DEMO_BOARD?: string;
   CAVUNO_DEMO_BOARD_PRIVATE?: string;
   CAVUNO_DEV_TOOLS?: string;
@@ -59,7 +62,9 @@ export function getServerEnv(): ServerEnv {
     throw new Error('CAVUNO_BOARD is not set (wrangler vars / .dev.vars)');
   }
 
-  const demoRaw = raw.CAVUNO_DEMO_BOARD;
+  const viewAsBoard = raw.CAVUNO_VIEW_AS_BOARD?.trim() || undefined;
+  // An old toolbar cookie must never change Guest's tenant or feature set.
+  const demoRaw = viewAsBoard ? undefined : raw.CAVUNO_DEMO_BOARD;
   const demoBoard = demoRaw ? demoRaw : undefined;
 
   // Only the exact string "1" enables private-shadow affordances.
@@ -68,5 +73,5 @@ export function getServerEnv(): ServerEnv {
   // Only the exact string "1" enables template-developer chrome.
   const devTools = raw.CAVUNO_DEV_TOOLS === '1';
 
-  return { apiUrl, board, demoBoard, demoBoardPrivate, devTools };
+  return { apiUrl, board, viewAsBoard, demoBoard, demoBoardPrivate, devTools };
 }

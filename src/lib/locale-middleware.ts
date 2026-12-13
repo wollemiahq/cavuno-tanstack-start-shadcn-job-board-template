@@ -16,9 +16,16 @@
 import { createMiddleware } from '@tanstack/react-start';
 
 import { getLocale } from '../paraglide/runtime';
+import { VIEW_AS_HEADER } from './view-as';
+import { documentSample } from './view-as-browser';
 
 export const LOCALE_HEADER = 'x-paraglide-locale';
 
 export const localeHeaderMiddleware = createMiddleware({
   type: 'function',
-}).client(({ next }) => next({ headers: { [LOCALE_HEADER]: getLocale() } }));
+}).client(({ next }) => {
+  const headers: Record<string, string> = { [LOCALE_HEADER]: getLocale() };
+  const scenario = documentSample();
+  if (scenario) headers[VIEW_AS_HEADER] = scenario;
+  return next({ headers });
+});

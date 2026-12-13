@@ -18,22 +18,48 @@
  * as a `BoardApiError`, so loaders' `isNotFound(error)` holds after a
  * client-side navigation too (see src/lib/board-api-error-serialization.ts).
  */
-import { createCsrfMiddleware, createStart } from '@tanstack/react-start';
+import {
+  createCsrfMiddleware,
+  createMiddleware,
+  createStart,
+} from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 
 import { boardApiErrorAdapter } from './lib/board-api-error-serialization';
 import {
   boardApiShedFunctionMiddleware,
   boardApiShedRequestMiddleware,
 } from './lib/board-api-shed';
+import { readPrimaryBoardContext } from './lib/board-context-cache';
+import { getServerEnv } from './lib/env';
 import { localeHeaderMiddleware } from './lib/locale-middleware';
 import { serverErrorFunctionMiddleware } from './lib/server-error-log';
+import { activateSample, requestedSample } from './lib/view-as-request.server';
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === 'serverFn',
 });
 
+const viewAsMiddleware = createMiddleware().server(
+  async ({ next, handlerType }) => {
+    const request = getRequest();
+    const scenario = requestedSample(request);
+    if (!scenario) return next();
+    const board = getServerEnv().viewAsBoard;
+    if (!board) return next();
+    const { features } = await readPrimaryBoardContext();
+    return (
+      activateSample(request, board, scenario, features, handlerType) ?? next()
+    );
+  },
+);
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, boardApiShedRequestMiddleware],
+  requestMiddleware: [
+    csrfMiddleware,
+    boardApiShedRequestMiddleware,
+    viewAsMiddleware,
+  ],
   functionMiddleware: [
     localeHeaderMiddleware,
     boardApiShedFunctionMiddleware,

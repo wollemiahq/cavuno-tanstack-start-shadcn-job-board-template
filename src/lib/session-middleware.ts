@@ -44,6 +44,8 @@ import {
   hasSignedInHintCookie,
   serializeSignedInHintCookie,
 } from './signed-in-hint';
+import { VIEW_AS_HEADER, type Sample } from './view-as';
+import { currentSample } from './view-as-request.server';
 
 import type { DataSource } from './data-source';
 import type { BoardSession } from '@cavuno/board/server';
@@ -55,7 +57,7 @@ export {
 import { decideSession } from './session-decision';
 
 export interface SessionContext {
-  session: BoardSession | null;
+  session: BoardSession | { scenario: Sample } | null;
   /** Bearer headers for SDK calls; empty when signed out. */
   authHeaders: Record<string, string>;
   /** Data source whose session this context carries. */
@@ -80,6 +82,13 @@ export interface SessionContext {
  */
 /** Thin request/response adapter around the pure {@link decideSession}. */
 async function resolveSession(): Promise<SessionContext> {
+  const sample = currentSample();
+  if (sample)
+    return {
+      session: { scenario: sample.scenario },
+      authHeaders: { [VIEW_AS_HEADER]: sample.scenario },
+      dataSource: 'board',
+    };
   const dataSource = getDataSource();
   const cookieHeader = getRequestHeader('cookie') ?? null;
   const { session, setCookie, refreshError } = await decideSession(

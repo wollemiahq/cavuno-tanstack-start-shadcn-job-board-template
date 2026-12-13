@@ -61,6 +61,7 @@ import {
 } from './lib/public-html-cache';
 import { withBaselineSecurityHeaders } from './lib/security-headers';
 import { serveWithServerErrorLog } from './lib/server-error-log.server';
+import { requestedSample } from './lib/view-as-request.server';
 import { isLocale } from './paraglide/runtime';
 import { paraglideMiddleware } from './paraglide/server';
 
@@ -120,6 +121,25 @@ async function serve(
   request: Request,
   executionContext?: ExecutionContext,
 ): Promise<Response> {
+  // Never read/write the public HTML cache, consume email credentials or
+  // let a sample document/RPC read, rotate or clear a real cookie.
+  if (requestedSample(request) && getServerEnv().viewAsBoard) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response(null, { status: 403 });
+    }
+    const headers = new Headers(request.headers);
+    headers.delete('cookie');
+    const clean = new Request(request, { headers });
+    const result =
+      localizedUrlRedirect(clean) ??
+      (await paraglideMiddleware(localeDetectionRequest(clean), () =>
+        startHandler(htmlPageRequest(clean)),
+      ));
+    const response = new Response(result.body, result);
+    response.headers.delete('set-cookie');
+    response.headers.set('Cache-Control', 'private, no-store');
+    return withBaselineSecurityHeaders(response, clean);
+  }
   const authFlow = captureAuthFlow(request);
   if (authFlow) return withBaselineSecurityHeaders(authFlow, request);
   const pathname = new URL(request.url).pathname;

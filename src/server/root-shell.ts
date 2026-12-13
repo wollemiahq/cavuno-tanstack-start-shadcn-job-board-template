@@ -20,6 +20,8 @@ import { getServerEnv } from '../lib/env';
 import { normalizeOrigin } from '../lib/public-origin-core';
 import { resolveSubscriptionEntryVisible } from '../lib/subscription-entry';
 import { EMPTY_GRANT } from '../lib/talent-access-empty';
+import { enabledScenarios, type ViewAs } from '../lib/view-as';
+import { currentSample } from '../lib/view-as-request.server';
 import { getContactForRoot } from './contact';
 import { resolvePreviewStateForViewer } from './preview';
 import {
@@ -91,6 +93,13 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
       ]);
 
     const env = getServerEnv();
+    const sample = currentSample();
+    const viewAs: ViewAs | undefined = env.viewAsBoard
+      ? {
+          scenario: sample?.scenario ?? 'guest',
+          scenarios: sample?.scenarios ?? enabledScenarios(board.features),
+        }
+      : undefined;
     const requestOrigin = new URL(getRequest().url).origin;
     return {
       // This deployment's own origin — hreflang alternates and localized
@@ -110,7 +119,9 @@ export const getRootShellData = createServerFn({ method: 'GET' }).handler(
       // Decided here so no client chunk imports legal content: the rule reads
       // every translation file.
       impressumAvailable: impressumHasContent(),
-      previewAvailable: env.devTools === true || isDemoBoardConfigured(),
+      viewAs,
+      previewAvailable:
+        Boolean(sample) || env.devTools === true || isDemoBoardConfigured(),
     };
   },
 );

@@ -46,9 +46,12 @@ import {
 import { getServerEnv } from './env';
 import { applyReadCache } from './read-cache';
 import { createRequestGetDedupe } from './request-get-dedupe';
+import { createRequestMemo } from './request-memo';
 import { requestCountry } from './request-near';
 import { collapseRefreshesPerRequest } from './session-decision';
 import { createSessionRecovery } from './session-recovery';
+import { VIEW_AS_HEADER } from './view-as';
+import { currentSample } from './view-as-request.server';
 
 import type { DataSource } from './data-source';
 
@@ -157,12 +160,35 @@ export function getDemoBoard(): BoardSdk | null {
   return registry.getDemoBoard();
 }
 
+const sampleClients = createRequestMemo<BoardSdk>();
+
 /**
  * Client for the current request's data source. Cookie `demo` + configured
  * demo key → demo client; otherwise primary.
  */
 export function getActiveBoard(): BoardSdk {
-  return registry.getActiveBoard();
+  const sample = currentSample();
+  if (!sample) return registry.getActiveBoard();
+  // No shared session recovery, audience cookie, or public edge cache.
+  return sampleClients.getOrCreate(getRequest(), sample.scenario, () =>
+    withApplyGatewayReads(
+      createBoardClient({
+        baseUrl: getServerEnv().apiUrl,
+        board: sample.board,
+        onRequest(request) {
+          if ((request.init.method ?? 'GET') !== 'GET')
+            throw new Error('VIEW_AS_READ_ONLY');
+          const headers = new Headers(request.init.headers);
+          headers.delete('authorization');
+          headers.delete('x-board-access');
+          headers.set(VIEW_AS_HEADER, sample.scenario);
+          request.init.headers = headers;
+          request.init.cache = 'no-store';
+          return applyReadCache(request);
+        },
+      }),
+    ),
+  );
 }
 
 /**

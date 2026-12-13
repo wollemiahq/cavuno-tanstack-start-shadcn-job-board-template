@@ -20,6 +20,7 @@ export async function guardRequiredSession<T>(
   if (!session) {
     throw context.refreshError ?? new Error('UNAUTHENTICATED');
   }
+  if ('scenario' in session) return next();
   try {
     return await next();
   } catch (error) {

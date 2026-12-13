@@ -36,6 +36,7 @@ import { localeDirection } from '../lib/locale-direction';
 import { toPreviewBoardConfig } from '../lib/preview-board-config';
 import { requestOrigin } from '../lib/request-origin';
 import { emitRoutesReport } from '../lib/routes-report';
+import { documentSample, listenForViewAs } from '../lib/view-as-browser';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { getRootShellData } from '../server/root-shell';
@@ -302,7 +303,12 @@ function RootLayout() {
     impressumAvailable,
     mcpServerAvailable,
     previewAvailable,
+    viewAs,
   } = Route.useLoaderData();
+
+  useEffect(() => {
+    if (viewAs) return listenForViewAs(viewAs);
+  }, [viewAs]);
 
   // Embed widget: no site chrome, no session island, no BoardAnalyticsBoot
   // (first-party analytics). Third-party iframe.
@@ -411,6 +417,7 @@ function RootChrome({
   const credentialPage = useRouterState({
     select: (s) => isCredentialRoute(s.matches),
   });
+  const skipTracking = credentialPage || Boolean(documentSample());
   // The location whose matches are rendered. `location` moves to the next URL
   // as soon as a navigation starts, while `matches` (and so the header's
   // loader labels) stay on the previous page until its loaders finish; the
@@ -744,7 +751,7 @@ function RootChrome({
               {/* Analytics + footer are below-the-fold / post-consent — keep them out
           of the initial public JS budget (PageSpeed unused-JS on index). */}
 
-              {credentialPage ? null : (
+              {skipTracking ? null : (
                 <>
                   <Suspense fallback={null}>
                     <LazyAnalyticsScripts analytics={board.analytics} />
@@ -755,7 +762,7 @@ function RootChrome({
               <BoardAuthConversionTracker />
               <FloatingStackProvider
                 adsEnabled={Boolean(
-                  !credentialPage &&
+                  !skipTracking &&
                   board.ads.enabled &&
                   board.ads.clientId &&
                   onBoardAdPage,
@@ -806,7 +813,7 @@ function RootChrome({
                   />
                 </Suspense>
                 <CookieConsentBanner />
-                {credentialPage ? null : (
+                {skipTracking ? null : (
                   <BoardAdsBoot
                     key={pathname}
                     adPage={onBoardAdPage}
@@ -899,6 +906,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     // already correct on the first byte and hydration cannot flip it.
     <DirectionProvider direction={direction}>
       <html
+        data-cavuno-view-as={documentSample()}
         // The document declares the runtime locale: the base
         // locale (=== board language, generation-time invariant) on
         // unprefixed routes, the chrome locale under /de/-style prefixes.
