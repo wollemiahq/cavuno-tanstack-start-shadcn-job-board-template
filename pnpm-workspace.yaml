@@ -11,15 +11,10 @@ minimumReleaseAge: 1440
 # adopt the native compiler before the 1-day maturity window elapses.
 # @cavuno/board is our own first-party SDK (not a supply-chain risk) — excepted
 # so the starter can adopt a freshly-published SDK immediately.
-# oxlint 1.98.0 (published 2026-12-14) is excepted so lint runs in small
-# sandboxes the same day; see the oxlint override below. Remove both oxlint
-# entries once 1.98.0 is past the 1-day window.
 minimumReleaseAgeExclude:
   - typescript
   - '@typescript/*'
   - '@cavuno/board'
-  - oxlint
-  - '@oxlint/*'
 
 # Security patches for transitive packages whose parents currently pin
 # vulnerable releases. Remove these once the parent ranges resolve to the
