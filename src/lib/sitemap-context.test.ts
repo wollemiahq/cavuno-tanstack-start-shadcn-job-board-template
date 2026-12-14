@@ -25,6 +25,13 @@ vi.mock('../content/legal/impressum-availability', () => ({
   impressumHasContent: impressum.hasContent,
 }));
 
+const customPages = vi.hoisted(() => ({ paths: [] as string[] }));
+vi.mock('../content/custom-pages', () => ({
+  get CUSTOM_SITEMAP_PAGES() {
+    return customPages.paths;
+  },
+}));
+
 const ORIGIN = 'https://jobs.example';
 
 function plansBoard(plans: { purpose: string; kind: string }[]) {
@@ -681,6 +688,37 @@ describe('hosted-shaped sitemap context', () => {
     await expect(
       loadSitemapBucketChunk(mirrorBoard, ORIGIN, 'blog', 0),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('custom pages in the sitemap', () => {
+  afterEach(() => {
+    customPages.paths = [];
+  });
+
+  it('lists each custom page once in the marketing bucket only', async () => {
+    customPages.paths = ['/contact', '/services/consulting', '/about'];
+    const context = await buildSitemapContext(
+      board,
+      ORIGIN,
+      source({
+        buckets: ['marketing', 'companies'],
+        build: async (bucket) =>
+          bucket === 'marketing'
+            ? [`${ORIGIN}/about`]
+            : [`${ORIGIN}/companies/acme`],
+      }),
+    );
+    expect(
+      findSitemapChunk(context, 'marketing', 0)!.map((e) => e.url),
+    ).toEqual([
+      `${ORIGIN}/about`,
+      `${ORIGIN}/contact`,
+      `${ORIGIN}/services/consulting`,
+    ]);
+    expect(
+      findSitemapChunk(context, 'companies', 0)!.map((e) => e.url),
+    ).toEqual([`${ORIGIN}/companies/acme`]);
   });
 });
 
