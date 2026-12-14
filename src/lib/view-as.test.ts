@@ -142,6 +142,7 @@ it('isolates simultaneous SSR, RPC and guest reads through the real SDK, without
       const board = getBoard();
       if (currentSample()) {
         expect(cache.get('context')).toBeUndefined();
+        expect(cache.getStale('context')).toBeUndefined();
         cache.set('context', 'shadow');
         await expect(
           board.auth.logout({ refreshToken: 'unused' }),

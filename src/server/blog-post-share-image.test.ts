@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ retrieve: vi.fn() }));
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const chain = {
       validator: () => chain,

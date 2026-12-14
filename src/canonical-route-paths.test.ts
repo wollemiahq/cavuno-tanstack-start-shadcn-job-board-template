@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { localizePath } from '@/lib/localized-path';
 
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const builder = {
       validator: () => builder,

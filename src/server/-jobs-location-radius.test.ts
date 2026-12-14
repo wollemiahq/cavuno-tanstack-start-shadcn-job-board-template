@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
   tree: vi.fn(),
   context: vi.fn(),
 }));
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const chain = {
       validator: () => chain,
