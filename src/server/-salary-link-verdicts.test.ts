@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   // carrying one test's answer into the next.
   dataSource: { current: 'board-0' },
 }));
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const chain = {
       validator: () => chain,

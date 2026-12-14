@@ -24,7 +24,8 @@ const mocks = vi.hoisted(() => {
     impressum: vi.fn(() => false),
   };
 });
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const chain = {
       middleware: () => chain,

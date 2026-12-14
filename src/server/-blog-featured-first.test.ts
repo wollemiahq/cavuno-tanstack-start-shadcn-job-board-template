@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
   authorsRetrieve: vi.fn(),
   jobsList: vi.fn(),
 }));
-vi.mock('@tanstack/react-start', () => ({
+vi.mock('@tanstack/react-start', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-start')>()),
   createServerFn: () => {
     const chain = {
       validator: () => chain,
