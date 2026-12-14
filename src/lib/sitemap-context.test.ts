@@ -25,10 +25,10 @@ vi.mock('../content/legal/impressum-availability', () => ({
   impressumHasContent: impressum.hasContent,
 }));
 
-const customPages = vi.hoisted((): { paths: string[] } => ({ paths: [] }));
+const customPages = vi.hoisted(() => ({ list: vi.fn((): string[] => []) }));
 vi.mock('../content/custom-pages', () => ({
   get CUSTOM_SITEMAP_PAGES() {
-    return customPages.paths;
+    return customPages.list();
   },
 }));
 
@@ -693,11 +693,15 @@ describe('hosted-shaped sitemap context', () => {
 
 describe('custom pages in the sitemap', () => {
   afterEach(() => {
-    customPages.paths = [];
+    customPages.list.mockReturnValue([]);
   });
 
   it('lists each custom page once in the marketing bucket only', async () => {
-    customPages.paths = ['/contact', '/services/consulting', '/about'];
+    customPages.list.mockReturnValue([
+      '/contact',
+      '/services/consulting',
+      '/about',
+    ]);
     const context = await buildSitemapContext(
       board,
       ORIGIN,
