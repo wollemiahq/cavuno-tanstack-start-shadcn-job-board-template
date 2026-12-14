@@ -25,7 +25,7 @@ vi.mock('../content/legal/impressum-availability', () => ({
   impressumHasContent: impressum.hasContent,
 }));
 
-const customPages = vi.hoisted(() => ({ paths: [] as string[] }));
+const customPages = vi.hoisted((): { paths: string[] } => ({ paths: [] }));
 vi.mock('../content/custom-pages', () => ({
   get CUSTOM_SITEMAP_PAGES() {
     return customPages.paths;
