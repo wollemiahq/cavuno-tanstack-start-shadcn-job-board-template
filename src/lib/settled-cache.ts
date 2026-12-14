@@ -17,7 +17,7 @@
  * request owns.
  */
 
-import { currentSample } from './view-as-request.server';
+import { documentSample } from './view-as-browser';
 
 export interface SettledCacheOptions {
   /** How long a value stays fresh. `Infinity` keeps it until cleared. */
@@ -52,17 +52,17 @@ export function createSettledCache<Key, Value>(
   return {
     get(key) {
       // Sample reads are private, even on normally public endpoints.
-      if (currentSample()) return undefined;
+      if (documentSample()) return undefined;
       const entry = entries.get(key);
       if (!entry || now() - entry.at >= ttlMs) return undefined;
       return entry.value;
     },
     getStale(key) {
-      if (currentSample()) return undefined;
+      if (documentSample()) return undefined;
       return entries.get(key)?.value;
     },
     set(key, value, readAt = now()) {
-      if (currentSample()) return;
+      if (documentSample()) return;
       if (
         value instanceof Promise ||
         value instanceof Response ||
