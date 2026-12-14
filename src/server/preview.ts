@@ -215,6 +215,16 @@ export const getPreviewState = createServerFn({ method: 'GET' }).handler(
  */
 export const resolvePreviewStateForViewer = createServerOnlyFn(
   async (viewerEmail: string | null): Promise<PreviewState> => {
+    if (getServerEnv().viewAsBoard)
+      return {
+        capability: { canPreview: false, reason: 'not-sandbox' },
+        personas: [],
+        activePersonaId: null,
+        demoConfigured: false,
+        demoBoardPrivate: false,
+        dataSource: 'board',
+        devToolsEnabled: false,
+      };
     const capability = await resolveCapabilityFromBoard();
     const demoConfigured = isDemoBoardConfigured();
     const demoBoardPrivate = isDemoBoardPrivate();

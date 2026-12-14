@@ -261,6 +261,8 @@ export const refreshSession = createServerFn({ method: 'POST' }).handler(
 export const signOut = createServerFn({ method: 'POST' })
   .middleware([sessionMiddleware])
   .handler(async ({ context }) => {
+    if (context.session && 'scenario' in context.session)
+      throw new Error('VIEW_AS_READ_ONLY');
     if (context.session) {
       waitUntil(
         getBoard()

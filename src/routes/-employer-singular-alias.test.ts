@@ -167,15 +167,18 @@ describe('/employer singular aliases', () => {
     });
   });
 
-  it('308s the approval email dashboard link onto /employers/dashboard', () => {
-    const result = runDashboardBeforeLoad('/employer', '');
-    expect(isRedirect(result)).toBe(true);
-    if (!isRedirect(result)) return;
-    expect(result.options).toMatchObject({
-      href: '/employers/dashboard',
-      statusCode: 308,
-    });
-  });
+  it.each(['', '?__cavuno_view_as=employer-admin'])(
+    'preserves the dashboard search on the employer redirect: %s',
+    (search) => {
+      const result = runDashboardBeforeLoad('/employer', search);
+      expect(isRedirect(result)).toBe(true);
+      if (!isRedirect(result)) return;
+      expect(result.options).toMatchObject({
+        href: `/employers/dashboard${search}`,
+        statusCode: 308,
+      });
+    },
+  );
 
   it('308s the new-application email link onto the applicant pipeline', () => {
     const result = runApplicantsBeforeLoad(

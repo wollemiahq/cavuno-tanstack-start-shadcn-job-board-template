@@ -4,10 +4,13 @@ import { NotFound } from './components/app-not-found';
 import { AppRouteErrorPage } from './components/app-route-error';
 import { holdHydrationOnChunkFailure } from './lib/hydration-chunk-gate';
 import { delocalizeSegments, localizeSegments } from './lib/localized-path';
+import { VIEW_AS_PARAM } from './lib/view-as';
+import { documentSample } from './lib/view-as-browser';
 import { deLocalizeUrl, localizeUrl } from './paraglide/runtime';
 import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
+  const sample = documentSample();
   const router = createTanStackRouter({
     routeTree,
     scrollRestoration: true,
@@ -61,11 +64,16 @@ export function getRouter() {
       input: ({ url }) => {
         const incoming = new URL(url);
         incoming.pathname = delocalizeSegments(incoming.pathname);
-        return deLocalizeUrl(incoming);
+        const canonical = deLocalizeUrl(incoming);
+        // Singular employer aliases forward searchStr directly on a 308.
+        if (sample && !/^\/employer(\/|$)/.test(canonical.pathname))
+          canonical.searchParams.delete(VIEW_AS_PARAM);
+        return canonical;
       },
       output: ({ url }) => {
         const localized = new URL(localizeUrl(url));
         localized.pathname = localizeSegments(localized.pathname);
+        if (sample) localized.searchParams.set(VIEW_AS_PARAM, sample);
         return localized;
       },
     },

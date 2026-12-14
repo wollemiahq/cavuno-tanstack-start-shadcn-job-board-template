@@ -9,7 +9,12 @@ export function hasPersonalizedHeaders(
 ): boolean {
   for (const key of Object.keys(headers)) {
     const lower = key.toLowerCase();
-    if (lower === 'authorization' || lower === 'x-board-access') return true;
+    if (
+      lower === 'authorization' ||
+      lower === 'x-board-access' ||
+      lower === 'x-cavuno-editor-scenario'
+    )
+      return true;
   }
   return false;
 }

@@ -57,6 +57,7 @@ import {
   runNativeApply,
   type NativeApplyPrepareResult,
 } from '@/lib/native-apply';
+import { documentSample } from '@/lib/view-as-browser';
 
 const ApplyLocationDialog = lazy(() =>
   import('./apply-location-dialog').then((module) => ({
@@ -386,7 +387,11 @@ export function ApplyButton({
             }}
           >
             <input type="hidden" name="jobSlug" value={action.jobSlug} />
-            <Button type="submit" size="lg" disabled={state === 'applying'}>
+            <Button
+              type="submit"
+              size="lg"
+              disabled={Boolean(documentSample()) || state === 'applying'}
+            >
               {state === 'applying'
                 ? copy.applyingLabel
                 : m.applyButton_applyLabel()}

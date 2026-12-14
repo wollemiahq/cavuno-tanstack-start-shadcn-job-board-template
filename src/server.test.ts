@@ -7,8 +7,12 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const startFetch = vi.hoisted(() =>
-  vi.fn(async () => new Response('start-fallback', { status: 200 })),
+  vi.fn(
+    async (_request: Request) =>
+      new Response('start-fallback', { status: 200 }),
+  ),
 );
+let viewAsBoard: string | undefined;
 
 vi.mock('@tanstack/react-start/server', () => ({
   createStartHandler: () => startFetch,
@@ -20,6 +24,7 @@ vi.mock('./lib/env', () => ({
   getServerEnv: () => ({
     apiUrl: 'https://api.example.test',
     board: 'pk_test_board',
+    viewAsBoard,
     mode: 'live',
   }),
 }));
@@ -32,8 +37,38 @@ vi.mock('./lib/server-error-log.server', () => ({
 import serverEntry from './server';
 
 afterEach(() => {
+  viewAsBoard = undefined;
   startFetch.mockClear();
   vi.unstubAllGlobals();
+});
+
+describe('working preview', () => {
+  const url = 'https://board.example.com/_serverFn/example';
+  const headers = {
+    cookie: 'session=real',
+    'x-cavuno-editor-scenario': 'candidate-new',
+  };
+  it('keeps both incoming and outgoing cookies out of sample reads and rejects writes before Start', async () => {
+    viewAsBoard = 'pk_shadow';
+    startFetch.mockResolvedValueOnce(
+      new Response('sample', { headers: { 'set-cookie': 'session=changed' } }),
+    );
+    const response = await serverEntry.fetch(new Request(url, { headers }));
+    expect(startFetch.mock.lastCall?.[0].headers.has('cookie')).toBe(false);
+    expect(response.headers.has('set-cookie')).toBe(false);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const write = await serverEntry.fetch(
+      new Request(url, { method: 'POST', headers }),
+    );
+    expect(write.status).toBe(403);
+    expect(startFetch).toHaveBeenCalledTimes(1);
+  });
+  it('ignores the scenario header on a normal deployment', async () => {
+    await serverEntry.fetch(new Request(url, { method: 'POST', headers }));
+    expect(startFetch.mock.lastCall?.[0].headers.get('cookie')).toBe(
+      headers.cookie,
+    );
+  });
 });
 
 describe('server /.well-known/cavuno analytics mount', () => {

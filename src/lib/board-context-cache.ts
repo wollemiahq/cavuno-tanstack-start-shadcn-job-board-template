@@ -35,6 +35,8 @@ import { getBoard, getPrimaryBoard } from './board';
 import { createBoardContextCache } from './board-context-cache-core';
 import { tryGetRequest } from './current-request.server';
 import { getDataSource } from './data-source.server';
+import { getServerEnv } from './env';
+import { currentSample } from './view-as-request.server';
 
 import type { PlanOfferGate } from './board-context-cache-core';
 import type { DataSource } from './data-source';
@@ -98,8 +100,6 @@ const cache = createBoardContextCache<BoardContext>(
   TIP_JAR_GATE_TTL_MS,
 );
 
-export const readBoardContext = cache.readBoardContext;
-
 const primaryCache = createBoardContextCache<BoardContext>(
   {
     getBoardContext: () =>
@@ -119,11 +119,25 @@ const primaryCache = createBoardContextCache<BoardContext>(
 /** Deployment-wide primary board context (never follows a demo preference cookie). */
 export const readPrimaryBoardContext = primaryCache.readBoardContext;
 
+// Guest and samples share the primary board's branding and role flags, so
+// the Guest redirect sees the same settings that rejected a disabled role.
+function contextCache() {
+  return getServerEnv().viewAsBoard ? primaryCache : cache;
+}
+
+export function readBoardContext() {
+  return contextCache().readBoardContext();
+}
+
 /** Bypass isolate and shared edge caches for operator kill switches. */
-export const refreshBoardContext = cache.refreshBoardContext;
+export function refreshBoardContext() {
+  return contextCache().refreshBoardContext();
+}
 
 /** Previous memo for fail-closed recovery after a failed freshness probe. */
-export const readStaleBoardContext = cache.readStaleBoardContext;
+export function readStaleBoardContext() {
+  return contextCache().readStaleBoardContext();
+}
 
 /** Test seam: drop everything held for the current or all data sources. */
 export function resetBoardContextCache(source?: DataSource): void {
@@ -142,7 +156,7 @@ export function resetBoardContextCache(source?: DataSource): void {
 export function readEmployerOfferGate(
   load: () => Promise<PlanOfferGate>,
 ): Promise<PlanOfferGate> {
-  return cache.readEmployerOfferGate(load);
+  return currentSample() ? load() : cache.readEmployerOfferGate(load);
 }
 
 /**
@@ -152,7 +166,7 @@ export function readEmployerOfferGate(
 export function readProductsGate(
   load: () => Promise<boolean>,
 ): Promise<boolean> {
-  return cache.readProductsGate(load);
+  return currentSample() ? load() : cache.readProductsGate(load);
 }
 
 /**
@@ -160,7 +174,7 @@ export function readProductsGate(
  * `TIP_JAR_GATE_TTL_MS`. A failed read is never kept.
  */
 export function readTipJarGate(load: () => Promise<boolean>): Promise<boolean> {
-  return cache.readTipJarGate(load);
+  return currentSample() ? load() : cache.readTipJarGate(load);
 }
 
 export function resetEmployerOfferGateCache(source?: DataSource): void {
