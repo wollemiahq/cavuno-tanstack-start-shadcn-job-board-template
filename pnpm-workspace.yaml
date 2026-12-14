@@ -11,10 +11,15 @@ minimumReleaseAge: 1440
 # adopt the native compiler before the 1-day maturity window elapses.
 # @cavuno/board is our own first-party SDK (not a supply-chain risk) — excepted
 # so the starter can adopt a freshly-published SDK immediately.
+# oxlint 1.98.0 (published 2026-12-14) is excepted so lint runs in small
+# sandboxes the same day; see the oxlint override below. Remove both oxlint
+# entries once 1.98.0 is past the 1-day window.
 minimumReleaseAgeExclude:
   - typescript
   - '@typescript/*'
   - '@cavuno/board'
+  - oxlint
+  - '@oxlint/*'
 
 # Security patches for transitive packages whose parents currently pin
 # vulnerable releases. Remove these once the parent ranges resolve to the
@@ -30,6 +35,12 @@ overrides:
   sharp: 0.35.5
   ws: 8.23.1
   'cross-spawn@>=7.0.0 <7.1.2': ^7.1.2
+  # vite-plus 1.10.0 still pins oxlint 1.97. Before 1.98, oxlint with JS
+  # plugins (anti-slop) reserves its multi-GiB AST buffers as writable
+  # memory, which Linux refuses on small machines such as a 4 GiB sandbox
+  # without swap, so `vp check` panics before linting. Drop this override
+  # once vite-plus pins oxlint 1.98 or later.
+  oxlint: 1.98.0
 
 # esbuild/sharp/workerd all ship prebuilt binaries as optional
 # dependencies — their postinstall scripts are fallbacks we don't need.
