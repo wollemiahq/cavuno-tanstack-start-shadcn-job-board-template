@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { m } from '../paraglide/messages';
 import { toJobDetailVM } from './job-detail-view-model';
+import {
+  jobUploadFields,
+  truckPhoto,
+  jobBrief,
+} from './job-upload-fixture.test-data';
 
 import type { JobFormLayoutSource } from '@/board/form-layout';
 import { jobDetailCopy } from '@/copy-groups/job-detail';
@@ -393,6 +398,25 @@ describe('toJobDetailVM', () => {
     expect(remoteConstrained.locationLabel).toBe(
       'United States and United Kingdom',
     );
+  });
+
+  it('turns job upload URLs into gallery images and named downloads without profile metadata', () => {
+    const detail = toJobDetailVM(
+      createJob({
+        customFieldValues: {
+          truck: [truckPhoto, 'javascript:bad'],
+          brief: jobBrief,
+        },
+      }),
+      { job: jobUploadFields, jobCollections: [] },
+      [],
+      null,
+      'en',
+    );
+    expect(detail.customFields.map((field) => field.value)).toMatchObject([
+      { kind: 'images', images: [{ name: 'truck.jpg', url: truckPhoto }] },
+      { kind: 'files', files: [{ name: 'Job brief.pdf', url: jobBrief }] },
+    ]);
   });
 
   it('resolves a boolean custom field to its yes/no copy, text passes through', () => {

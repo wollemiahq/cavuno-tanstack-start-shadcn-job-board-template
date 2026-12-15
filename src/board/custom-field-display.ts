@@ -47,8 +47,8 @@ export type DisplayFieldSource =
 export interface DisplayFieldMedia {
   id: string;
   name: string;
-  contentType: string;
-  sizeBytes: number;
+  contentType?: string;
+  sizeBytes?: number;
   url: string;
 }
 
@@ -87,7 +87,7 @@ export type FieldDisplayValue =
   | { kind: 'images'; images: FieldDisplayImage[] }
   | {
       kind: 'files';
-      files: { id: string; url: string; name: string; sizeLabel: string }[];
+      files: { id: string; url: string; name: string; sizeLabel?: string }[];
     }
   | {
       kind: 'collection';
@@ -269,7 +269,10 @@ function customValue(
         id: file.id,
         url: file.url,
         name: file.name,
-        sizeLabel: sizeLabel(file.sizeBytes, locale),
+        sizeLabel:
+          file.sizeBytes === undefined
+            ? undefined
+            : sizeLabel(file.sizeBytes, locale),
       }));
       return files.length > 0 ? { kind: 'files', files } : null;
     }

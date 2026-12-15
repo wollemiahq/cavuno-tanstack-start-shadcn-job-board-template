@@ -15,8 +15,15 @@ import { PostJobForm } from './post-job-form';
 import type { RichTextEditorProps } from './rich-text-editor';
 import type { JobFormLayoutSource } from '@/board/form-layout';
 import type { JobFormSource } from '@/board/job-form';
+import {
+  jobUploadFields,
+  truckPhoto,
+} from '@/board/job-upload-fixture.test-data';
 import type { PostPlan } from '@/board/plan-view-model';
 import { m } from '@/paraglide/messages';
+import { uploadJobFieldFile } from '@/server/post';
+
+vi.mock('@/server/post', () => ({ uploadJobFieldFile: vi.fn() }));
 
 function DescriptionEditor({
   value,
@@ -225,6 +232,68 @@ describe('PostJobForm', () => {
     expect(minInput).toHaveAttribute('inputmode', 'decimal');
     expect(maxInput).toHaveAttribute('step', 'any');
     expect(maxInput).toHaveAttribute('inputmode', 'decimal');
+  });
+
+  it('waits for a required photo and submits its URL without the optional document', async () => {
+    const onSubmit = vi.fn().mockResolvedValue({
+      ok: true,
+      result: { status: 'published', jobSlug: 'driver' },
+    });
+    const { container } = render(
+      <PostJobForm
+        DescriptionEditor={DescriptionEditor}
+        customFields={jobUploadFields}
+        remotePermits={null}
+        locale="en"
+        officeLocationSuggestions={officeLocationSuggestions}
+        plans={plans}
+        onSubmit={onSubmit}
+        onLogoFetch={vi.fn()}
+        onLogoUpload={vi.fn()}
+        onCheckout={vi.fn()}
+      />,
+    );
+    for (const [label, value] of [
+      [m.postJob_companyNameLabel(), 'Acme'],
+      [m.postJob_companyWebsiteLabel(), 'acme.example'],
+      [m.postJob_contactNameLabel(), 'Ada'],
+      [m.postJob_contactEmailLabel(), 'ada@acme.example'],
+      [m.postJob_jobTitleLabel(), 'Driver'],
+      [m.postJob_descriptionLabel(), 'Drive trucks.'],
+      [m.postJob_applicationUrlLabel(), 'acme.example/jobs'],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    pickBerlin();
+    const form = container.querySelector('form')!;
+    fireEvent.submit(form);
+    expect(
+      await screen.findByText(
+        m.jobForm_customFieldRequiredError({ field: 'Truck photo' }),
+      ),
+    ).toBeInTheDocument();
+    const picker = await screen.findByLabelText('Truck photo');
+    expect(picker).not.toHaveAttribute('multiple');
+    const pending = Promise.withResolvers<{ ok: true; publicUrl: string }>();
+    vi.mocked(uploadJobFieldFile).mockReturnValueOnce(pending.promise);
+    fireEvent.change(picker, {
+      target: {
+        files: [new File(['photo'], 'truck.jpg', { type: 'image/jpeg' })],
+      },
+    });
+    expect(
+      vi.mocked(uploadJobFieldFile).mock.calls[0]![0].data.get('fieldKey'),
+    ).toBe('truck');
+    fireEvent.submit(form);
+    expect(onSubmit).not.toHaveBeenCalled();
+    await act(async () => pending.resolve({ ok: true, publicUrl: truckPhoto }));
+    expect(picker).toBeDisabled();
+    fireEvent.submit(form);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ customFieldValues: { truck: [truckPhoto] } }),
+      ),
+    );
   });
 
   it('sends an untouched required Yes/No field as No, and leaves an optional one unanswered', async () => {

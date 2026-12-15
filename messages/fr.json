@@ -854,6 +854,8 @@
   "customFieldDisplay_galleryPrevious": "Image précédente",
   "customFieldDisplay_galleryNext": "Image suivante",
   "customFieldUpload_galleryAddLabel": "Ajouter des images",
+  "customFieldUpload_addImage": "Ajouter une image",
+  "customFieldUpload_jobPublic": "10 Mo par fichier. Toute personne disposant du lien peut consulter vos fichiers.",
   "customFieldUpload_galleryCount": "{count} sur {max} images",
   "customFieldUpload_galleryLimitError": "Une galerie contient jusqu’à {max} images. Retirez-en une pour en ajouter une autre.",
   "customFieldUpload_galleryTypeError": "Utilisez une image JPEG, PNG, WebP ou GIF.",

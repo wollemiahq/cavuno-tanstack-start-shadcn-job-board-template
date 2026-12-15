@@ -854,6 +854,8 @@
   "customFieldDisplay_galleryPrevious": "Vorige afbeelding",
   "customFieldDisplay_galleryNext": "Volgende afbeelding",
   "customFieldUpload_galleryAddLabel": "Afbeeldingen toevoegen",
+  "customFieldUpload_addImage": "Afbeelding toevoegen",
+  "customFieldUpload_jobPublic": "10 MB per bestand. Iedereen met de link kan je uploads bekijken.",
   "customFieldUpload_galleryCount": "{count} van {max} afbeeldingen",
   "customFieldUpload_galleryLimitError": "Een galerij bevat maximaal {max} afbeeldingen. Verwijder er een om een andere toe te voegen.",
   "customFieldUpload_galleryTypeError": "Gebruik een JPEG-, PNG-, WebP- of GIF-afbeelding.",

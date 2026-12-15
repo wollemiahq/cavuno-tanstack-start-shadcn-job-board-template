@@ -83,8 +83,7 @@ type JobCustomFieldDefinition = PublicBoard['customFields']['job'][number];
 /**
  * A job custom field, or a company / talent profile custom field. Profile
  * fields add `date`, `url`, `email` and `phone`, which render as the
- * matching native input, and `image_gallery` and `file`, which render only
- * when the form passes `uploads` for their owner.
+ * matching native input. Job and profile fields both support uploads.
  */
 type CustomFieldDefinition = JobCustomFieldDefinition | ProfileCustomDefinition;
 type CustomFieldValue = string | string[] | boolean | number;
@@ -332,9 +331,17 @@ export function CustomFieldInput({
               type={definition.type}
               value={value}
               uploads={uploads}
+              max={
+                uploads.job && 'max' in definition ? definition.max : undefined
+              }
               onChange={onChange}
             />
           </Suspense>
+          {uploads.job && (
+            <FieldDescription>
+              {m.customFieldUpload_jobPublic()}
+            </FieldDescription>
+          )}
           {notes}
         </Field>
       );
@@ -345,8 +352,7 @@ export function CustomFieldInput({
 
 /**
  * Whether `CustomFieldInput` draws an input for this field type. Gallery
- * and file fields need an upload for their owner, so a form without one
- * (the job forms, whose fields have no such types) leaves them out.
+ * and file fields need an upload for their owner.
  */
 export function hasCustomFieldInput(
   definition: { type: CustomFieldDefinition['type'] },
@@ -381,7 +387,6 @@ export function missingRequiredCustomField(
     (definition) =>
       definition.required &&
       definition.type !== 'boolean' &&
-      hasCustomFieldInput(definition) &&
       isCustomFieldEmpty(values[definition.key]),
   );
   return missing

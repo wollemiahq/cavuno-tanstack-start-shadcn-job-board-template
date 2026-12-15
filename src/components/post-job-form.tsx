@@ -112,6 +112,7 @@ import {
 } from '@/components/custom-fields-group';
 import type { LocationSuggestionState } from '@/components/location-combobox';
 import { PlaceTagsField } from '@/components/place-tags-field';
+import { useJobFieldUploads } from '@/components/use-job-field-uploads';
 import { boardErrorMessage } from '@/lib/board-error-message';
 import { enumLabel, salaryTimeframeLabel } from '@/lib/enum-labels';
 import { searchString } from '@/lib/pagination';
@@ -311,6 +312,7 @@ export function PostJobForm({
     officeLocationsError,
     customFieldValues,
   } = formState;
+  const { uploads, uploading } = useJobFieldUploads(customFieldValues);
 
   function updateFormState(patch: Partial<PostJobFormState>) {
     setFormState((current) => ({ ...current, ...patch }));
@@ -537,7 +539,7 @@ export function PostJobForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (officeLocationSuggestions.resolving) return;
+    if (uploading || officeLocationSuggestions.resolving) return;
 
     if (shows('description') && isRichTextEmpty(description)) {
       updateFormState({
@@ -1003,6 +1005,7 @@ export function PostJobForm({
         definition={entry.definition}
         required={entry.required}
         value={customFieldValues[entry.key]}
+        uploads={uploads}
         onChange={(value) =>
           setFormState((current) => ({
             ...current,
@@ -1337,7 +1340,9 @@ export function PostJobForm({
           type="submit"
           size="lg"
           disabled={
-            status.kind === 'pending' || officeLocationSuggestions.resolving
+            uploading ||
+            status.kind === 'pending' ||
+            officeLocationSuggestions.resolving
           }
         >
           {status.kind === 'pending' ? (
