@@ -94,3 +94,10 @@ text is a standard sample the operator adapts. The impressum ships empty and
 stays unpublished until the operator writes one, in any language; writing it
 publishes the page, its footer link, its sitemap entry and its well-known
 role. The board context's `features.impressum` plays no part.
+
+A new public page that search engines should find goes in
+`CUSTOM_SITEMAP_PAGES` (`src/content/custom-pages.ts`), which lists it in
+`/sitemap/marketing.xml`; the platform's sitemap only knows the standard board
+pages. Add its path in the same change that creates the page, and remove it
+when the page is removed or moved. Pages that should not be indexed, such as
+thank-you pages or pages behind sign-in, stay off the list.

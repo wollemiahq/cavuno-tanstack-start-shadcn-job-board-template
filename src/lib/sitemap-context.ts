@@ -20,6 +20,7 @@ import {
 import { COMPANY_JOBS_PREVIEW_COUNT } from '../board/company-jobs-preview';
 import { placeLinkSlug } from '../board/place-link';
 import { TALENT_PLACES_LIMIT } from '../board/talent-places';
+import { CUSTOM_SITEMAP_PAGES } from '../content/custom-pages';
 import { impressumHasContent } from '../content/legal/impressum-availability';
 import {
   hasEmployerOfferPage,
@@ -369,7 +370,12 @@ function withLocalMarketingPages(
   const urls = new Set(listed.map((entry) => entry.url));
   return [
     ...listed,
-    ...[...planPaths, ...impressumPaths, ...talentPaths].flatMap((path) => {
+    ...[
+      ...planPaths,
+      ...impressumPaths,
+      ...talentPaths,
+      ...CUSTOM_SITEMAP_PAGES,
+    ].flatMap((path) => {
       const url = `${origin}${path}`;
       if (urls.has(url)) return [];
       urls.add(url);
