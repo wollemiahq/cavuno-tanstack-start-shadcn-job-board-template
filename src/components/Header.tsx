@@ -205,17 +205,17 @@ export interface HeaderSearchProps {
     locationSuggestions: LocationSearchState;
   };
   fields: HeaderSearchFields;
-  jobsPlaceholder: string;
-  companiesPlaceholder: string;
-  talentPlaceholder: string;
-  blogPlaceholder: string;
-  productsPlaceholder: string;
-  helpPlaceholder: string;
+  placeholder: string;
 }
 
-function HeaderSearch(props: HeaderSearchProps) {
-  return <HeaderSearchEnhanced {...props} />;
-}
+const searchPlaceholders = {
+  jobs: m.jobSearch_keywordPlaceholder,
+  companies: m.companySearchBar_placeholderText,
+  talent: m.talentDirectory_searchPlaceholder,
+  blog: m.blogSearchBar_placeholderText,
+  products: m.productSearchBar_placeholderText,
+  help: m.help_searchPlaceholder,
+};
 
 export default function Header({
   boardName,
@@ -504,15 +504,10 @@ export default function Header({
       </Link>
 
       {search.visible ? (
-        <HeaderSearch
+        <HeaderSearchEnhanced
           search={search}
           fields={searchFields}
-          jobsPlaceholder={m.jobSearch_keywordPlaceholder()}
-          companiesPlaceholder={m.companySearchBar_placeholderText()}
-          talentPlaceholder={m.talentDirectory_searchPlaceholder()}
-          blogPlaceholder={m.blogSearchBar_placeholderText()}
-          productsPlaceholder={m.productSearchBar_placeholderText()}
-          helpPlaceholder={m.help_searchPlaceholder()}
+          placeholder={searchPlaceholders[search.scope]()}
         />
       ) : null}
     </div>

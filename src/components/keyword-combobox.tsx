@@ -99,6 +99,7 @@ export function KeywordCombobox({
       <ComboboxInput
         ref={inputRef}
         anchorRef={anchorRef}
+        data-search-field="keyword"
         type="text"
         aria-label={m.searchBar_keywordAriaLabel()}
         placeholder={placeholder}
