@@ -31,6 +31,7 @@ import {
   type FieldDisplayEntry,
 } from '@/board/custom-field-display';
 import type { JobFormLayoutSource } from '@/board/form-layout';
+import { jobFieldMedia } from '@/board/job-field-media';
 import { resolveJobForm } from '@/board/job-form';
 import { jobDetailCopy } from '@/copy-groups/job-detail';
 import { enumLabel } from '@/lib/enum-labels';
@@ -316,6 +317,7 @@ export function toJobDetailVM(
     ),
     {
       values: job.customFieldValues,
+      media: jobFieldMedia(job.customFieldValues),
       collections: new Map(
         (job.resolvedCollectionFields ?? []).map((field) => [
           field.key,

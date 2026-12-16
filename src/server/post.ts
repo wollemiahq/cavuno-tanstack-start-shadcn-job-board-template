@@ -85,6 +85,29 @@ export type LogoResult =
   | { ok: true; publicUrl: string }
   | { ok: false; code: string; message: string };
 
+export const uploadJobFieldFile = createServerFn({ method: 'POST' })
+  .validator((data: FormData) => data)
+  .middleware([boardAccessMiddleware])
+  .handler(({ data, context }) =>
+    gatedRead(context, async (headers): Promise<LogoResult> => {
+      try {
+        // The starter's pinned SDK predates jobPosting.uploadFieldFile.
+        const { publicUrl } = await getBoard().client.fetch<{
+          publicUrl: string;
+        }>('/job-postings/field-files', {
+          method: 'POST',
+          headers,
+          body: data,
+        });
+        return { ok: true, publicUrl };
+      } catch (error) {
+        if (isBoardApiError(error))
+          return { ok: false, code: error.code, message: error.message };
+        throw error;
+      }
+    }),
+  );
+
 /**
  * Upload a logo file for the wizard. The browser posts the picked `File` as
  * FormData; the SDK stores it (256×256 WebP) and returns the `publicUrl`.

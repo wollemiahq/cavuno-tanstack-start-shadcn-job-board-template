@@ -24,7 +24,10 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { FileText, Upload, X } from 'lucide-react';
 
-import { sizeLabel } from '@/board/custom-field-display';
+import {
+  sizeLabel,
+  type DisplayFieldMedia,
+} from '@/board/custom-field-display';
 import type { ProfileFieldValue } from '@/board/profile-field-writes';
 import {
   Attachment,
@@ -44,26 +47,25 @@ import { searchString } from '@/lib/pagination';
 import { m } from '@/paraglide/messages';
 import { getLocale } from '@/paraglide/runtime';
 import type { ActionResult } from '@/server/employers';
-import type { ProfileFieldMedia } from '@cavuno/board';
 
 /** The API's cap on one profile field's gallery. */
 export const GALLERY_MAX_IMAGES = 10;
 
 const GALLERY_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif';
-const FILE_ACCEPT =
-  '.pdf,.doc,.docx,.odt,.rtf,.txt,image/jpeg,image/png,image/webp,image/gif';
+const DOCUMENT_ACCEPT = '.pdf,.doc,.docx,.odt,.rtf,.txt';
+const FILE_ACCEPT = `${DOCUMENT_ACCEPT},${GALLERY_ACCEPT}`;
 
 /** One upload to an owner-editable gallery or file field. */
-export type CustomFieldUploadResult = ActionResult<ProfileFieldMedia>;
+export type CustomFieldUploadResult = ActionResult<DisplayFieldMedia>;
 
 /**
- * What the gallery and file inputs need from their form: the upload for
- * this owner (the job seeker's or the company's), and the saved files from
- * the owner read, keyed by field.
+ * Each form owns its upload endpoint and saved files. Jobs use public URLs
+ * as IDs and accept documents only in a file field.
  */
 export type CustomFieldUploads = {
   upload: (fieldKey: string, file: File) => Promise<CustomFieldUploadResult>;
-  media: Readonly<Record<string, readonly ProfileFieldMedia[]>>;
+  media: Readonly<Record<string, readonly DisplayFieldMedia[]>>;
+  job?: boolean;
 };
 
 /** A gallery stores its file IDs in order; a file field stores one. */
@@ -76,6 +78,7 @@ function storedIds(value: ProfileFieldValue | undefined): string[] {
 function uploadErrorText(
   failure: { code: string; message: string },
   kind: 'image_gallery' | 'file',
+  job = false,
 ): string {
   if (failure.code === 'media_payload_too_large') {
     return m.customFieldUpload_tooLargeError();
@@ -83,23 +86,24 @@ function uploadErrorText(
   if (failure.code === 'media_unsupported_type') {
     return kind === 'image_gallery'
       ? m.customFieldUpload_galleryTypeError()
-      : m.customFieldUpload_fileTypeError();
+      : job
+        ? m.customFieldUpload_documentTypeError()
+        : m.customFieldUpload_fileTypeError();
   }
   return boardErrorMessage(failure);
 }
 
 /**
  * The owner's input for an `image_gallery` or `file` custom field. Each
- * picked file uploads at once and is held as a draft; the field's value is
- * the ordered file IDs (one for a file field), which the form saves with
- * its other custom fields, so nothing goes live until Save. Reordering is a
- * menu per image, so it works by keyboard and touch.
+ * picked file uploads at once. The form saves the ordered IDs (one for a
+ * file field) with its other custom fields.
  */
 export function CustomFieldFilesInput({
   id,
   fieldKey,
   label,
   type,
+  max = GALLERY_MAX_IMAGES,
   value,
   uploads,
   onChange,
@@ -108,12 +112,13 @@ export function CustomFieldFilesInput({
   fieldKey: string;
   label: string;
   type: 'image_gallery' | 'file';
+  max?: number;
   value: ProfileFieldValue | undefined;
   uploads: CustomFieldUploads;
   onChange: (ids: string[] | string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [drafts, setDrafts] = useState<ProfileFieldMedia[]>([]);
+  const [drafts, setDrafts] = useState<DisplayFieldMedia[]>([]);
   const [pending, setPending] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -132,7 +137,7 @@ export function CustomFieldFilesInput({
     return file ? [file] : [];
   });
   const isGallery = type === 'image_gallery';
-  const remaining = isGallery ? GALLERY_MAX_IMAGES - ids.length : 1;
+  const remaining = isGallery ? max - ids.length : 1;
 
   function commit(next: string[]) {
     idsRef.current = next;
@@ -145,9 +150,7 @@ export function CustomFieldFilesInput({
       ? picked.slice(0, Math.max(remaining, 0))
       : picked.slice(0, 1);
     if (isGallery && picked.length > accepted.length) {
-      setError(
-        m.customFieldUpload_galleryLimitError({ max: GALLERY_MAX_IMAGES }),
-      );
+      setError(m.customFieldUpload_galleryLimitError({ max }));
     }
     for (const file of accepted) {
       setPending((count) => count + 1);
@@ -162,7 +165,7 @@ export function CustomFieldFilesInput({
         setPending((count) => count - 1);
       }
       if (!result.ok) {
-        setError(uploadErrorText(result, type));
+        setError(uploadErrorText(result, type, uploads.job));
         continue;
       }
       setDrafts((current) => [...current, result.data]);
@@ -233,9 +236,11 @@ export function CustomFieldFilesInput({
       className="sr-only"
       tabIndex={-1}
       // The field label opens this picker too, so it locks with the buttons.
-      disabled={busy}
-      accept={isGallery ? GALLERY_ACCEPT : FILE_ACCEPT}
-      multiple={isGallery}
+      disabled={busy || remaining <= 0}
+      accept={
+        isGallery ? GALLERY_ACCEPT : uploads.job ? DOCUMENT_ACCEPT : FILE_ACCEPT
+      }
+      multiple={isGallery && max > 1}
       aria-label={label}
       onChange={async (event) => {
         const picked = Array.from(event.target.files ?? []);
@@ -257,9 +262,11 @@ export function CustomFieldFilesInput({
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>{file.name}</AttachmentTitle>
-              <AttachmentDescription>
-                {sizeLabel(file.sizeBytes, getLocale())}
-              </AttachmentDescription>
+              {file.sizeBytes !== undefined && (
+                <AttachmentDescription>
+                  {sizeLabel(file.sizeBytes, getLocale())}
+                </AttachmentDescription>
+              )}
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction size="sm" onClick={() => commit([])}>
@@ -337,24 +344,30 @@ export function CustomFieldFilesInput({
           </SortableContext>
         </DndContext>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy || remaining <= 0}
-          onClick={() => inputRef.current?.click()}
-        >
-          <Upload aria-hidden />
-          {m.customFieldUpload_galleryAddLabel()}
-        </Button>
-        <FieldDescription>
-          {m.customFieldUpload_galleryCount({
-            count: ids.length,
-            max: GALLERY_MAX_IMAGES,
-          })}
-        </FieldDescription>
-      </div>
+      {(max > 1 || remaining > 0) && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || remaining <= 0}
+            onClick={() => inputRef.current?.click()}
+          >
+            <Upload aria-hidden />
+            {max === 1
+              ? m.customFieldUpload_addImage()
+              : m.customFieldUpload_galleryAddLabel()}
+          </Button>
+          {max > 1 && (
+            <FieldDescription>
+              {m.customFieldUpload_galleryCount({
+                count: ids.length,
+                max,
+              })}
+            </FieldDescription>
+          )}
+        </div>
+      )}
       {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
@@ -371,7 +384,7 @@ function SortableImage({
   total,
   onRemove,
 }: {
-  file: ProfileFieldMedia;
+  file: DisplayFieldMedia;
   position: number;
   total: number;
   onRemove: () => void;

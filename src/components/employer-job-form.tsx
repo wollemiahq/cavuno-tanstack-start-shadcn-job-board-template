@@ -132,6 +132,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useJobFieldUploads } from '@/components/use-job-field-uploads';
 import { agencyErrorMessage } from '@/lib/agency-error-message';
 import { enumLabel, salaryTimeframeLabel } from '@/lib/enum-labels';
 import {
@@ -300,6 +301,7 @@ function jobFormViolationMessage(
       }
       case 'custom_field_required':
       case 'custom_field_wrong_type':
+      case 'custom_field_invalid_format':
       case 'custom_field_option_invalid':
       case 'custom_field_too_long':
       case 'custom_field_out_of_range': {
@@ -1329,8 +1331,10 @@ function JobFormFields({
     }
   }
 
+  const { uploads, uploading } = useJobFieldUploads(form.customFieldValues);
+
   async function submit(intent: 'publish' | 'draft' = 'publish') {
-    if (officeLocationSuggestions.resolving) return;
+    if (uploading || officeLocationSuggestions.resolving) return;
     if (status === 'saving' || status === 'committed') return;
     const applyExternal =
       shows('applyMethod') &&
@@ -1907,6 +1911,7 @@ function JobFormFields({
           definition={entry.definition}
           required={entry.required}
           value={form.customFieldValues[entry.key]}
+          uploads={uploads}
           onChange={(value) =>
             setForm((prev) => ({
               ...prev,
@@ -1976,6 +1981,7 @@ function JobFormFields({
       ? m.postJob_submittingLabel()
       : m.employerCompany_createDraftLabel();
   const actionsBusy =
+    uploading ||
     status === 'saving' ||
     status === 'committed' ||
     officeLocationSuggestions.resolving;

@@ -41,6 +41,11 @@ import {
 
 import type { JobFormLayoutSource } from '@/board/form-layout';
 import type { JobFormSource } from '@/board/job-form';
+import {
+  jobUploadFields,
+  truckPhoto,
+  jobBrief,
+} from '@/board/job-upload-fixture.test-data';
 import type { PostPlan } from '@/board/plan-view-model';
 import { localizePath } from '@/lib/localized-path';
 import { m } from '@/paraglide/messages';
@@ -1981,6 +1986,41 @@ describe('EmployerJobForm — board custom fields', () => {
     await waitFor(() => expect(mocks.createJob).toHaveBeenCalledTimes(1));
     const body = mocks.createJob.mock.calls[0]![0].data.body;
     expect('customFieldValues' in body).toBe(false);
+  });
+
+  it('keeps a saved gallery when the employer removes the document', async () => {
+    mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-1' } });
+    const { container } = await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="acme"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        mode={{ kind: 'edit', jobId: 'job-1', status: 'published' }}
+        job={{
+          ...publishedWithAnswers,
+          customFieldValues: { truck: [truckPhoto], brief: jobBrief },
+        }}
+        customFields={jobUploadFields}
+      />,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Job brief.pdf' }),
+    ).toHaveAttribute('href', jobBrief);
+    expect(
+      container.querySelector(`img[src="${truckPhoto}"]`),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: m.customFieldUpload_removeLabel() }),
+    );
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(mocks.updateJob).toHaveBeenCalledTimes(1));
+    expect(
+      mocks.updateJob.mock.calls[0]![0].data.body.customFieldValues,
+    ).toEqual({ truck: [truckPhoto], brief: null });
   });
 
   it('prefills the stored answers on edit and clears a removed one with null', async () => {
