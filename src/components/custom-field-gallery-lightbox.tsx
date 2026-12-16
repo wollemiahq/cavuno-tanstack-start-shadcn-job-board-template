@@ -33,7 +33,7 @@ export function GalleryLightbox({
       }}
     >
       <DialogContent
-        className="sm:max-w-3xl"
+        className="w-max overflow-hidden rounded-xl bg-transparent p-0 ring-0 sm:max-w-[min(90vw,72rem)]"
         onKeyDown={(event) => {
           if (event.key === 'ArrowLeft') step(-1);
           else if (event.key === 'ArrowRight') step(1);
@@ -44,11 +44,11 @@ export function GalleryLightbox({
           <img
             src={current.url}
             alt={current.name}
-            className="bg-muted max-h-[70vh] w-full rounded-lg object-contain"
+            className="max-h-[85dvh] w-auto max-w-full object-contain"
           />
         ) : null}
         {images.length > 1 ? (
-          <div className="flex items-center justify-center gap-3">
+          <div className="bg-popover/95 absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full p-1 shadow-sm">
             <Button
               variant="outline"
               size="icon-sm"
@@ -57,7 +57,10 @@ export function GalleryLightbox({
             >
               <ChevronLeftIcon className="rtl:rotate-180" aria-hidden="true" />
             </Button>
-            <span className="text-muted-foreground text-sm" aria-live="polite">
+            <span
+              className="text-popover-foreground text-sm whitespace-nowrap"
+              aria-live="polite"
+            >
               {position}
             </span>
             <Button

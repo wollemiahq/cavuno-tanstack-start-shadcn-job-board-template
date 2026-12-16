@@ -287,7 +287,7 @@ export function CustomFieldContactLinks({
   );
 }
 
-/** Answers as label-beside-value rows (the job page's "Additional details"). */
+/** Job photos span both columns so a single image can fill the reading width. */
 export function CustomFieldRows({
   entries,
 }: {
@@ -297,12 +297,27 @@ export function CustomFieldRows({
   return (
     <dl className="grid max-w-full min-w-0 gap-x-6 gap-y-2.5 sm:grid-cols-[max-content_minmax(0,1fr)]">
       {entries.map((entry) => (
-        <div key={entry.id} className="contents">
+        <div
+          key={entry.id}
+          className={
+            entry.value.kind === 'images'
+              ? 'col-span-full grid min-w-0 gap-2 not-first:mt-3 not-last:mb-3'
+              : 'contents'
+          }
+        >
           <dt className="text-muted-foreground text-sm font-medium">
             {entry.label}
           </dt>
           <dd className="text-foreground min-w-0 text-sm">
-            <CustomFieldValue value={entry.value} />
+            {entry.value.kind === 'images' &&
+            entry.value.images.length === 1 ? (
+              <CustomFieldGallery
+                images={entry.value.images}
+                className="block [&_button]:aspect-video"
+              />
+            ) : (
+              <CustomFieldValue value={entry.value} />
+            )}
           </dd>
         </div>
       ))}
