@@ -856,6 +856,7 @@
   "customFieldUpload_galleryAddLabel": "Add images",
   "customFieldUpload_addImage": "Add image",
   "customFieldUpload_jobPublic": "10 MB per file. Anyone with the link can view your uploads.",
+  "customFieldUpload_documentTypeError": "Choose a PDF, DOC, DOCX, ODT, RTF or TXT file.",
   "customFieldUpload_galleryCount": "{count} of {max} images",
   "customFieldUpload_galleryLimitError": "A gallery holds up to {max} images. Remove one to add another.",
   "customFieldUpload_galleryTypeError": "Use a JPEG, PNG, WebP or GIF image.",

@@ -87,7 +87,7 @@ function uploadErrorText(
     return kind === 'image_gallery'
       ? m.customFieldUpload_galleryTypeError()
       : job
-        ? m.resumeUpload_fileTypeError()
+        ? m.customFieldUpload_documentTypeError()
         : m.customFieldUpload_fileTypeError();
   }
   return boardErrorMessage(failure);

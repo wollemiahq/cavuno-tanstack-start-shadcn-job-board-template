@@ -288,6 +288,19 @@ describe('PostJobForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     await act(async () => pending.resolve({ ok: true, publicUrl: truckPhoto }));
     expect(picker).toBeDisabled();
+    vi.mocked(uploadJobFieldFile).mockResolvedValueOnce({
+      ok: false,
+      code: 'media_unsupported_type',
+      message: 'Unsupported document',
+    });
+    fireEvent.change(screen.getByLabelText('Brief'), {
+      target: {
+        files: [new File(['photo'], 'truck.jpg', { type: 'image/jpeg' })],
+      },
+    });
+    expect(
+      await screen.findByText(m.customFieldUpload_documentTypeError()),
+    ).toBeVisible();
     fireEvent.submit(form);
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
