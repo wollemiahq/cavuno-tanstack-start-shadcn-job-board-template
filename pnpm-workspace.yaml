@@ -7,7 +7,7 @@
 #   are installable (fresh-compromise containment). Security patches can
 #   be excepted via minimumReleaseAgeExclude in a reviewed PR.
 minimumReleaseAge: 1440
-# TypeScript 7.0 GA (7.0.2, published 2026-07-08) is excepted so the project can
+# TypeScript 7.1 GA (7.1.2, published 2026-12-17) is excepted so the project can
 # adopt the native compiler before the 1-day maturity window elapses.
 # @cavuno/board is our own first-party SDK (not a supply-chain risk) — excepted
 # so the starter can adopt a freshly-published SDK immediately.
