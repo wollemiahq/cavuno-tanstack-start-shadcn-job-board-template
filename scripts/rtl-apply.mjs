@@ -1,7 +1,15 @@
-// `typescript` (7.x) is the native port and exposes no JS compiler API; the
-// repo already declares `typescript-6` (npm:@typescript/typescript6) for
-// exactly this — tooling that needs to parse. No new dependency.
-import ts from 'typescript-6';
+import {
+  isCallExpression,
+  isIdentifier,
+  isJsxAttribute,
+  isNoSubstitutionTemplateLiteral,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isReturnStatement,
+  isStatement,
+  isStringLiteral,
+} from 'typescript/ast';
+import { API, ScriptKind } from 'typescript/sync';
 
 /**
  * `pnpm run rtl:apply` — rewrite the board's PHYSICAL Tailwind utilities to
@@ -234,29 +242,29 @@ const CLASS_NAMES = new Set([
  *   { className: '…' }             → yes
  *   t('pl-2 is a weird message')   → no
  */
-function isClassList(node) {
+function isClassList(node, source) {
   for (let cursor = node.parent; cursor; cursor = cursor.parent) {
-    if (ts.isJsxAttribute(cursor)) {
-      return CLASS_NAMES.has(cursor.name.getText());
+    if (isJsxAttribute(cursor)) {
+      return CLASS_NAMES.has(cursor.name.getText(source));
     }
-    if (ts.isCallExpression(cursor)) {
+    if (isCallExpression(cursor)) {
       const callee = cursor.expression;
-      const name = ts.isIdentifier(callee)
+      const name = isIdentifier(callee)
         ? callee.text
-        : ts.isPropertyAccessExpression(callee)
+        : isPropertyAccessExpression(callee)
           ? callee.name.text
           : '';
       if (CLASS_CALLEES.has(name)) return true;
     }
     if (
-      ts.isPropertyAssignment(cursor) &&
-      (ts.isIdentifier(cursor.name) || ts.isStringLiteral(cursor.name)) &&
+      isPropertyAssignment(cursor) &&
+      (isIdentifier(cursor.name) || isStringLiteral(cursor.name)) &&
       CLASS_NAMES.has(cursor.name.text)
     ) {
       return true;
     }
     // A statement boundary means we never found a class context.
-    if (ts.isStatement(cursor) && !ts.isReturnStatement(cursor)) break;
+    if (isStatement(cursor) && !isReturnStatement(cursor)) break;
   }
   return false;
 }
@@ -293,83 +301,93 @@ const skipped = [];
 const untouched = [];
 const ineligible = [];
 
-for (const file of surfaceFiles()) {
-  const relPath = relative(root, file);
-  const original = readFileSync(file, 'utf8');
-  const exclusion = exclusionFor(relPath);
+const api = new API({ cwd: root });
+try {
+  for (const file of surfaceFiles()) {
+    const relPath = relative(root, file);
+    const original = readFileSync(file, 'utf8');
+    const exclusion = exclusionFor(relPath);
 
-  const source = ts.createSourceFile(
-    relPath,
-    original,
-    ts.ScriptTarget.Latest,
-    /* setParentNodes */ true,
-    relPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+    const retained = api.createSourceFile(file, original, {
+      scriptKind: relPath.endsWith('.tsx') ? ScriptKind.TSX : ScriptKind.TS,
+    });
+    const source = retained.sourceFile;
 
-  /** @type {{start:number,end:number,text:string}[]} */
-  const edits = [];
-  let fileChanges = 0;
+    /** @type {{start:number,end:number,text:string}[]} */
+    const edits = [];
+    let fileChanges = 0;
 
-  const visit = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      const eligible = isClassList(node);
-      const raw = node.text;
-      const tokens = raw.split(/(\s+)/);
-      let touched = false;
-      const rewritten = tokens.map((token) => {
-        if (!token.trim()) return token;
-        const [prefix, negation, base] = splitToken(token);
-        for (const mapping of MAPPINGS) {
-          const match = mapping.re.exec(base);
-          if (!match) continue;
-          if (!eligible) {
-            // A physical class in a string the AST does not consider a
-            // class list. Never rewritten blind — surfaced for review.
-            ineligible.push({ file: relPath, token });
+    try {
+      const visit = (node) => {
+        if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) {
+          const eligible = isClassList(node, source);
+          const raw = node.text;
+          const tokens = raw.split(/(\s+)/);
+          let touched = false;
+          const rewritten = tokens.map((token) => {
+            if (!token.trim()) return token;
+            const [prefix, negation, base] = splitToken(token);
+            for (const mapping of MAPPINGS) {
+              const match = mapping.re.exec(base);
+              if (!match) continue;
+              if (!eligible) {
+                // A physical class in a string the AST does not consider a
+                // class list. Never rewritten blind — surfaced for review.
+                ineligible.push({ file: relPath, token });
+                return token;
+              }
+              if (isExcluded(exclusion, mapping.family)) {
+                skipped.push({ file: relPath, token, family: mapping.family });
+                return token;
+              }
+              touched = true;
+              fileChanges += 1;
+              changesByFamily.set(
+                mapping.family,
+                (changesByFamily.get(mapping.family) ?? 0) + 1,
+              );
+              return `${prefix}${negation}${mapping.to(match)}`;
+            }
+            if (
+              withReport &&
+              eligible &&
+              REVIEW_ONLY.test(`${negation}${base}`)
+            ) {
+              untouched.push({ file: relPath, token });
+            }
             return token;
+          });
+          if (touched) {
+            // Splice into the ORIGINAL text between the literal's quotes, so
+            // quote style, escapes outside the class list, and every byte of
+            // surrounding formatting and comments are preserved verbatim.
+            edits.push({
+              start: node.getStart(source) + 1,
+              end: node.getEnd() - 1,
+              text: rewritten.join(''),
+            });
           }
-          if (isExcluded(exclusion, mapping.family)) {
-            skipped.push({ file: relPath, token, family: mapping.family });
-            return token;
-          }
-          touched = true;
-          fileChanges += 1;
-          changesByFamily.set(
-            mapping.family,
-            (changesByFamily.get(mapping.family) ?? 0) + 1,
-          );
-          return `${prefix}${negation}${mapping.to(match)}`;
         }
-        if (withReport && eligible && REVIEW_ONLY.test(`${negation}${base}`)) {
-          untouched.push({ file: relPath, token });
-        }
-        return token;
-      });
-      if (touched) {
-        // Splice into the ORIGINAL text between the literal's quotes, so
-        // quote style, escapes outside the class list, and every byte of
-        // surrounding formatting and comments are preserved verbatim.
-        edits.push({
-          start: node.getStart(source) + 1,
-          end: node.getEnd() - 1,
-          text: rewritten.join(''),
-        });
-      }
+        node.forEachChild(visit);
+      };
+      visit(source);
+    } finally {
+      retained.dispose();
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
 
-  if (fileChanges > 0) {
-    changedFiles.push({ file: relPath, count: fileChanges });
-    if (!dryRun) {
-      let next = original;
-      for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
-        next = next.slice(0, edit.start) + edit.text + next.slice(edit.end);
+    if (fileChanges > 0) {
+      changedFiles.push({ file: relPath, count: fileChanges });
+      if (!dryRun) {
+        let next = original;
+        for (const edit of [...edits].sort((a, b) => b.start - a.start)) {
+          next = next.slice(0, edit.start) + edit.text + next.slice(edit.end);
+        }
+        writeFileSync(file, next);
       }
-      writeFileSync(file, next);
     }
   }
+} finally {
+  api.close();
 }
 
 // ── The report ────────────────────────────────────────────────────────────

@@ -1,8 +1,13 @@
-// TS 7.0's default export exposes only `version`; its compiler API moved to
-// unstable/* subpaths and won't stabilise until 7.1. This runtime AST scan
-// stays on the TS 6 API via the official @typescript/typescript6 compat
-// package while the project's tsc/editor run on TypeScript 7.
-import ts from 'typescript-6';
+import {
+  isJsxAttribute,
+  isJsxElement,
+  isJsxExpression,
+  isJsxFragment,
+  isJsxText,
+  isStringLiteral,
+  type Node,
+} from 'typescript/ast';
+import { API, ScriptKind } from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -50,61 +55,69 @@ function sourceFiles(dir: string): string[] {
   return out;
 }
 
-function scanFile(path: string): string[] {
+function scanFile(api: API, path: string): string[] {
   const violations: string[] = [];
-  const source = ts.createSourceFile(
-    path,
-    readFileSync(path, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-    path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const retained = api.createSourceFile(path, readFileSync(path, 'utf8'), {
+    scriptKind: path.endsWith('.tsx') ? ScriptKind.TSX : ScriptKind.TS,
+  });
+  try {
+    const source = retained.sourceFile;
 
-  const report = (node: ts.Node, text: string) => {
-    const trimmed = text.trim();
-    if (!/[A-Za-z]{2,}/.test(trimmed)) return; // symbols/single letters: not copy
-    const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-    violations.push(`:${line + 1} — ${JSON.stringify(trimmed)}`);
-  };
+    const report = (node: Node, text: string) => {
+      const trimmed = text.trim();
+      if (!/[A-Za-z]{2,}/.test(trimmed)) return; // symbols/single letters: not copy
+      const { line } = source.getLineAndCharacterOfPosition(
+        node.getStart(source),
+      );
+      violations.push(`:${line + 1} — ${JSON.stringify(trimmed)}`);
+    };
 
-  const visit = (node: ts.Node) => {
-    if (ts.isJsxText(node)) {
-      report(node, node.text);
-    } else if (
-      ts.isJsxAttribute(node) &&
-      USER_VISIBLE_ATTRS.has(node.name.getText()) &&
-      node.initializer
-    ) {
-      if (ts.isStringLiteral(node.initializer)) {
-        report(node, node.initializer.text);
+    const visit = (node: Node) => {
+      if (isJsxText(node)) {
+        report(node, node.text);
       } else if (
-        ts.isJsxExpression(node.initializer) &&
-        node.initializer.expression &&
-        ts.isStringLiteral(node.initializer.expression)
+        isJsxAttribute(node) &&
+        USER_VISIBLE_ATTRS.has(node.name.getText(source)) &&
+        node.initializer
       ) {
-        report(node, node.initializer.expression.text);
+        if (isStringLiteral(node.initializer)) {
+          report(node, node.initializer.text);
+        } else if (
+          isJsxExpression(node.initializer) &&
+          node.initializer.expression &&
+          isStringLiteral(node.initializer.expression)
+        ) {
+          report(node, node.initializer.expression.text);
+        }
+      } else if (
+        isJsxExpression(node) &&
+        node.expression &&
+        isStringLiteral(node.expression) &&
+        (isJsxElement(node.parent) || isJsxFragment(node.parent))
+      ) {
+        report(node, node.expression.text);
       }
-    } else if (
-      ts.isJsxExpression(node) &&
-      node.expression &&
-      ts.isStringLiteral(node.expression) &&
-      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
-    ) {
-      report(node, node.expression.text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return violations;
+      node.forEachChild(visit);
+    };
+    visit(source);
+    return violations;
+  } finally {
+    retained.dispose();
+  }
 }
 
 function scan(): Map<string, string[]> {
   const byFile = new Map<string, string[]>();
-  for (const path of sourceFiles(SRC_ROOT)) {
-    const violations = scanFile(path);
-    if (violations.length > 0) {
-      byFile.set(relative(ROOT, path), violations);
+  const api = new API({ cwd: ROOT });
+  try {
+    for (const path of sourceFiles(SRC_ROOT)) {
+      const violations = scanFile(api, path);
+      if (violations.length > 0) {
+        byFile.set(relative(ROOT, path), violations);
+      }
     }
+  } finally {
+    api.close();
   }
   return byFile;
 }
