@@ -26,7 +26,7 @@ import { getLocale } from '../paraglide/runtime';
 import { getSavedJobs, unsaveJob } from '../server/account';
 import { getSeoBase } from '../server/queries';
 import { SelectedJobDetail } from './-selected-job-detail';
-import { useSelectedJob } from './-use-selected-job';
+import { prefetchSelectedJob, useSelectedJob } from './-use-selected-job';
 
 import { toSavedJobCardVM } from '@/board/job-view-model';
 import { CursorPagination } from '@/components/board/cursor-pagination';
@@ -237,7 +237,20 @@ function SavedJobsPage() {
                     className="space-y-4 pe-4 pt-4 pb-4"
                   >
                     {header}
-                    <InPlaceListingSelect onSelect={selection.onResultActivate}>
+                    <InPlaceListingSelect
+                      onSelect={selection.onResultActivate}
+                      onPrefetch={(jobSlug) => {
+                        const row = rows.find(
+                          ({ vm }) => vm.jobSlug === jobSlug,
+                        );
+                        prefetchSelectedJob({
+                          jobSlug,
+                          companySlug: row?.saved.job?.company?.slug ?? null,
+                          includeApplicationState: Boolean(user?.emailVerified),
+                          viewerId: user?.id ?? null,
+                        });
+                      }}
+                    >
                       <div className="space-y-3">
                         {rows.map(({ saved, vm }) => (
                           <JobSearchResult

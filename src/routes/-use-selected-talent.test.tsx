@@ -4,6 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearSelectedTalentCache,
+  prefetchSelectedTalent,
   useSelectedTalent,
   type SelectedTalentDependencies,
 } from './-use-selected-talent';
@@ -45,7 +47,10 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-beforeEach(() => getTalentProfile.mockReset());
+beforeEach(() => {
+  clearSelectedTalentCache(dependencies);
+  getTalentProfile.mockReset();
+});
 afterEach(cleanup);
 
 describe('useSelectedTalent', () => {
@@ -89,5 +94,90 @@ describe('useSelectedTalent', () => {
     );
     await waitFor(() => expect(result.current.status).toBe('idle'));
     expect(getTalentProfile).not.toHaveBeenCalled();
+  });
+
+  it('warms the viewer-scoped cache via prefetchSelectedTalent and isolates across viewers and access tiers', async () => {
+    getTalentProfile
+      .mockResolvedValueOnce(profile('ada'))
+      .mockResolvedValueOnce(profile('ada'));
+
+    prefetchSelectedTalent({
+      handle: 'ada',
+      viewerId: 'emp-1',
+      hasTalentAccess: false,
+      dependencies,
+    });
+    await waitFor(() => expect(getTalentProfile).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    const { result, rerender } = renderHook(
+      ({ viewerId, hasTalentAccess }) =>
+        useSelectedTalent('ada', dependencies, { viewerId, hasTalentAccess }),
+      { initialProps: { viewerId: 'emp-1', hasTalentAccess: false } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getTalentProfile).toHaveBeenCalledTimes(1);
+
+    // Upgrading talent access must miss the redacted entry and refetch.
+    rerender({ viewerId: 'emp-1', hasTalentAccess: true });
+    await waitFor(() => expect(getTalentProfile).toHaveBeenCalledTimes(2));
+  });
+
+  it('discards an in-flight talent prefetch if the cache is cleared before it resolves', async () => {
+    const pending = deferred<ReturnType<typeof profile>>();
+    getTalentProfile
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(profile('ada'));
+
+    prefetchSelectedTalent({
+      handle: 'ada',
+      viewerId: 'emp-1',
+      hasTalentAccess: true,
+      dependencies,
+    });
+    clearSelectedTalentCache(dependencies);
+    pending.resolve(profile('ada'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const { result } = renderHook(() =>
+      useSelectedTalent('ada', dependencies, {
+        viewerId: 'emp-1',
+        hasTalentAccess: true,
+      }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getTalentProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips prefetch and caching while sessionReady is false so authenticated responses cannot poison anon cache', async () => {
+    getTalentProfile
+      .mockResolvedValueOnce(profile('ada'))
+      .mockResolvedValueOnce(profile('ada'));
+
+    prefetchSelectedTalent({
+      handle: 'ada',
+      viewerId: null,
+      hasTalentAccess: false,
+      sessionReady: false,
+      dependencies,
+    });
+    expect(getTalentProfile).not.toHaveBeenCalled();
+
+    const { result, rerender } = renderHook(
+      ({ sessionReady }) =>
+        useSelectedTalent('ada', dependencies, {
+          viewerId: null,
+          hasTalentAccess: false,
+          sessionReady,
+        }),
+      { initialProps: { sessionReady: false } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getTalentProfile).toHaveBeenCalledTimes(1);
+
+    // Once sessionReady flips true, the pre-bootstrap fetch was not cached under anon::0.
+    rerender({ sessionReady: true });
+    await waitFor(() => expect(getTalentProfile).toHaveBeenCalledTimes(2));
   });
 });

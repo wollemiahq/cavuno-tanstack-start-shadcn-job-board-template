@@ -39,6 +39,7 @@ import { toastActionError } from '@/lib/action-toast';
 import { boardErrorMessage } from '@/lib/board-error-message';
 import { localizePath } from '@/lib/localized-path';
 import { searchString, type UrlSearchInput } from '@/lib/pagination';
+import { clearSelectedTalentCache } from '@/lib/selected-talent-cache';
 import { startConversation } from '@/server/messaging';
 import { listPlans } from '@/server/queries';
 import {
@@ -301,6 +302,7 @@ function TalentProfilePage() {
             // The spend is idempotent, so an already-unlocked reply is a
             // success: re-read and show the full profile.
             if (result.ok) {
+              clearSelectedTalentCache();
               const [access] = await Promise.all([
                 readCandidateCompanyAccess(profile.id, requestCompanyId),
                 router.invalidate(),

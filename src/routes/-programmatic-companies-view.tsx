@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { getCompanySearchLabels } from '@/board/company-search-labels';
@@ -20,7 +22,10 @@ import {
 import { pageSearchValue, type UrlSearchInput } from '@/lib/pagination';
 import { getLocale } from '@/paraglide/runtime';
 import { SelectedCompanyDetail } from '@/routes/-selected-company-detail';
-import { useSelectedCompany } from '@/routes/-use-selected-company';
+import {
+  prefetchSelectedCompany,
+  useSelectedCompany,
+} from '@/routes/-use-selected-company';
 import type { PublicCompany } from '@cavuno/board';
 
 const rootApi = getRouteApi('__root__');
@@ -74,6 +79,16 @@ export function ProgrammaticCompaniesView({
   const selectedCompany = useSelectedCompany(selectedCard?.slug, undefined, {
     hasSalaries: (selectedCard?.salarySampleCount ?? 0) > 0,
   });
+  const onResultPrefetch = useCallback(
+    (companySlug: string) => {
+      const card = page.data.find((company) => company.slug === companySlug);
+      prefetchSelectedCompany({
+        companySlug,
+        hasSalaries: card ? (card.salarySampleCount ?? 0) > 0 : undefined,
+      });
+    },
+    [page.data],
+  );
 
   const companyLabels = getCompanySearchLabels();
 
@@ -146,6 +161,7 @@ export function ProgrammaticCompaniesView({
           resetScroll: false,
         })
       }
+      onResultPrefetch={onResultPrefetch}
       detail={
         <SelectedCompanyDetail
           state={selectedCompany}

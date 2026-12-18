@@ -13,6 +13,7 @@ import {
 
 import { parseDataSourceCookie } from '../lib/data-source';
 import { clearSelectedJobCache } from '../lib/selected-job-cache';
+import { clearSelectedTalentCache } from '../lib/selected-talent-cache';
 import { hasSignedInHintCookie } from '../lib/signed-in-hint';
 import {
   EMPTY_GRANT,
@@ -282,6 +283,7 @@ export function RootSessionProvider({
 
   const clearSession = useCallback(() => {
     clearSelectedJobCache();
+    clearSelectedTalentCache();
     setSession((current) => ({
       ...current,
       user: null,
@@ -293,6 +295,7 @@ export function RootSessionProvider({
   }, []);
 
   const refreshSession = useCallback(async () => {
+    clearSelectedTalentCache();
     if (dependencies.getBootstrap) {
       const data = await dependencies.getBootstrap();
       // Only called after a signed-in write succeeded, so a missing user is a
@@ -302,6 +305,7 @@ export function RootSessionProvider({
         candidatePaywall,
         Boolean(data.hasGrant),
       );
+      clearSelectedTalentCache();
       setSession((current) => ({
         ...current,
         user: data.user,

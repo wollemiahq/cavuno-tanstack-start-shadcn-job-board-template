@@ -4,6 +4,8 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearSelectedCompanyCache,
+  prefetchSelectedCompany,
   useSelectedCompany,
   type SelectedCompanyDependencies,
 } from './-use-selected-company';
@@ -115,6 +117,7 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  clearSelectedCompanyCache(dependencies);
   getCompany.mockReset();
   listCompanyJobs.mockReset();
   getCompanySalarySummary.mockReset();
@@ -236,5 +239,74 @@ describe('useSelectedCompany', () => {
     expect(getCompany).toHaveBeenCalledTimes(1);
     expect(listCompanyJobs).toHaveBeenCalledTimes(1);
     expect(getCompanySalarySummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('warms the cache via prefetchSelectedCompany and skips salary RPC when hasSalaries is false', async () => {
+    const zeroSalaryCompany = { ...company('acme'), salarySampleCount: 0 };
+    getCompany.mockResolvedValueOnce(zeroSalaryCompany);
+    listCompanyJobs.mockResolvedValueOnce(jobs('acme'));
+
+    prefetchSelectedCompany({
+      companySlug: 'acme',
+      hasSalaries: false,
+      dependencies,
+    });
+    await waitFor(() => expect(getCompany).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    const { result } = renderHook(() =>
+      useSelectedCompany('acme', dependencies, { hasSalaries: false }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.company?.slug).toBe('acme');
+    expect(getCompany).toHaveBeenCalledTimes(1);
+    expect(getCompanySalarySummary).not.toHaveBeenCalled();
+  });
+
+  it('discards an in-flight company prefetch if the cache is cleared before it resolves', async () => {
+    const pendingCompany = deferred<ReturnType<typeof company>>();
+    getCompany
+      .mockReturnValueOnce(pendingCompany.promise)
+      .mockResolvedValueOnce(company('acme'));
+    listCompanyJobs.mockResolvedValue(jobs('acme'));
+    getCompanySalarySummary.mockResolvedValue(salarySummary('acme'));
+
+    prefetchSelectedCompany({
+      companySlug: 'acme',
+      hasSalaries: false,
+      dependencies,
+    });
+    clearSelectedCompanyCache(dependencies);
+    pendingCompany.resolve(company('acme'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const { result } = renderHook(() =>
+      useSelectedCompany('acme', dependencies, { hasSalaries: false }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getCompany).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not serve a hasSalaries:false cached entry when a caller requests salaries', async () => {
+    getCompany.mockResolvedValue(company('acme'));
+    listCompanyJobs.mockResolvedValue(jobs('acme'));
+    getCompanySalarySummary.mockResolvedValue(salarySummary('acme'));
+
+    prefetchSelectedCompany({
+      companySlug: 'acme',
+      hasSalaries: false,
+      dependencies,
+    });
+    await waitFor(() => expect(getCompany).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    const { result } = renderHook(() =>
+      useSelectedCompany('acme', dependencies, { hasSalaries: true }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getCompany).toHaveBeenCalledTimes(2);
+    expect(getCompanySalarySummary).toHaveBeenCalledTimes(1);
+    expect(result.current.salarySummary?.overallSalary?.jobCount).toBe(8);
   });
 });

@@ -61,6 +61,7 @@ export function CompanySearchPage({
   selectedCompany,
   onSelectedCompanyReplace,
   onSelectedCompanyPush,
+  onResultPrefetch,
   detail,
   startAd,
   endAd,
@@ -81,6 +82,8 @@ export function CompanySearchPage({
   selectedCompany?: string;
   onSelectedCompanyReplace: (companySlug: string) => void;
   onSelectedCompanyPush: (companySlug: string) => void;
+  /** Warm the split-pane company detail on desktop hover/focus. */
+  onResultPrefetch?: (companySlug: string) => void;
   detail: React.ReactNode;
   startAd?: AdPlacement;
   endAd?: AdPlacement;
@@ -201,7 +204,10 @@ export function CompanySearchPage({
                 >
                   <div className="space-y-4">{resultsBar}</div>
 
-                  <InPlaceListingSelect onSelect={selection.onResultActivate}>
+                  <InPlaceListingSelect
+                    onSelect={selection.onResultActivate}
+                    onPrefetch={onResultPrefetch}
+                  >
                     <ListingAdResults ads={ads}>
                       {companyVms.map((vm, index) => {
                         const companySlug = companySlugs[index]!;

@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+
 import { BOARD_PATHS } from '@cavuno/board/paths';
 /**
  * The talent directory screen shared by `/talent` and the talent location
@@ -30,7 +32,10 @@ import { localizePath } from '@/lib/localized-path';
 import { pageSearchValue, type UrlSearchInput } from '@/lib/pagination';
 import type { TalentSearch } from '@/lib/talent-search';
 import { SelectedTalentDetail } from '@/routes/-selected-talent-detail';
-import { useSelectedTalent } from '@/routes/-use-selected-talent';
+import {
+  prefetchSelectedTalent,
+  useSelectedTalent,
+} from '@/routes/-use-selected-talent';
 import { startConversation } from '@/server/messaging';
 import type { TalentPlaceRadius } from '@/server/talent-pages';
 import type { TalentDirectoryListEnvelope } from '@cavuno/board';
@@ -76,7 +81,7 @@ export function TalentDirectoryView({
     distanceUnit,
   } = data;
   const { board } = rootApi.useLoaderData();
-  const { user, talentAccess } = useRootSession();
+  const { user, talentAccess, ready: sessionReady } = useRootSession();
   const location = useLocation();
   const routeNavigate = useNavigate();
   // SAFETY: Only search-object updates on the current route; route-specific
@@ -106,6 +111,23 @@ export function TalentDirectoryView({
   );
   const selectedTalent = useSelectedTalent(
     search.saved || selectedOnPage ? search.selectedTalent : undefined,
+    undefined,
+    {
+      viewerId: user?.id ?? null,
+      hasTalentAccess: talentAccess.hasTalentAccess,
+      sessionReady,
+    },
+  );
+  const onResultPrefetch = useCallback(
+    (handle: string) => {
+      prefetchSelectedTalent({
+        handle,
+        viewerId: user?.id ?? null,
+        hasTalentAccess: talentAccess.hasTalentAccess,
+        sessionReady,
+      });
+    },
+    [sessionReady, talentAccess.hasTalentAccess, user?.id],
   );
 
   if (restricted) {
@@ -185,6 +207,7 @@ export function TalentDirectoryView({
           resetScroll: false,
         })
       }
+      onResultPrefetch={onResultPrefetch}
       detail={
         <SelectedTalentDetail
           state={selectedTalent}
