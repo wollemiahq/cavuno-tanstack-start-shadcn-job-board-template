@@ -1,8 +1,18 @@
-// Uses the TS Program/type-checker API (createProgram, TypeChecker) to extract
-// component prop types. TS 7.0's default export is `version`-only and its
-// programmatic API is unstable until 7.1, so this stays on the TS 6 API via the
-// @typescript/typescript6 compat package while the project runs tsc on TS 7.
-import ts from 'typescript-6';
+import {
+  isCallExpression,
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isVariableDeclaration,
+} from 'typescript/ast';
+import {
+  API,
+  JsxEmit,
+  ModuleKind,
+  ModuleResolutionKind,
+  ScriptTarget,
+  SymbolFlags,
+} from 'typescript/sync';
 
 import { parseTokens } from './theme-resolved-lib.mjs';
 
@@ -72,26 +82,26 @@ function extractCvaVariants(sourceFile) {
   const definitions = {};
   const visit = (node) => {
     if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
+      isVariableDeclaration(node) &&
+      isIdentifier(node.name) &&
       node.initializer &&
-      ts.isCallExpression(node.initializer) &&
-      ts.isIdentifier(node.initializer.expression) &&
+      isCallExpression(node.initializer) &&
+      isIdentifier(node.initializer.expression) &&
       node.initializer.expression.text === 'cva' &&
       node.initializer.arguments.length >= 2 &&
-      ts.isObjectLiteralExpression(node.initializer.arguments[1])
+      isObjectLiteralExpression(node.initializer.arguments[1])
     ) {
       const variants = {};
       for (const prop of node.initializer.arguments[1].properties) {
         if (
-          ts.isPropertyAssignment(prop) &&
+          isPropertyAssignment(prop) &&
           prop.name.getText(sourceFile) === 'variants' &&
-          ts.isObjectLiteralExpression(prop.initializer)
+          isObjectLiteralExpression(prop.initializer)
         ) {
           for (const variant of prop.initializer.properties) {
             if (
-              ts.isPropertyAssignment(variant) &&
-              ts.isObjectLiteralExpression(variant.initializer)
+              isPropertyAssignment(variant) &&
+              isObjectLiteralExpression(variant.initializer)
             ) {
               variants[variant.name.getText(sourceFile)] =
                 variant.initializer.properties.map((v) =>
@@ -103,7 +113,7 @@ function extractCvaVariants(sourceFile) {
       }
       definitions[node.name.text] = variants;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
   return definitions;
@@ -115,109 +125,113 @@ function extractCvaVariants(sourceFile) {
  */
 export function extractComponents(root) {
   const files = componentFiles(root);
-  const program = ts.createProgram(files, {
-    jsx: ts.JsxEmit.ReactJSX,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    target: ts.ScriptTarget.ES2022,
-    strict: true,
-    skipLibCheck: true,
-    baseUrl: root,
-    // Mirror tsconfig's aliases: without '@/*' every `@/…`-imported prop
-    // type fails to resolve and optional ones collapse to `any` in DESIGN.md.
-    paths: { '#/*': ['./src/*'], '@/*': ['./src/*'] },
-  });
-  const checker = program.getTypeChecker();
-  const components = [];
+  const normalizedRoot = root.split('\\').join('/');
+  const api = new API({ cwd: root });
+  try {
+    const program = api.createProgram(files, {
+      jsx: JsxEmit.ReactJSX,
+      module: ModuleKind.ESNext,
+      moduleResolution: ModuleResolutionKind.Bundler,
+      target: ScriptTarget.ES2022,
+      strict: true,
+      skipLibCheck: true,
+      pathsBasePath: root,
+      // Mirror tsconfig's aliases: without '@/*' every `@/…`-imported prop
+      // type fails to resolve and optional ones collapse to `any` in DESIGN.md.
+      paths: { '#/*': ['./src/*'], '@/*': ['./src/*'] },
+    });
+    const project = program.getProject();
+    const checker = project.checker;
+    const components = [];
 
-  for (const file of files) {
-    const source = program.getSourceFile(file);
-    if (!source) continue;
-    const moduleSymbol = checker.getSymbolAtLocation(source);
-    if (!moduleSymbol) continue;
-    const variantDefinitions = extractCvaVariants(source);
+    for (const file of files) {
+      const source = program.getSourceFile(file);
+      if (!source) continue;
+      const moduleSymbol = checker.getSymbolOfSourceFile(file);
+      if (!moduleSymbol) continue;
+      const variantDefinitions = extractCvaVariants(source);
 
-    for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
-      const name = symbol.getName();
-      if (!/^[A-Z]/.test(name)) continue;
-      const componentSymbol =
-        symbol.flags & ts.SymbolFlags.Alias
-          ? checker.getAliasedSymbol(symbol)
-          : symbol;
-      const declaration =
-        componentSymbol.valueDeclaration ?? componentSymbol.declarations?.[0];
-      const type = checker.getTypeOfSymbolAtLocation(
-        componentSymbol,
-        declaration ?? source,
-      );
-      const signature = type.getCallSignatures()[0];
-      if (!signature) continue; // not a function component
-      const declarationText = declaration?.getText(source) ?? '';
-      const variants = {};
-      for (const [identifier, definition] of Object.entries(
-        variantDefinitions,
-      )) {
-        if (new RegExp(`\\b${identifier}\\b`).test(declarationText)) {
-          Object.assign(variants, definition);
-        }
-      }
-      const props = [];
-      const propsParam = signature.getParameters()[0];
-      if (propsParam) {
-        const propsType = checker.getTypeOfSymbolAtLocation(
-          propsParam,
-          propsParam.valueDeclaration ?? source,
+      for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
+        const name = symbol.name;
+        if (!/^[A-Z]/.test(name)) continue;
+        const componentSymbol =
+          symbol.flags & SymbolFlags.Alias
+            ? checker.getAliasedSymbol(symbol)
+            : symbol;
+        const declarationHandle =
+          componentSymbol.valueDeclaration ?? componentSymbol.declarations[0];
+        const declaration = declarationHandle?.resolve(project);
+        const type = checker.getTypeOfSymbolAtLocation(
+          componentSymbol,
+          declaration ?? source,
         );
-        for (const prop of propsType.getProperties()) {
-          // Inventory the component's OWN contract: keep only props
-          // declared in this repo's source. DOM passthrough surfaces
-          // (React.ComponentProps<'button'> & …) declare their members
-          // in lib/node_modules files — or nowhere at all for mapped
-          // types — and would bury the real API under hundreds of
-          // aria-* entries.
-          const declFile = (prop.valueDeclaration ?? prop.declarations?.[0])
-            ?.getSourceFile()
-            .fileName.split('\\')
-            .join('/');
-          if (!declFile || !declFile.startsWith(root.split('\\').join('/')))
-            continue;
-          if (/node_modules/.test(declFile)) continue;
-          const typeText = checker.typeToString(
-            checker.getTypeOfSymbolAtLocation(
-              prop,
-              prop.valueDeclaration ?? source,
-            ),
-          );
-          props.push({
-            name: prop.getName(),
-            type:
-              typeText.length > 120 ? `${typeText.slice(0, 117)}…` : typeText,
-            optional: (prop.flags & ts.SymbolFlags.Optional) !== 0,
-          });
+        const signature = type.getCallSignatures()[0];
+        if (!signature) continue; // not a function component
+        const declarationText = declaration?.getText(source) ?? '';
+        const variants = {};
+        for (const [identifier, definition] of Object.entries(
+          variantDefinitions,
+        )) {
+          if (new RegExp(`\\b${identifier}\\b`).test(declarationText)) {
+            Object.assign(variants, definition);
+          }
         }
+        const props = [];
+        const propsParam = signature.getParameters()[0];
+        if (propsParam) {
+          const propsParamDecl = propsParam.valueDeclaration?.resolve(project);
+          const propsType = checker.getTypeOfSymbolAtLocation(
+            propsParam,
+            propsParamDecl ?? source,
+          );
+          for (const prop of propsType.getProperties()) {
+            // Inventory the component's OWN contract: keep only props
+            // declared in this repo's source. DOM passthrough surfaces
+            // (React.ComponentProps<'button'> & …) declare their members
+            // in lib/node_modules files — or nowhere at all for mapped
+            // types — and would bury the real API under hundreds of
+            // aria-* entries.
+            const propDeclHandle =
+              prop.valueDeclaration ?? prop.declarations[0];
+            const propDecl = propDeclHandle?.resolve(project);
+            const declFile = propDecl
+              ?.getSourceFile()
+              .fileName.split('\\')
+              .join('/');
+            if (!declFile || !declFile.startsWith(normalizedRoot)) continue;
+            if (/node_modules/.test(declFile)) continue;
+            const typeText = checker.typeToString(
+              checker.getTypeOfSymbolAtLocation(prop, propDecl ?? source),
+            );
+            props.push({
+              name: prop.name,
+              type:
+                typeText.length > 120 ? `${typeText.slice(0, 117)}…` : typeText,
+              optional: (prop.flags & SymbolFlags.Optional) !== 0,
+            });
+          }
+        }
+        props.sort((a, b) => a.name.localeCompare(b.name));
+        components.push({
+          name,
+          file: relative(root, file).split('\\').join('/'),
+          props,
+          variants,
+          description: componentSymbol.getDocumentationComment(checker),
+          documentation: componentSymbol.getJsDocTags(checker).map((tag) => ({
+            name: tag.name,
+            text: tag.text ?? '',
+          })),
+        });
       }
-      props.sort((a, b) => a.name.localeCompare(b.name));
-      components.push({
-        name,
-        file: relative(root, file).split('\\').join('/'),
-        props,
-        variants,
-        description: ts.displayPartsToString(
-          componentSymbol.getDocumentationComment(checker),
-        ),
-        documentation: componentSymbol.getJsDocTags(checker).map((tag) => ({
-          name: tag.name,
-          text: Array.isArray(tag.text)
-            ? tag.text.map((part) => part.text).join('')
-            : (tag.text ?? ''),
-        })),
-      });
     }
+    components.sort(
+      (a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name),
+    );
+    return components;
+  } finally {
+    api.close();
   }
-  components.sort(
-    (a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name),
-  );
-  return components;
 }
 
 // ── registry snapshot ───────────────────────────────────────────────
