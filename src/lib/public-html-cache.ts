@@ -249,6 +249,8 @@ export async function writePublicHtmlCache(
     return;
   }
   try {
+    const cache = defaultEdgeCache();
+    if (!cache) return;
     // Store in caches.default with EDGE_CACHE_CONTROL (so caches.default keeps
     // it for 60s instead of max-age=0) and without Vary: Cookie (which
     // prevents cookie-header mismatches against the headerless cache key).
@@ -261,7 +263,7 @@ export async function writePublicHtmlCache(
       statusText: response.statusText,
       headers: cacheHeaders,
     });
-    await defaultEdgeCache()?.put(publicHtmlCacheKey(request), cacheResponse);
+    await cache.put(publicHtmlCacheKey(request), cacheResponse);
   } catch {
     // Same posture as the read: a refused or failing cache must never
     // turn a rendered page into an error.

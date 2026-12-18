@@ -410,6 +410,8 @@ export function ApplyButton({
         <Link
           to="/auth/sign-up"
           search={candidateAuthSearch(returnTo)}
+          preload={false}
+          rel="nofollow"
           className={buttonVariants({ size: 'lg' })}
         >
           {m.applyButton_applyLabel()}
@@ -420,6 +422,8 @@ export function ApplyButton({
         <Link
           to="/auth/verify-email-required"
           search={candidateAuthSearch(returnTo)}
+          preload={false}
+          rel="nofollow"
           className={buttonVariants({ size: 'lg' })}
         >
           {m.applyButton_applyLabel()}
@@ -534,6 +538,8 @@ export function ApplyButton({
             <Link
               to="/auth/sign-in"
               search={candidateAuthSearch(returnTo)}
+              preload={false}
+              rel="nofollow"
               className="text-muted-foreground text-sm underline"
             >
               {copy.guestSignInInsteadLabel}

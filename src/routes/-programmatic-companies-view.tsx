@@ -68,11 +68,12 @@ export function ProgrammaticCompaniesView({
     jobDetail: jobDetailCopy(),
   };
   const marketOptions = includeSelectedCompanyMarket(markets, market);
-  const selectedCompany = useSelectedCompany(
-    page.data.some((company) => company.slug === search.selectedCompany)
-      ? search.selectedCompany
-      : undefined,
-  );
+  const selectedCard = search.selectedCompany
+    ? page.data.find((company) => company.slug === search.selectedCompany)
+    : undefined;
+  const selectedCompany = useSelectedCompany(selectedCard?.slug, undefined, {
+    hasSalaries: (selectedCard?.salarySampleCount ?? 0) > 0,
+  });
 
   const companyLabels = getCompanySearchLabels();
 

@@ -117,6 +117,17 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
       const skipCompanyLookup =
         !data.companySlug || isConfidentialCompanySlug(data.companySlug);
       const boardContextRead = readBoardContext();
+      // On geographically scoped boards, start the places directory lookup as
+      // soon as board context resolves (0ms on warm isolates) so it overlaps
+      // `jobs.retrieve` and `companies.retrieve` instead of adding a Wave-2
+      // serial round trip after `Promise.all`.
+      const placesTreeRead = boardContextRead
+        .then((contextData) =>
+          contextData.jobLocationScope
+            ? readPlacesTree(headers).catch(() => null)
+            : null,
+        )
+        .catch(() => null);
       const viewerRead = readJobDetailViewerState({
         hasSession: context.session !== null,
         jobSlug: data.jobSlug,
@@ -128,18 +139,25 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
           board.jobs.myApplication(jobSlug, { headers }),
       });
       viewerRead.catch(() => undefined);
-      const [job, boardContext, origin, fetchedCompany, viewer] =
-        await Promise.all([
-          board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
-          boardContextRead,
-          readPublicOrigin(),
-          skipCompanyLookup
-            ? Promise.resolve(null)
-            : board.companies
-                .retrieve(data.companySlug!, undefined, { headers })
-                .catch(() => null),
-          viewerRead,
-        ]);
+      const [
+        job,
+        boardContext,
+        origin,
+        fetchedCompany,
+        viewer,
+        prefetchedTree,
+      ] = await Promise.all([
+        board.jobs.retrieve(data.jobSlug, APPLY_GATEWAY_QUERY, { headers }),
+        boardContextRead,
+        readPublicOrigin(),
+        skipCompanyLookup
+          ? Promise.resolve(null)
+          : board.companies
+              .retrieve(data.companySlug!, undefined, { headers })
+              .catch(() => null),
+        viewerRead,
+        placesTreeRead,
+      ]);
       const isConfidential = job.isConfidential === true;
       if (
         isConfidential &&
@@ -275,7 +293,7 @@ export const getJobDetailPage = createServerFn({ method: 'GET' })
       // Only scoped boards need the directory to verify those links.
       const tree =
         boardContext.jobLocationScope && job.placeHierarchy.length
-          ? await readPlacesTree(headers).catch(() => null)
+          ? prefetchedTree
           : null;
       const { consolidation, allowed } = jobLocationLinks(
         boardContext,

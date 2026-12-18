@@ -719,21 +719,29 @@ export const getJobsLocationsIndexPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
-      const [tree, { seo, boardContext }] = await Promise.all([
+      const seoBaseRead = placeSeoBase();
+      // /places includes countries selected by remote jobs, not the Remote
+      // arrangement itself. Its total is not the sum of those countries.
+      // Chain the count lookup off `placeSeoBase` so it overlaps `readPlacesTree`
+      // instead of waiting for the full places directory first.
+      const remoteRead = seoBaseRead.then(({ boardContext }) =>
+        boardContext.jobLocationScope
+          ? getBoard().jobs.list(
+              { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
+              { headers },
+            )
+          : null,
+      );
+      const [tree, { seo, boardContext }, remote] = await Promise.all([
         readPlacesTree(headers),
-        placeSeoBase(),
+        seoBaseRead,
+        remoteRead,
       ]);
       const { places: data, consolidation } = jobLocationLinks(
         boardContext,
         tree.data,
       );
-      // /places includes countries selected by remote jobs, not the Remote
-      // arrangement itself. Its total is not the sum of those countries.
-      if (boardContext.jobLocationScope) {
-        const remote = await getBoard().jobs.list(
-          { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
-          { headers },
-        );
+      if (remote) {
         const jobCount = catalogJobCount(remote.count, remote.gatedCount);
         if (jobCount)
           data.push({

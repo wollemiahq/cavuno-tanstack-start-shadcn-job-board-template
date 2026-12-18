@@ -572,6 +572,8 @@ export default function Header({
           <Link
             to="/auth/sign-in"
             search={{ returnTo: '/account' }}
+            preload={false}
+            rel="nofollow"
             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
           >
             {signInLabel}
@@ -579,7 +581,11 @@ export default function Header({
         ) : null}
         {postJob}
         {signUpHref ? (
-          <Link to={signUpHref} className={buttonVariants({ size: 'sm' })}>
+          <Link
+            to={signUpHref}
+            preload={false}
+            className={buttonVariants({ size: 'sm' })}
+          >
             {signUpLabel}
           </Link>
         ) : null}

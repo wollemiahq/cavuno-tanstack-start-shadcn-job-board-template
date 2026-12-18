@@ -322,15 +322,17 @@ describe('a runtime that REFUSES the default cache', () => {
     await expect(readPublicHtmlCache(request)).resolves.toBeUndefined();
   });
 
-  it('writes as a no-op instead of throwing', async () => {
+  it('writes as a no-op instead of throwing and never tees response.clone()', async () => {
     installRefusingCaches();
     const request = new Request('https://board.example.com/');
     const response = new Response('<html></html>', {
       headers: { 'cache-control': 'public, max-age=0, must-revalidate' },
     });
+    const cloneSpy = vi.spyOn(response, 'clone');
     await expect(
       writePublicHtmlCache(request, response),
     ).resolves.toBeUndefined();
+    expect(cloneSpy).not.toHaveBeenCalled();
   });
 
   it('stops re-asking once refused', async () => {

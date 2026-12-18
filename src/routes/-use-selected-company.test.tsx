@@ -186,7 +186,27 @@ describe('useSelectedCompany', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(getCompany).toHaveBeenCalledTimes(2);
     expect(listCompanyJobs).toHaveBeenCalledTimes(2);
-    expect(getCompanySalarySummary).toHaveBeenCalledTimes(2);
+    // Attempt 1 failed inside getCompany, so gated salary lookup only ran on retry.
+    expect(getCompanySalarySummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the salary summary RPC when the card reports zero salary samples', async () => {
+    const zeroSalaryCompany = { ...company('no-salary'), salarySampleCount: 0 };
+    getCompany.mockResolvedValueOnce(zeroSalaryCompany);
+    listCompanyJobs.mockResolvedValueOnce(jobs('no-salary'));
+
+    const { result } = renderHook(() =>
+      useSelectedCompany('no-salary', dependencies, { hasSalaries: false }),
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.company?.slug).toBe('no-salary');
+    expect(result.current.salarySummary).toEqual({
+      overallSalary: null,
+      byCategory: [],
+      currency: null,
+    });
+    expect(getCompanySalarySummary).not.toHaveBeenCalled();
   });
 
   it('returns to idle without fetching when the detail pane has no selection', async () => {
