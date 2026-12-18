@@ -37,6 +37,10 @@ import { readBoardContext } from '../lib/board-context-cache';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import {
+  slimCompanyListPageForClient,
+  slimJobListPageForClient,
+} from '../lib/slim-card-wire';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -184,7 +188,7 @@ export const getCompaniesIndexPage = createServerFn({ method: 'GET' })
         ].filter((entry) => entry !== null),
       );
       return {
-        page: pageResult.page,
+        page: slimCompanyListPageForClient(pageResult.page),
         searchUnavailable: pageResult.searchUnavailable,
         markets: indexableMarkets(markets?.data ?? []),
         seo,
@@ -318,7 +322,7 @@ export const getCompaniesMarketPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         market,
-        page,
+        page: slimCompanyListPageForClient(page),
         searchUnavailable,
         markets: indexableMarkets(markets?.data ?? []),
         seo,
@@ -461,7 +465,10 @@ export const getCompanyProfilePage = createServerFn({ method: 'GET' })
       );
       return {
         company,
-        jobs,
+        jobs: slimJobListPageForClient(jobs, {
+          includeTags: false,
+          includeSummary: false,
+        }),
         salarySummary,
         hasSalaries,
         seo,
@@ -582,7 +589,7 @@ export const getCompanyJobsPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         company,
-        page,
+        page: slimJobListPageForClient(page),
         seo,
         hasSalaries,
         head,

@@ -37,6 +37,7 @@ import { jobLandingCanonicalPath } from '../lib/job-landing';
 import { localizePath } from '../lib/localized-path';
 import { readPlacesTree } from '../lib/places-tree-cache';
 import { readPublicOrigin } from '../lib/public-origin';
+import { slimJobListPageForClient } from '../lib/slim-card-wire';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -513,7 +514,7 @@ export const getJobsIndexPage = createServerFn({ method: 'GET' })
         }),
       );
       return {
-        page,
+        page: slimJobListPageForClient(page),
         seo,
         relatedSearches,
         head,
@@ -619,7 +620,7 @@ export const getJobsCategoryPage = createServerFn({ method: 'GET' })
         kind: 'ok' as const,
         category: intro.resolution,
         introHtml: intro.introHtml,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         head,
@@ -704,7 +705,7 @@ export const getJobsSkillPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         skill,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         head,
@@ -994,7 +995,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         place: intro.resolution,
         headingPlace,
         introHtml: intro.introHtml,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches,
         suppressAlternates: outside,
@@ -1215,7 +1216,7 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         place: withoutIntro(place),
         headingPlace,
         category: withoutIntro(category),
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         suppressAlternates: outside,
@@ -1432,7 +1433,7 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         place: withoutIntro(place),
         headingPlace,
         skill,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         suppressAlternates: outside,

@@ -4,6 +4,7 @@ import { notFound } from '@tanstack/react-router';
 
 import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 
+import { slimCompanyCardForClient } from '@/lib/slim-card-wire';
 import { getCompanyProfilePage } from '@/server/companies-pages';
 import { getSimilarCompanies, resolveRedirect } from '@/server/queries';
 
@@ -51,7 +52,7 @@ export function createCompanyProfileLoader(
         .getSimilarCompanies({
           data: { companySlug: params.companySlug, limit: 6 },
         })
-        .then((r) => r.data)
+        .then((r) => r.data.map(slimCompanyCardForClient))
         .catch(() => []);
       const pageData = await dependencies.getCompanyProfilePage({
         data: { companySlug: params.companySlug },

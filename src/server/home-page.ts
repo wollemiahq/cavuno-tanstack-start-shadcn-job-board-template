@@ -29,6 +29,10 @@ import { catalogJobCount } from '@/board/job-catalog-count';
 import { topCategoriesFromTaxonomy } from '@/board/top-categories';
 import { breadcrumbsCopy } from '@/copy-groups/breadcrumbs';
 import { selfUrl } from '@/lib/self-url';
+import {
+  slimCompanyCardForClient,
+  slimJobListPageForClient,
+} from '@/lib/slim-card-wire';
 import type { RelatedSearch } from '@cavuno/board';
 
 /**
@@ -177,8 +181,8 @@ export const getHomePage = createServerFn({ method: 'GET' })
 
       return {
         copy,
-        page,
-        companies: companies?.data ?? [],
+        page: slimJobListPageForClient(page, { includeTags: true }),
+        companies: (companies?.data ?? []).map(slimCompanyCardForClient),
         companiesCount: companies?.count ?? null,
         topCategories,
         seo,

@@ -76,6 +76,30 @@ function regionName(names: Intl.DisplayNames, code: string): string | null {
  * without a code) return `null` so the caller uses the API label whole,
  * never a label that mixes languages.
  */
+const REGION_DISPLAY_NAMES_CACHE_MAX = 32;
+const regionDisplayNamesCache = new Map<string, Intl.DisplayNames | null>();
+
+function getRegionDisplayNames(language?: string): Intl.DisplayNames | null {
+  const key = language ?? '\0default';
+  const cached = regionDisplayNamesCache.get(key);
+  if (cached !== undefined) return cached;
+  let names: Intl.DisplayNames | null;
+  try {
+    // Board language drives Intl even when that language is not a compiled
+    // chrome locale. Paraglide catalogs are separate.
+    names = new Intl.DisplayNames(language ? [language] : undefined, {
+      type: 'region',
+    });
+  } catch {
+    names = null;
+  }
+  if (regionDisplayNamesCache.size >= REGION_DISPLAY_NAMES_CACHE_MAX) {
+    regionDisplayNamesCache.clear();
+  }
+  regionDisplayNamesCache.set(key, names);
+  return names;
+}
+
 export function remotePermitsLabel(
   permits: ReadonlyArray<RemotePermit>,
   language?: string,
@@ -85,16 +109,8 @@ export function remotePermitsLabel(
   if (permits.some((permit) => permit.type === 'worldwide')) {
     return m.jobDetail_worldwideLabel({}, locale);
   }
-  let names: Intl.DisplayNames;
-  try {
-    // Board language drives Intl even when that language is not a compiled
-    // chrome locale. Paraglide catalogs are separate.
-    names = new Intl.DisplayNames(language ? [language] : undefined, {
-      type: 'region',
-    });
-  } catch {
-    return null;
-  }
+  const names = getRegionDisplayNames(language);
+  if (!names) return null;
   const named: string[] = [];
   for (const permit of permits) {
     const name =
