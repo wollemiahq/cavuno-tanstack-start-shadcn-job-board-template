@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
 import { getLocale } from '../paraglide/runtime';
-import { useSelectedJob } from './-use-selected-job';
+import { prefetchSelectedJob, useSelectedJob } from './-use-selected-job';
 
 import { toJobCardVM } from '@/board/job-view-model';
 import { JobSearchPage } from '@/components/board/job-search-page';
@@ -65,6 +65,18 @@ export function JobsPage() {
     async (jobId: string) => saveJob({ data: { jobId } }).then(() => undefined),
     [],
   );
+  const handleResultPrefetch = useCallback(
+    (jobSlug: string) => {
+      const card = page.data.find((job) => job.slug === jobSlug);
+      prefetchSelectedJob({
+        jobSlug,
+        companySlug: card?.company?.slug ?? null,
+        includeApplicationState: Boolean(user?.emailVerified),
+        viewerId: user?.id ?? null,
+      });
+    },
+    [page.data, user?.emailVerified, user?.id],
+  );
 
   return (
     <>
@@ -121,6 +133,7 @@ export function JobsPage() {
             resetScroll: false,
           })
         }
+        onResultPrefetch={handleResultPrefetch}
         detail={
           shouldLoadDetail ? (
             <Suspense fallback={null}>

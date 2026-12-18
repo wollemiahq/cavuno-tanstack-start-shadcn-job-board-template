@@ -42,6 +42,107 @@ function cacheFor(dependencies: SelectedJobDependencies): SelectedJobCache {
   return cache;
 }
 
+const inFlightPrefetchKeys = new Set<string>();
+
+/**
+ * Warm the selected-job LRU cache on desktop hover/focus so clicking a job
+ * card opens the split-pane detail immediately. Tracks only active string keys
+ * (never Promises in module scope) and guards writes with a generation fence so
+ * a sign-out or apply invalidation never races with an older hover read.
+ */
+export function prefetchSelectedJob({
+  jobSlug,
+  companySlug,
+  includeApplicationState = false,
+  viewerId = null,
+  dependencies = selectedJobDependencies,
+}: {
+  jobSlug: string;
+  companySlug?: string | null;
+  includeApplicationState?: boolean;
+  viewerId?: string | null;
+  dependencies?: SelectedJobDependencies;
+}): void {
+  const normalizedViewer = viewerId ?? null;
+  const cache = cacheFor(dependencies);
+  const cacheKey = selectedJobCacheKey(
+    normalizedViewer,
+    jobSlug,
+    includeApplicationState,
+  );
+  if (cache.read(cacheKey) || inFlightPrefetchKeys.has(cacheKey)) return;
+
+  const generation = cache.generation();
+  inFlightPrefetchKeys.add(cacheKey);
+
+  const rawCompany = companySlug?.trim() || null;
+  const knownCompany =
+    rawCompany && !isConfidentialCompanySlug(rawCompany) ? rawCompany : null;
+
+  const applicationP = includeApplicationState
+    ? dependencies
+        .myApplicationForJob({ data: { jobSlug } })
+        .then((application) =>
+          application === null
+            ? ({ status: 'not-applied' } as const)
+            : ({ status: 'applied' } as const),
+        )
+        .catch(() => ({ status: 'unknown' }) as const)
+    : Promise.resolve({ status: 'not-requested' } as const);
+
+  void (async () => {
+    try {
+      const [job, fetchedCompany, application] = knownCompany
+        ? await Promise.all([
+            dependencies.getJob({ data: { jobSlug } }),
+            dependencies
+              .getCompany({ data: { companySlug: knownCompany } })
+              .catch(() => null),
+            applicationP,
+          ])
+        : await (async () => {
+            const [j, app] = await Promise.all([
+              dependencies.getJob({ data: { jobSlug } }),
+              applicationP,
+            ]);
+            const resolvedSlug =
+              j.isConfidential === true ? null : (j.company?.slug ?? null);
+            const c = resolvedSlug
+              ? await dependencies
+                  .getCompany({ data: { companySlug: resolvedSlug } })
+                  .catch(() => null)
+              : null;
+            return [j, c, app] as const;
+          })();
+      if (
+        generation !== cache.generation() ||
+        application.status === 'unknown'
+      ) {
+        return;
+      }
+      const isConfidential = job.isConfidential === true;
+      cache.write(cacheKey, {
+        status: 'ready',
+        job,
+        companySummary: isConfidential
+          ? null
+          : (fetchedCompany?.summary ?? null),
+        companyMembershipPlanName: isConfidential
+          ? null
+          : (fetchedCompany?.membership?.planName ?? null),
+        companyHasSalaries: isConfidential
+          ? false
+          : (fetchedCompany?.salarySampleCount ?? 0) > 0,
+        applicationState: application.status,
+      });
+    } catch {
+      // Hover prefetch is opportunistic; a real click owns error surfacing.
+    } finally {
+      inFlightPrefetchKeys.delete(cacheKey);
+    }
+  })();
+}
+
 /** Clear the selected-job LRU cache (e.g. on sign-out or in tests). */
 export function clearSelectedJobCache(
   dependencies: SelectedJobDependencies = selectedJobDependencies,

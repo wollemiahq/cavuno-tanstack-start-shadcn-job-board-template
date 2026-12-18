@@ -199,6 +199,52 @@ describe('MasterDetailLink', () => {
     );
   });
 
+  it('InPlaceListingSelect without onPrefetch still blocks PreferListingWorkspace hover preload', async () => {
+    mockDesktop(true);
+    const onSelect = vi.fn(
+      (event: React.MouseEvent<HTMLAnchorElement>, _resultId: string) => {
+        event.preventDefault();
+      },
+    );
+    const { router } = renderLink(
+      <PreferListingWorkspace>
+        <InPlaceListingSelect onSelect={onSelect}>
+          <MasterDetailLink destination={destination}>Staff</MasterDetailLink>
+        </InPlaceListingSelect>
+      </PreferListingWorkspace>,
+    );
+    const preloadSpy = vi.spyOn(router, 'preloadRoute');
+    const link = await screen.findByRole('link', { name: 'Staff' });
+    fireEvent.pointerEnter(link);
+    expect(preloadSpy).not.toHaveBeenCalled();
+  });
+
+  it('InPlaceListingSelect onPrefetch fires on desktop hover and focus', async () => {
+    mockDesktop(true);
+    const onSelect = vi.fn();
+    const onPrefetch = vi.fn();
+    renderLink(
+      <InPlaceListingSelect onSelect={onSelect} onPrefetch={onPrefetch}>
+        <MasterDetailLink destination={destination}>Staff</MasterDetailLink>
+      </InPlaceListingSelect>,
+    );
+    const link = await screen.findByRole('link', { name: 'Staff' });
+    expect(link).toHaveAttribute('data-no-speculation', '');
+    fireEvent.pointerEnter(link);
+    expect(onPrefetch).toHaveBeenCalledWith('staff-engineer');
+  });
+
+  it('omits data-no-speculation on mobile so Speculation Rules can still prefetch canonical detail', async () => {
+    mockDesktop(false);
+    renderLink(
+      <PreferListingWorkspace>
+        <MasterDetailLink destination={destination}>Staff</MasterDetailLink>
+      </PreferListingWorkspace>,
+    );
+    const link = await screen.findByRole('link', { name: 'Staff' });
+    expect(link).not.toHaveAttribute('data-no-speculation');
+  });
+
   it('openInNewTab sets target and never intercepts', async () => {
     mockDesktop(true);
     const onSelect = vi.fn();

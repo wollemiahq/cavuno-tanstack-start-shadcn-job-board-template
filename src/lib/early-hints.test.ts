@@ -13,7 +13,7 @@ describe('withEarlyHintsLinkHeader', () => {
       ['/assets/geist-latin-wght-normal-xyz789.woff2'],
     );
     expect(response.headers.get('Link')).toBe(
-      '</assets/index-abc123.css>; rel=preload; as=style, </assets/geist-latin-wght-normal-xyz789.woff2>; rel=preload; as=font; type=font/woff2; crossorigin',
+      '</assets/index-abc123.css>; rel=preload; as=style, </assets/geist-latin-wght-normal-xyz789.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin',
     );
   });
 

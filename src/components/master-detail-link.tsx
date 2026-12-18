@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 
 import { useDesktopMedia } from '@/hooks/use-desktop-media';
 import type { MasterDetailDestination } from '@/lib/master-detail-destination';
@@ -19,7 +19,12 @@ type InPlaceSelect = (
   resultId: string,
 ) => void;
 
+type InPlacePrefetch = (resultId: string) => void;
+
 const InPlaceListingSelectContext = createContext<InPlaceSelect | null>(null);
+const InPlaceListingPrefetchContext = createContext<InPlacePrefetch | null>(
+  null,
+);
 
 /** Homepage rails: unmodified desktop clicks open the family's listing workspace. */
 export function PreferListingWorkspace({
@@ -37,14 +42,18 @@ export function PreferListingWorkspace({
 /** Listing compositions: unmodified desktop clicks select in place via `onSelect`. */
 export function InPlaceListingSelect({
   onSelect,
+  onPrefetch,
   children,
 }: {
   onSelect: InPlaceSelect;
+  onPrefetch?: InPlacePrefetch;
   children: ReactNode;
 }): React.ReactElement {
   return (
     <InPlaceListingSelectContext.Provider value={onSelect}>
-      {children}
+      <InPlaceListingPrefetchContext.Provider value={onPrefetch ?? null}>
+        {children}
+      </InPlaceListingPrefetchContext.Provider>
     </InPlaceListingSelectContext.Provider>
   );
 }
@@ -84,9 +93,22 @@ export function MasterDetailLink({
 }: MasterDetailLinkProps): React.ReactElement {
   const preferListing = useContext(PreferListingWorkspaceContext);
   const onSelectInPlace = useContext(InPlaceListingSelectContext);
+  const onPrefetchInPlace = useContext(InPlaceListingPrefetchContext);
   const isDesktop = useDesktopMedia();
   const navigate = useNavigate();
+  const router = useRouter();
   const rewriteOnDesktop = preferListing || Boolean(onSelectInPlace);
+
+  function onIntent() {
+    if (openInNewTab || !isDesktop) return;
+    if (onSelectInPlace) {
+      onPrefetchInPlace?.(destination.selectionKey);
+      return;
+    }
+    if (preferListing) {
+      void router.preloadRoute(destination.listing).catch(() => undefined);
+    }
+  }
 
   function onClick(event: ReactMouseEvent<HTMLAnchorElement>) {
     userOnClick?.(event);
@@ -114,10 +136,14 @@ export function MasterDetailLink({
       {...destination.canonical}
       className={className}
       aria-current={ariaCurrent}
-      // Canonical href is always rendered; desktop rewrite targets differ, so
-      // do not intent-preload the wrong route on hover.
-      preload={rewriteOnDesktop ? false : preload}
+      // On desktop, clicks rewrite to the listing/split-pane target so avoid
+      // preloading the canonical detail route; on mobile, clicks follow the
+      // canonical link so keep intent preloading active.
+      preload={rewriteOnDesktop && isDesktop ? false : preload}
+      data-no-speculation={rewriteOnDesktop && isDesktop ? '' : undefined}
       onClick={onClick}
+      onPointerEnter={onIntent}
+      onFocus={onIntent}
       {...newTabProps}
     >
       {children}

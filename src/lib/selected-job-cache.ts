@@ -31,6 +31,8 @@ export interface SelectedJobCache {
   write: (key: string, value: CachedSelectedJobState) => void;
   clear: () => void;
   invalidate: (jobSlug: string) => void;
+  /** Monotonic counter bumped on `clear()` / `invalidate()` so async prefetches cannot write stale data across invalidations. */
+  generation: () => number;
 }
 
 const CACHE_MAX_ENTRIES = 30;
@@ -51,6 +53,7 @@ export function selectedJobCacheKey(
 
 export function createSelectedJobCache(): SelectedJobCache {
   const entries = new Map<string, SelectedJobCacheEntry>();
+  let version = 0;
 
   return {
     read(key: string): CachedSelectedJobState | null {
@@ -74,9 +77,11 @@ export function createSelectedJobCache(): SelectedJobCache {
       }
     },
     clear(): void {
+      version += 1;
       entries.clear();
     },
     invalidate(jobSlug: string): void {
+      version += 1;
       const suffix0 = `::${jobSlug}::0`;
       const suffix1 = `::${jobSlug}::1`;
       for (const key of Array.from(entries.keys())) {
@@ -84,6 +89,9 @@ export function createSelectedJobCache(): SelectedJobCache {
           entries.delete(key);
         }
       }
+    },
+    generation(): number {
+      return version;
     },
   };
 }

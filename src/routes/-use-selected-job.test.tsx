@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSelectedJobCache,
   invalidateSelectedJobCache,
+  prefetchSelectedJob,
   useSelectedJob,
   type SelectedJobDependencies,
 } from './-use-selected-job';
@@ -419,5 +420,49 @@ describe('useSelectedJob', () => {
     rerender({ slug: 'first-job' });
     await waitFor(() => expect(result.current.job?.slug).toBe('first-job'));
     expect(getJob).toHaveBeenCalledTimes(4);
+  });
+
+  it('discards an in-flight prefetch if the cache is invalidated before it resolves', async () => {
+    let resolveJob!: (value: PublicJob) => void;
+    getJob
+      .mockImplementationOnce(
+        () =>
+          new Promise<PublicJob>((resolve) => {
+            resolveJob = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(job('first-job'));
+    myApplicationForJob
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(application);
+
+    prefetchSelectedJob({
+      jobSlug: 'first-job',
+      includeApplicationState: true,
+      viewerId: 'user-a',
+      dependencies,
+    });
+
+    // Invalidate while hover prefetch is still in flight.
+    invalidateSelectedJobCache('first-job', dependencies);
+
+    resolveJob(job('first-job'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // Selecting the job must miss the discarded stale prefetch and fetch fresh.
+    const { result } = renderHook(() =>
+      useSelectedJob(
+        'first-job',
+        true,
+        undefined,
+        dependencies,
+        true,
+        'user-a',
+      ),
+    );
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.applicationState).toBe('applied');
+    expect(getJob).toHaveBeenCalledTimes(2);
   });
 });

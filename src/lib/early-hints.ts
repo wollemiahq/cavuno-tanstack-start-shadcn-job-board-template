@@ -53,7 +53,7 @@ export function withEarlyHintsLinkHeader(
       .filter((href) => !existing.includes(`<${href}>`))
       .map(
         (href) =>
-          `<${href}>; rel=preload; as=font; type=font/woff2; crossorigin`,
+          `<${href}>; rel=preload; as=font; type="font/woff2"; crossorigin`,
       ),
   ];
   if (additions.length === 0) return response;

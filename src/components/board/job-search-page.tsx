@@ -127,6 +127,7 @@ export function JobSearchPage({
   selectedJob,
   onSelectedJobReplace,
   onSelectedJobPush,
+  onResultPrefetch,
   detail,
   startAd,
   endAd,
@@ -173,6 +174,7 @@ export function JobSearchPage({
   selectedJob?: string;
   onSelectedJobReplace: (jobSlug: string) => void;
   onSelectedJobPush: (jobSlug: string) => void;
+  onResultPrefetch?: (jobSlug: string) => void;
   detail: React.ReactNode;
   startAd?: AdPlacement;
   endAd?: AdPlacement;
@@ -283,7 +285,10 @@ export function JobSearchPage({
                     {intro}
                   </div>
 
-                  <InPlaceListingSelect onSelect={selection.onResultActivate}>
+                  <InPlaceListingSelect
+                    onSelect={selection.onResultActivate}
+                    onPrefetch={onResultPrefetch}
+                  >
                     <ListingAdResults ads={ads}>
                       {jobVms.map((vm) => (
                         <div

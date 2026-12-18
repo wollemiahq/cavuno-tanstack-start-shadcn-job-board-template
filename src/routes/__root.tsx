@@ -105,6 +105,7 @@ import {
   type ShellBreadcrumbLabels,
   type ShellBreadcrumbPrivateLabels,
 } from '@/lib/shell-breadcrumb';
+import { buildSpeculationRulesJson } from '@/lib/speculation-rules';
 import { staleChunkReloadScript } from '@/lib/stale-chunk-reload';
 import { talentSearchFromHeader } from '@/lib/talent-search';
 import { publishTalentSearchEdit } from '@/lib/talent-search-edits';
@@ -225,10 +226,11 @@ export const Route = createRootRoute({
   // RootSessionProvider after paint — see getRootSessionShellData.
   // Consent is resolved client-side; this loader stays viewer-anonymous.
   loader: () => getRootShellData(),
-  // Match the 30s server-side board-context isolate memo so soft navigations
-  // do not fire a redundant root /_serverFn on every click while keeping
-  // feature-flag propagation bounded to 30s.
+  // Root chrome does not change across ordinary soft navigations; `shouldReload:
+  // false` prevents refetching getRootShellData after 30s of reading while
+  // explicit `router.invalidate()` calls still reload it (`load-client.js`).
   staleTime: 30_000,
+  shouldReload: false,
   head: ({ loaderData }) => {
     const board = loaderData?.board;
     const seo = loaderData?.seo;
@@ -937,6 +939,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <ClientErrorReportingBoot />
           {children}
           <DeferredToaster />
+          {/* Speculative document prefetch on hover for public routes (speeds up
+            pre-hydration clicks and hard landings; excludes auth/private/API
+            in both canonical and localized URL words). */}
+          <script
+            type="speculationrules"
+            dangerouslySetInnerHTML={{
+              __html: buildSpeculationRulesJson(locale),
+            }}
+          />
           <Scripts />
         </body>
       </html>
