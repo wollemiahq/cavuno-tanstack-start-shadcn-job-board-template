@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 
-import { redirectIfAuthenticated } from '../lib/auth-guard';
+import { redirectIfSignedIn, sessionUserOrNull } from '../lib/auth-guard';
 import { candidateReturnTo } from '../lib/candidate-return-to';
 import { m } from '../paraglide/messages';
 import {
@@ -27,8 +27,9 @@ export const Route = createFileRoute('/auth/sign-in')({
   },
   loaderDeps: ({ search }) => ({ returnTo: search.returnTo }),
   loader: async ({ deps }) => {
-    await redirectIfAuthenticated(candidateReturnTo(deps.returnTo));
-    return getSeoBase();
+    const [user, seo] = await Promise.all([sessionUserOrNull(), getSeoBase()]);
+    redirectIfSignedIn(user, candidateReturnTo(deps.returnTo));
+    return seo;
   },
   head: ({ loaderData }) => ({
     meta: [

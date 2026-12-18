@@ -37,6 +37,7 @@ import { jobLandingCanonicalPath } from '../lib/job-landing';
 import { localizePath } from '../lib/localized-path';
 import { readPlacesTree } from '../lib/places-tree-cache';
 import { readPublicOrigin } from '../lib/public-origin';
+import { slimJobListPageForClient } from '../lib/slim-card-wire';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -513,7 +514,7 @@ export const getJobsIndexPage = createServerFn({ method: 'GET' })
         }),
       );
       return {
-        page,
+        page: slimJobListPageForClient(page),
         seo,
         relatedSearches,
         head,
@@ -619,7 +620,7 @@ export const getJobsCategoryPage = createServerFn({ method: 'GET' })
         kind: 'ok' as const,
         category: intro.resolution,
         introHtml: intro.introHtml,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         head,
@@ -704,7 +705,7 @@ export const getJobsSkillPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         skill,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         head,
@@ -719,21 +720,29 @@ export const getJobsLocationsIndexPage = createServerFn({ method: 'GET' })
   .middleware([boardAccessMiddleware])
   .handler(({ context }) =>
     gatedRead(context, async (headers) => {
-      const [tree, { seo, boardContext }] = await Promise.all([
+      const seoBaseRead = placeSeoBase();
+      // /places includes countries selected by remote jobs, not the Remote
+      // arrangement itself. Its total is not the sum of those countries.
+      // Chain the count lookup off `placeSeoBase` so it overlaps `readPlacesTree`
+      // instead of waiting for the full places directory first.
+      const remoteRead = seoBaseRead.then(({ boardContext }) =>
+        boardContext.jobLocationScope
+          ? getBoard().jobs.list(
+              { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
+              { headers },
+            )
+          : null,
+      );
+      const [tree, { seo, boardContext }, remote] = await Promise.all([
         readPlacesTree(headers),
-        placeSeoBase(),
+        seoBaseRead,
+        remoteRead,
       ]);
       const { places: data, consolidation } = jobLocationLinks(
         boardContext,
         tree.data,
       );
-      // /places includes countries selected by remote jobs, not the Remote
-      // arrangement itself. Its total is not the sum of those countries.
-      if (boardContext.jobLocationScope) {
-        const remote = await getBoard().jobs.list(
-          { location: INDEXABLE_WORK_ARRANGEMENT, limit: 1 },
-          { headers },
-        );
+      if (remote) {
         const jobCount = catalogJobCount(remote.count, remote.gatedCount);
         if (jobCount)
           data.push({
@@ -986,7 +995,7 @@ export const getJobsLocationPage = createServerFn({ method: 'GET' })
         place: intro.resolution,
         headingPlace,
         introHtml: intro.introHtml,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches,
         suppressAlternates: outside,
@@ -1207,7 +1216,7 @@ export const getJobsLocationCategoryPage = createServerFn({ method: 'GET' })
         place: withoutIntro(place),
         headingPlace,
         category: withoutIntro(category),
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         suppressAlternates: outside,
@@ -1424,7 +1433,7 @@ export const getJobsLocationSkillPage = createServerFn({ method: 'GET' })
         place: withoutIntro(place),
         headingPlace,
         skill,
-        list,
+        list: slimJobListPageForClient(list),
         seo,
         relatedSearches: list.relatedSearches,
         suppressAlternates: outside,

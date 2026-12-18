@@ -36,10 +36,22 @@ export interface StaleChunkReloadWindow {
 export { default as installStaleChunkReload } from './stale-chunk-reload-runtime.js';
 import runtimeSource from './stale-chunk-reload-runtime.js?raw';
 
+let cachedInlineScript: string | undefined;
+
 /** Stable inline script: do not serialize a transformed function with toString(). */
 export function staleChunkReloadScript(): string {
+  if (cachedInlineScript !== undefined) return cachedInlineScript;
   const functionSource = runtimeSource
     .slice(runtimeSource.indexOf('export default ') + 'export default '.length)
+    // Strip block comments and full-line `//` comments (never touching regexes
+    // or URL strings inside statements) and collapse leading indentation.
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n')
     .trim();
-  return `(${functionSource})(window)`;
+  cachedInlineScript = `(${functionSource})(window)`;
+  return cachedInlineScript;
 }

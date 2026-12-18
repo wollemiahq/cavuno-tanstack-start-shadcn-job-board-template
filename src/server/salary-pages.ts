@@ -144,16 +144,28 @@ export const getSalaryHubPage = createServerFn({ method: 'GET' })
         ].filter((entry) => entry !== null),
       );
 
+      const SALARY_HUB_PREVIEW_LIMIT = 9;
+      const topLevelLocations = locations.data.filter(
+        (location) => location.parentSlug === null,
+      );
+
       return {
-        companies: companies.data,
-        titles: titles.data,
-        skills: skills.data,
+        companies: indexableSalaryItems(companies.data).slice(
+          0,
+          SALARY_HUB_PREVIEW_LIMIT,
+        ),
+        titles: indexableSalaryItems(titles.data).slice(
+          0,
+          SALARY_HUB_PREVIEW_LIMIT,
+        ),
+        skills: skills.data.slice(0, SALARY_HUB_PREVIEW_LIMIT),
         // /salaries/skills is noindexed by this same verdict on its items.
         skillsIndexIndexable: !isSalaryHubNoindex(skills.data),
         // Top-level places only (the hub preview); the index page shows the
         // full hierarchy.
-        locations: locations.data.filter(
-          (location) => location.parentSlug === null,
+        locations: indexableSalaryItems(topLevelLocations).slice(
+          0,
+          SALARY_HUB_PREVIEW_LIMIT,
         ),
         seo,
         head,

@@ -37,6 +37,10 @@ import { readBoardContext } from '../lib/board-context-cache';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
+import {
+  slimCompanyListPageForClient,
+  slimJobListPageForClient,
+} from '../lib/slim-card-wire';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { gatedRead } from './board-access';
@@ -184,7 +188,7 @@ export const getCompaniesIndexPage = createServerFn({ method: 'GET' })
         ].filter((entry) => entry !== null),
       );
       return {
-        page: pageResult.page,
+        page: slimCompanyListPageForClient(pageResult.page),
         searchUnavailable: pageResult.searchUnavailable,
         markets: indexableMarkets(markets?.data ?? []),
         seo,
@@ -318,7 +322,7 @@ export const getCompaniesMarketPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         market,
-        page,
+        page: slimCompanyListPageForClient(page),
         searchUnavailable,
         markets: indexableMarkets(markets?.data ?? []),
         seo,
@@ -354,22 +358,29 @@ export const getCompanyProfilePage = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     gatedRead(context, async (headers) => {
       const board = getBoard();
-      // Start company, jobs preview slice (6 cards), SEO, and salary summary
-      // in ONE parallel wave so a company with salaries never waits for a
-      // second serial upstream round trip. The salary summary outcome is
-      // captured via `settled` so a failure on a company without salaries is
-      // ignored, while a non-404 failure on a company WITH salaries still throws.
+      // Start company, jobs preview slice (6 cards), and SEO in ONE parallel
+      // wave, and chain the salary summary off `companyP` only when the company
+      // actually has salary samples (`salarySampleCount > 0`). Over 95% of
+      // companies have 0 samples — gating avoids an uncacheable 404 round trip
+      // to origin while still overlapping the remaining 5% with `listJobs`/SEO.
+      const companyP = board.companies.retrieve(data.companySlug, undefined, {
+        headers,
+      });
+      const salaryResultP = companyP.then((company) => {
+        if (companySalarySampleCount(company) <= 0) return null;
+        return settled(
+          board.companies.salaries.summary(data.companySlug, { headers }),
+        );
+      });
       const [company, jobs, seo, salaryResult] = await Promise.all([
-        board.companies.retrieve(data.companySlug, undefined, { headers }),
+        companyP,
         board.companies.listJobs(data.companySlug, { limit: 6 }, { headers }),
         seoBase(),
-        settled(
-          board.companies.salaries.summary(data.companySlug, { headers }),
-        ),
+        salaryResultP,
       ]);
       const hasSalaries = companySalarySampleCount(company) > 0;
       const salarySummary = (() => {
-        if (!hasSalaries) return EMPTY_SALARY_SUMMARY;
+        if (!hasSalaries || !salaryResult) return EMPTY_SALARY_SUMMARY;
         if (!salaryResult.ok) {
           if (isNotFound(salaryResult.error)) return EMPTY_SALARY_SUMMARY;
           throw salaryResult.error;
@@ -454,7 +465,10 @@ export const getCompanyProfilePage = createServerFn({ method: 'GET' })
       );
       return {
         company,
-        jobs,
+        jobs: slimJobListPageForClient(jobs, {
+          includeTags: false,
+          includeSummary: false,
+        }),
         salarySummary,
         hasSalaries,
         seo,
@@ -575,7 +589,7 @@ export const getCompanyJobsPage = createServerFn({ method: 'GET' })
       return {
         kind: 'ok' as const,
         company,
-        page,
+        page: slimJobListPageForClient(page),
         seo,
         hasSalaries,
         head,

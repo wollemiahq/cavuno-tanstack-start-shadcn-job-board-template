@@ -7,6 +7,7 @@ import { notFound, redirect } from '@tanstack/react-router';
 
 import { followManagedRedirect, requestedPath } from './-catch-all-loader';
 
+import { slimJobCardForClient } from '@/lib/slim-card-wire';
 import { getJobDetailPage } from '@/server/job-detail-page';
 import { getSimilarJobs, resolveRedirect } from '@/server/queries';
 
@@ -38,7 +39,14 @@ export function createJobDetailLoader(
     try {
       const similar = dependencies
         .getSimilarJobs({ data: { jobSlug: params.jobSlug } })
-        .then((result) => ({ jobs: result.data }))
+        .then((result) => ({
+          jobs: result.data.map((job) =>
+            slimJobCardForClient(job, {
+              includeTags: false,
+              includeSummary: false,
+            }),
+          ),
+        }))
         .catch(noSimilarJobs);
       const page = await dependencies.getJobDetailPage({
         data: { jobSlug: params.jobSlug, companySlug: params.companySlug },

@@ -1,5 +1,4 @@
 @import './theme.css';
-@import './typeset.css';
 
 /* Isolated tooling, docs, scripts, and tests must not contribute product utilities. */
 @source not '../.deepsec';

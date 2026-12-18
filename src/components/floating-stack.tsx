@@ -103,6 +103,11 @@ export function FloatingStackItem({
   children: ReactNode;
 }) {
   const container = useContext(FloatingStackContext);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const item = (
     <div
@@ -118,14 +123,12 @@ export function FloatingStackItem({
     </div>
   );
 
-  // Before the container mounts (SSR + first client render), pin the item to
-  // the same fixed corner region the portal will use, so the first paint is
-  // already at the final position — the paint then counts at FCP instead of
-  // re-materializing (and re-scoring LCP) after hydration. With more than one
-  // pre-portal item they would overlap in the corner, but only one floating
-  // widget server-renders at a time (the banner suppresses the job-alert
-  // prompt; the messaging dock is authed/client-only).
-  return container ? (
+  // Before the item commits on the client (SSR + initial hydration pass, even
+  // when a lazy child resolves after the provider already mounted `container`),
+  // pin the item to the same fixed corner region the portal will use so the
+  // hydrated DOM matches SSR without a React 19 recoverable mismatch and first
+  // paint stays at the final position.
+  return mounted && container ? (
     createPortal(item, container)
   ) : (
     <div data-slot="floating-stack-ssr" className={STACK_REGION_CLASS}>

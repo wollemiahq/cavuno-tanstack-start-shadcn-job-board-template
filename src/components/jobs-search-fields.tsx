@@ -2,6 +2,9 @@
 
 import type { Ref, RefObject } from 'react';
 
+import { useKeywordSuggestions } from '../routes/-use-keyword-suggestions';
+import { useLocationSuggestions } from '../routes/-use-location-suggestions';
+
 import {
   KeywordCombobox,
   type KeywordSuggestionState,
@@ -17,8 +20,10 @@ import type {
 } from '@/lib/header-search';
 
 export interface JobsSearchFieldsProps {
-  keywordSuggestions: KeywordSuggestionState;
-  locationSuggestions: LocationSearchState;
+  keywordSuggestions?: KeywordSuggestionState;
+  locationSuggestions?: LocationSearchState;
+  language?: string;
+  placeSuggestions?: boolean;
   /** Lets the host form settle typed-but-unpicked location text on submit. */
   locationRef?: Ref<LocationComboboxHandle>;
   value: string;
@@ -36,6 +41,8 @@ export interface JobsSearchFieldsProps {
 export function JobsSearchFields({
   keywordSuggestions,
   locationSuggestions,
+  language,
+  placeSuggestions,
   locationRef,
   value,
   location,
@@ -46,10 +53,23 @@ export function JobsSearchFields({
   onLocationChange,
   onTermChange,
 }: JobsSearchFieldsProps) {
+  const internalKeywordSuggestions = useKeywordSuggestions(
+    keywordSuggestions === undefined,
+  );
+  const internalLocationSuggestions = useLocationSuggestions(
+    language ?? 'en',
+    'jobs',
+    { placeSuggestions },
+  );
+  const resolvedKeywordSuggestions =
+    keywordSuggestions ?? internalKeywordSuggestions;
+  const resolvedLocationSuggestions =
+    locationSuggestions ?? internalLocationSuggestions;
+
   return (
     <>
       <KeywordCombobox
-        {...keywordSuggestions}
+        {...resolvedKeywordSuggestions}
         value={value}
         placeholder={placeholder}
         popupSpanRef={popupSpanRef}
@@ -64,7 +84,7 @@ export function JobsSearchFields({
         onClear={() => onTermChange(null)}
       />
       <LocationCombobox
-        {...locationSuggestions}
+        {...resolvedLocationSuggestions}
         ref={locationRef}
         value={location?.slug}
         valueLabel={location?.name}

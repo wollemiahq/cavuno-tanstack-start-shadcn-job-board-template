@@ -37,15 +37,40 @@ export function scheduleAfterLoad(
     scheduleIdle(true);
   };
 
-  if (document.readyState === 'complete') {
-    scheduleIdle(false);
+  const start = () => {
+    if (cancelled) return;
+    if (document.readyState === 'complete') {
+      scheduleIdle(false);
+    } else {
+      window.addEventListener('load', onLoad, { once: true });
+      timerId = window.setTimeout(run, timeoutMs);
+    }
+  };
+
+  // Chrome Speculation Rules / Google SERP prerendering executes scripts in a
+  // hidden prerendered document before the visitor actually navigates. Wait
+  // until activation so analytics and ad loaders never double-count prerenders.
+  // SAFETY: `document.prerendering` is part of the HTML Speculation Rules spec
+  // (absent from TS's default lib.dom) and guarded by `'prerendering' in document`.
+  const isPrerendering =
+    'prerendering' in document &&
+    (document as Document & { prerendering?: boolean }).prerendering === true;
+  const onPrerenderingChange = () => {
+    document.removeEventListener('prerenderingchange', onPrerenderingChange);
+    start();
+  };
+
+  if (isPrerendering) {
+    document.addEventListener('prerenderingchange', onPrerenderingChange, {
+      once: true,
+    });
   } else {
-    window.addEventListener('load', onLoad, { once: true });
-    timerId = window.setTimeout(run, timeoutMs);
+    start();
   }
 
   return () => {
     cancelled = true;
+    document.removeEventListener('prerenderingchange', onPrerenderingChange);
     window.removeEventListener('load', onLoad);
     if (idleId !== undefined && window.cancelIdleCallback instanceof Function) {
       window.cancelIdleCallback(idleId);

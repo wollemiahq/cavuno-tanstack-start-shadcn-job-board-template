@@ -41,7 +41,7 @@ const MANIFEST_EXPORT = 'export const tsrStartManifest = () =>';
  * @param {M} manifest
  * @returns {M}
  */
-export function loadShellEntryAfterStyles(manifest) {
+export function loadShellEntryAfterStyles(manifest, fontHrefs = []) {
   const rootRoute = manifest.routes.__root__;
   const scripts = rootRoute?.scripts ?? [];
   /** @type {string[]} */
@@ -77,6 +77,11 @@ export function loadShellEntryAfterStyles(manifest) {
     /** @type {{ __cavunoEarlyHintCss?: readonly string[] }} */ (
       globalThis
     ).__cavunoEarlyHintCss = cssHrefs;
+  }
+  if (Array.isArray(fontHrefs) && fontHrefs.length > 0) {
+    /** @type {{ __cavunoEarlyHintFonts?: readonly string[] }} */ (
+      globalThis
+    ).__cavunoEarlyHintFonts = fontHrefs;
   }
 
   /** @type {Record<string, typeof rootRoute>} */
@@ -130,7 +135,7 @@ export function loadShellEntryAfterStyles(manifest) {
  * @param {string} code
  * @returns {string}
  */
-export function wrapStartManifestModule(code) {
+export function wrapStartManifestModule(code, fontHrefs = []) {
   if (!code.includes(MANIFEST_EXPORT)) {
     throw new Error(
       `shell-entry-after-styles: the start manifest module no longer starts with "${MANIFEST_EXPORT}". Update scripts/shell-entry-after-styles-plugin.mjs for this TanStack Start version.`,
@@ -139,20 +144,38 @@ export function wrapStartManifestModule(code) {
   return [
     code.replace(MANIFEST_EXPORT, 'const baseStartManifest = () =>'),
     `const loadShellEntryAfterStyles = ${loadShellEntryAfterStyles.toString()};`,
-    'export const tsrStartManifest = () => loadShellEntryAfterStyles(baseStartManifest());',
+    `const earlyHintFonts = ${JSON.stringify(fontHrefs)};`,
+    'export const tsrStartManifest = () => loadShellEntryAfterStyles(baseStartManifest(), earlyHintFonts);',
   ].join('\n');
 }
 
+const PRIMARY_FONT_ASSET_RE =
+  /^assets\/geist-latin-wght-normal-[A-Za-z0-9._-]+\.woff2$/;
+
 /** @returns {import('vite').Plugin} */
 export function shellEntryAfterStylesPlugin() {
+  /** @type {string[]} */
+  let fontHrefs = [];
   return {
     name: 'cavuno:shell-entry-after-styles',
     apply: 'build',
+    generateBundle(_options, bundle) {
+      if (this.environment?.name !== 'client') return;
+      const found = [];
+      for (const fileName of Object.keys(bundle)) {
+        if (PRIMARY_FONT_ASSET_RE.test(fileName)) {
+          found.push(`/${fileName}`);
+        }
+      }
+      if (found.length > 0) {
+        fontHrefs = found.sort();
+      }
+    },
     transform: {
       filter: { id: /^\0tanstack-start-manifest:v$/ },
       handler(code, id) {
         if (id !== MANIFEST_MODULE_ID) return;
-        return { code: wrapStartManifestModule(code), map: null };
+        return { code: wrapStartManifestModule(code, fontHrefs), map: null };
       },
     },
   };

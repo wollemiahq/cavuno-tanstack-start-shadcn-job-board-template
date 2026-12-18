@@ -4,7 +4,7 @@
  * (workers-og/Satori). The hash ties this module to its source; doctor
  * compares it against theme.css and the platform snapshot.
  */
-export const tokensHash = 'b73e54e8c9fc55dd7214c457618968859786cdc99320753d9768e187e70e70c7'
+export const tokensHash = '055276621c546f9f3c709d31b1868069463b0f5f953bd901205437ca25641ea8'
 
 export interface ThemeMeta {
   mode: string | null

@@ -81,6 +81,8 @@ export function SaveJobButton({
       <Link
         to="/auth/sign-up"
         search={candidateAuthSearch(returnTo)}
+        preload={false}
+        rel="nofollow"
         data-presentation={presentation}
         className={cn(
           buttonVariants({
@@ -100,6 +102,8 @@ export function SaveJobButton({
       <Link
         to="/auth/verify-email-required"
         search={candidateAuthSearch(returnTo)}
+        preload={false}
+        rel="nofollow"
         data-presentation={presentation}
         className={cn(
           buttonVariants({

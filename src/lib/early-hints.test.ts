@@ -3,16 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { withEarlyHintsLinkHeader } from './early-hints';
 
 describe('withEarlyHintsLinkHeader', () => {
-  it('adds Link rel=preload as=style on 200 HTML responses', () => {
+  it('adds Link rel=preload as=style and as=font on 200 HTML responses', () => {
     const response = withEarlyHintsLinkHeader(
       new Response('<!doctype html><html></html>', {
         status: 200,
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
       }),
       ['/assets/index-abc123.css'],
+      ['/assets/geist-latin-wght-normal-xyz789.woff2'],
     );
     expect(response.headers.get('Link')).toBe(
-      '</assets/index-abc123.css>; rel=preload; as=style',
+      '</assets/index-abc123.css>; rel=preload; as=style, </assets/geist-latin-wght-normal-xyz789.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin',
     );
   });
 

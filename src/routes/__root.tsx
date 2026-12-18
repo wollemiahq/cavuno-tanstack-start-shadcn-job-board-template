@@ -41,11 +41,7 @@ import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { getRootShellData } from '../server/root-shell';
 import { themeMeta, themeTokens } from '../theme/resolved';
-import { useBlogSuggestions } from './-use-blog-suggestions';
-import { useCompanyMarketSuggestions } from './-use-company-market-suggestions';
 import '../styles.css';
-import { useKeywordSuggestions } from './-use-keyword-suggestions';
-import { useLocationSuggestions } from './-use-location-suggestions';
 
 import { AlternateLinks } from '@/components/alternate-links';
 import { AnalyticsScripts } from '@/components/analytics-scripts';
@@ -109,6 +105,7 @@ import {
   type ShellBreadcrumbLabels,
   type ShellBreadcrumbPrivateLabels,
 } from '@/lib/shell-breadcrumb';
+import { buildSpeculationRulesJson } from '@/lib/speculation-rules';
 import { staleChunkReloadScript } from '@/lib/stale-chunk-reload';
 import { talentSearchFromHeader } from '@/lib/talent-search';
 import { publishTalentSearchEdit } from '@/lib/talent-search-edits';
@@ -229,10 +226,11 @@ export const Route = createRootRoute({
   // RootSessionProvider after paint — see getRootSessionShellData.
   // Consent is resolved client-side; this loader stays viewer-anonymous.
   loader: () => getRootShellData(),
-  // Match the 30s server-side board-context isolate memo so soft navigations
-  // do not fire a redundant root /_serverFn on every click while keeping
-  // feature-flag propagation bounded to 30s.
+  // Root chrome does not change across ordinary soft navigations; `shouldReload:
+  // false` prevents refetching getRootShellData after 30s of reading while
+  // explicit `router.invalidate()` calls still reload it (`load-client.js`).
   staleTime: 30_000,
+  shouldReload: false,
   head: ({ loaderData }) => {
     const board = loaderData?.board;
     const seo = loaderData?.seo;
@@ -526,21 +524,6 @@ function RootChrome({
       : 'jobs',
     routeSearchScope,
   );
-  // On /talent the location field filters candidates, so it suggests the
-  // places candidates live in rather than places with jobs. The jobs field
-  // also suggests any town or city where the board turns that on.
-  const locationSuggestions = useLocationSuggestions(
-    board.language,
-    headerSearch.scope === 'talent' ? 'talent' : 'jobs',
-    { placeSuggestions: board.features.placeSuggestions },
-  );
-  const keywordSuggestions = useKeywordSuggestions(
-    headerSearch.scope === 'jobs',
-  );
-  const companyMarketSuggestions = useCompanyMarketSuggestions(
-    headerSearch.scope === 'companies',
-  );
-  const blogSuggestions = useBlogSuggestions(headerSearch.scope === 'blog');
   // Breadcrumb nav aria-label only — do not import the full jobDetail copy
   // family (21 messages × locales) into the unsplittable root for one string.
   // Operator overrides ride the same jobCardLabels.breadcrumbAriaLabel key
@@ -692,10 +675,8 @@ function RootChrome({
       search={{
         ...headerSearch,
         onSubmit: submitHeaderSearch,
-        keywordSuggestions,
-        blogSuggestions,
-        companyMarketSuggestions,
-        locationSuggestions,
+        language: board.language,
+        placeSuggestions: board.features.placeSuggestions,
       }}
     />
   );
@@ -958,6 +939,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <ClientErrorReportingBoot />
           {children}
           <DeferredToaster />
+          {/* Speculative document prefetch on hover for public routes (speeds up
+            pre-hydration clicks and hard landings; excludes auth/private/API
+            in both canonical and localized URL words). */}
+          <script
+            type="speculationrules"
+            dangerouslySetInnerHTML={{
+              __html: buildSpeculationRulesJson(locale),
+            }}
+          />
           <Scripts />
         </body>
       </html>

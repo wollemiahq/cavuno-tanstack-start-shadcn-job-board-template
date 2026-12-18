@@ -199,10 +199,12 @@ export interface HeaderSearchFields {
 export interface HeaderSearchProps {
   search: HeaderSearchState & {
     onSubmit: (submission: HeaderSearchSubmission) => void;
-    keywordSuggestions: KeywordSuggestionState;
-    blogSuggestions: KeywordSuggestionState;
-    companyMarketSuggestions: CompanyMarketSuggestionState;
-    locationSuggestions: LocationSearchState;
+    language?: string;
+    placeSuggestions?: boolean;
+    keywordSuggestions?: KeywordSuggestionState;
+    blogSuggestions?: KeywordSuggestionState;
+    companyMarketSuggestions?: CompanyMarketSuggestionState;
+    locationSuggestions?: LocationSearchState;
   };
   fields: HeaderSearchFields;
   jobsPlaceholder: string;
@@ -272,13 +274,7 @@ export default function Header({
    * stays after it. Phones keep the usual actions.
    */
   routeActionsFilled?: boolean;
-  search: HeaderSearchState & {
-    onSubmit: (submission: HeaderSearchSubmission) => void;
-    keywordSuggestions: KeywordSuggestionState;
-    blogSuggestions: KeywordSuggestionState;
-    companyMarketSuggestions: CompanyMarketSuggestionState;
-    locationSuggestions: LocationSearchState;
-  };
+  search: HeaderSearchProps['search'];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -572,6 +568,8 @@ export default function Header({
           <Link
             to="/auth/sign-in"
             search={{ returnTo: '/account' }}
+            preload={false}
+            rel="nofollow"
             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
           >
             {signInLabel}
@@ -579,7 +577,11 @@ export default function Header({
         ) : null}
         {postJob}
         {signUpHref ? (
-          <Link to={signUpHref} className={buttonVariants({ size: 'sm' })}>
+          <Link
+            to={signUpHref}
+            preload={false}
+            className={buttonVariants({ size: 'sm' })}
+          >
             {signUpLabel}
           </Link>
         ) : null}
