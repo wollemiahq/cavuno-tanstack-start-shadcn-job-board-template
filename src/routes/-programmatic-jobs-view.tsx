@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 
@@ -6,7 +6,7 @@ import { JobAlertFloatingPrompt } from '../components/job-alert-floating-prompt'
 import { jobAlertDefaultsFromSearch } from '../lib/job-alert-defaults';
 import { pageSearchValue } from '../lib/pagination';
 import { getLocale } from '../paraglide/runtime';
-import { useSelectedJob } from './-use-selected-job';
+import { prefetchSelectedJob, useSelectedJob } from './-use-selected-job';
 
 import { toJobCardVM } from '@/board/job-view-model';
 import { JobSearchPage } from '@/components/board/job-search-page';
@@ -135,6 +135,18 @@ export function ProgrammaticJobsView({
     () => (user ? { emailVerified: user.emailVerified } : null),
     [user],
   );
+  const onResultPrefetch = useCallback(
+    (jobSlug: string) => {
+      const card = jobs.find((job) => job.slug === jobSlug);
+      prefetchSelectedJob({
+        jobSlug,
+        companySlug: card?.company?.slug ?? null,
+        includeApplicationState: Boolean(user?.emailVerified),
+        viewerId: user?.id ?? null,
+      });
+    },
+    [jobs, user?.emailVerified, user?.id],
+  );
   const arrangement = isWorkArrangementSlug(location?.slug)
     ? location.slug
     : undefined;
@@ -206,6 +218,7 @@ export function ProgrammaticJobsView({
             resetScroll: false,
           })
         }
+        onResultPrefetch={onResultPrefetch}
         detail={
           shouldLoadDetail ? (
             <Suspense fallback={null}>

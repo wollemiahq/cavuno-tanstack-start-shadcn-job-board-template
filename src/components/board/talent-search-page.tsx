@@ -114,6 +114,7 @@ export function TalentSearchPage({
   selectedTalent,
   onSelectedTalentReplace,
   onSelectedTalentPush,
+  onResultPrefetch,
   detail,
   startAd,
   endAd,
@@ -145,6 +146,8 @@ export function TalentSearchPage({
   selectedTalent?: string;
   onSelectedTalentReplace: (handle: string) => void;
   onSelectedTalentPush: (handle: string) => void;
+  /** Warm the split-pane talent detail on desktop hover/focus. */
+  onResultPrefetch?: (handle: string) => void;
   detail: React.ReactNode;
   startAd?: AdPlacement;
   endAd?: AdPlacement;
@@ -777,7 +780,10 @@ export function TalentSearchPage({
                 >
                   {resultsBar}
 
-                  <InPlaceListingSelect onSelect={selection.onResultActivate}>
+                  <InPlaceListingSelect
+                    onSelect={selection.onResultActivate}
+                    onPrefetch={onResultPrefetch}
+                  >
                     <ListingAdResults ads={ads}>
                       {candidateVms.map((vm) => {
                         const selectionKey = talentCardSelectionKey(vm);

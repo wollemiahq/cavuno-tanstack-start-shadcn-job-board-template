@@ -17,7 +17,7 @@ import { getLocale } from '../paraglide/runtime';
 import { saveJob } from '../server/account';
 import { createMatchesLoader, type MatchesData } from './-matches-loader';
 import { SelectedJobDetail } from './-selected-job-detail';
-import { useSelectedJob } from './-use-selected-job';
+import { prefetchSelectedJob, useSelectedJob } from './-use-selected-job';
 
 import { toSavedJobCardVM } from '@/board/job-view-model';
 import { CandidatePaywallLock } from '@/components/board/candidate-paywall-lock';
@@ -253,7 +253,20 @@ function JobMatchesResults({
                     className="space-y-4 pe-4 pt-4 pb-4 md:ps-1"
                   >
                     {header}
-                    <InPlaceListingSelect onSelect={selection.onResultActivate}>
+                    <InPlaceListingSelect
+                      onSelect={selection.onResultActivate}
+                      onPrefetch={(jobSlug) => {
+                        const row = rows.find(
+                          ({ vm }) => vm.jobSlug === jobSlug,
+                        );
+                        prefetchSelectedJob({
+                          jobSlug,
+                          companySlug: row?.item.job.company?.slug ?? null,
+                          includeApplicationState: Boolean(user?.emailVerified),
+                          viewerId: user?.id ?? null,
+                        });
+                      }}
+                    >
                       <div className="space-y-3">
                         {emptyKind === 'empty' ? (
                           <JobMatchEmailInvitation
