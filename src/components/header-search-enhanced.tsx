@@ -10,11 +10,9 @@ import { m } from '../paraglide/messages';
 import type { HeaderSearchProps } from '@/components/Header';
 import { HeaderSearchBlogField } from '@/components/header-search-blog-field';
 import { HeaderSearchCompanyField } from '@/components/header-search-company-field';
+import { HeaderSearchTalentLocationField } from '@/components/header-search-talent-location-field';
 import { JobsSearchFields } from '@/components/jobs-search-fields';
-import {
-  LocationCombobox,
-  type LocationComboboxHandle,
-} from '@/components/location-combobox';
+import type { LocationComboboxHandle } from '@/components/location-combobox';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import {
@@ -63,13 +61,15 @@ const LazyHeaderSearchCompanyField = createIsomorphicFn()
     ),
   )();
 
-const LazyLocationCombobox = createIsomorphicFn()
-  .server(() => LocationCombobox)
+const LazyHeaderSearchTalentLocationField = createIsomorphicFn()
+  .server(() => HeaderSearchTalentLocationField)
   .client(() =>
     lazy(() =>
-      import('@/components/location-combobox').then(({ LocationCombobox }) => ({
-        default: LocationCombobox,
-      })),
+      import('@/components/header-search-talent-location-field').then(
+        ({ HeaderSearchTalentLocationField }) => ({
+          default: HeaderSearchTalentLocationField,
+        }),
+      ),
     ),
   )();
 
@@ -175,6 +175,8 @@ export function HeaderSearchEnhanced({
             <LazyJobsSearchFields
               keywordSuggestions={search.keywordSuggestions}
               locationSuggestions={search.locationSuggestions}
+              language={search.language}
+              placeSuggestions={search.placeSuggestions}
               locationRef={locationRef}
               value={value}
               location={location}
@@ -247,14 +249,13 @@ export function HeaderSearchEnhanced({
             {/* Talent pairs the keyword with a place; products and help search by keyword alone. */}
             {search.scope === 'talent' ? (
               <Suspense fallback={<HeaderSearchFieldsFallback fields={1} />}>
-                <LazyLocationCombobox
-                  {...search.locationSuggestions}
-                  ref={locationRef}
-                  value={location?.slug}
-                  valueLabel={location?.name}
-                  onSelect={setLocation}
-                  onClear={() => setLocation(null)}
-                  className="border-border bg-input/50 h-9 min-w-0 flex-1"
+                <LazyHeaderSearchTalentLocationField
+                  locationSuggestions={search.locationSuggestions}
+                  language={search.language}
+                  placeSuggestions={search.placeSuggestions}
+                  locationRef={locationRef}
+                  location={location}
+                  onLocationChange={setLocation}
                   popupSpanRef={barRef}
                 />
               </Suspense>

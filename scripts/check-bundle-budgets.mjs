@@ -496,9 +496,20 @@ const shellFiles = unique([
 ]);
 const shellSize = measure(shellFiles);
 
-const styleFiles = readdirSync(resolve(clientRoot, 'assets'))
-  .filter((name) => name.endsWith('.css'))
-  .map((name) => `/assets/${name}`);
+// Measure critical render-blocking stylesheets attached to `__root__`
+// (route-scoped CSS like `typeset.css` on `<Prose>` loads lazily only on
+// rich-text routes and must not be charged to every page's global CSS).
+const rootCssFiles = unique(
+  (rootRoute.css ?? [])
+    .map((item) => (typeof item === 'string' ? item : (item?.href ?? '')))
+    .filter((href) => href.startsWith('/assets/') && href.endsWith('.css')),
+);
+const styleFiles =
+  rootCssFiles.length > 0
+    ? rootCssFiles
+    : readdirSync(resolve(clientRoot, 'assets'))
+        .filter((name) => name.endsWith('.css'))
+        .map((name) => `/assets/${name}`);
 const styleSize = measure(styleFiles);
 
 const routeRows = Object.entries(routes)

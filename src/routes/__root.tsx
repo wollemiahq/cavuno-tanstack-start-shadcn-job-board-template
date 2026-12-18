@@ -41,11 +41,7 @@ import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { getRootShellData } from '../server/root-shell';
 import { themeMeta, themeTokens } from '../theme/resolved';
-import { useBlogSuggestions } from './-use-blog-suggestions';
-import { useCompanyMarketSuggestions } from './-use-company-market-suggestions';
 import '../styles.css';
-import { useKeywordSuggestions } from './-use-keyword-suggestions';
-import { useLocationSuggestions } from './-use-location-suggestions';
 
 import { AlternateLinks } from '@/components/alternate-links';
 import { AnalyticsScripts } from '@/components/analytics-scripts';
@@ -526,21 +522,6 @@ function RootChrome({
       : 'jobs',
     routeSearchScope,
   );
-  // On /talent the location field filters candidates, so it suggests the
-  // places candidates live in rather than places with jobs. The jobs field
-  // also suggests any town or city where the board turns that on.
-  const locationSuggestions = useLocationSuggestions(
-    board.language,
-    headerSearch.scope === 'talent' ? 'talent' : 'jobs',
-    { placeSuggestions: board.features.placeSuggestions },
-  );
-  const keywordSuggestions = useKeywordSuggestions(
-    headerSearch.scope === 'jobs',
-  );
-  const companyMarketSuggestions = useCompanyMarketSuggestions(
-    headerSearch.scope === 'companies',
-  );
-  const blogSuggestions = useBlogSuggestions(headerSearch.scope === 'blog');
   // Breadcrumb nav aria-label only — do not import the full jobDetail copy
   // family (21 messages × locales) into the unsplittable root for one string.
   // Operator overrides ride the same jobCardLabels.breadcrumbAriaLabel key
@@ -692,10 +673,8 @@ function RootChrome({
       search={{
         ...headerSearch,
         onSubmit: submitHeaderSearch,
-        keywordSuggestions,
-        blogSuggestions,
-        companyMarketSuggestions,
-        locationSuggestions,
+        language: board.language,
+        placeSuggestions: board.features.placeSuggestions,
       }}
     />
   );

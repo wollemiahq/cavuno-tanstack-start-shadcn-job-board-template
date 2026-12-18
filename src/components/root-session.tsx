@@ -20,9 +20,9 @@ import {
 } from '../lib/talent-access-empty';
 import {
   getRootSessionBootstrap,
-  getRootSessionEntitlements,
-  getRootSessionShellData,
   resolveRootHasAccessGrant,
+  type getRootSessionEntitlements,
+  type getRootSessionShellData,
 } from '../server/root-shell';
 
 import type { listCompanies } from '../server/employers';
@@ -103,8 +103,6 @@ function defaultShouldBootstrap(previewAvailable: boolean): boolean {
 
 const rootSessionDependencies: RootSessionDependencies = {
   getBootstrap: getRootSessionBootstrap,
-  getSessionShell: getRootSessionShellData,
-  getEntitlements: getRootSessionEntitlements,
   resolveHasAccessGrant: resolveRootHasAccessGrant,
   shouldBootstrap: defaultShouldBootstrap,
 };

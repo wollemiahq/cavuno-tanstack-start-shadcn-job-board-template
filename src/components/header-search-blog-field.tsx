@@ -1,5 +1,7 @@
 'use client';
 
+import { useBlogSuggestions } from '../routes/-use-blog-suggestions';
+
 import type { HeaderSearchProps } from '@/components/Header';
 import { KeywordCombobox } from '@/components/keyword-combobox';
 import type { HeaderSearchTerm } from '@/lib/header-search';
@@ -19,9 +21,14 @@ export function HeaderSearchBlogField({
   onValueChange: (value: string) => void;
   onTermChange: (term: HeaderSearchTerm | null) => void;
 }) {
+  const internalSuggestions = useBlogSuggestions(
+    search.blogSuggestions === undefined,
+  );
+  const resolvedSuggestions = search.blogSuggestions ?? internalSuggestions;
+
   return (
     <KeywordCombobox
-      {...search.blogSuggestions}
+      {...resolvedSuggestions}
       value={value}
       placeholder={placeholder}
       onValueChange={(nextValue) => {

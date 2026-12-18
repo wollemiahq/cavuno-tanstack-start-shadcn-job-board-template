@@ -1,5 +1,7 @@
 import type { ElementType, HTMLAttributes, ReactNode } from 'react';
 
+import '../typeset.css';
+
 import { withScrollableTables } from '@/lib/scrollable-tables';
 import { cn } from '@/lib/utils';
 

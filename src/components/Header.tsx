@@ -199,10 +199,12 @@ export interface HeaderSearchFields {
 export interface HeaderSearchProps {
   search: HeaderSearchState & {
     onSubmit: (submission: HeaderSearchSubmission) => void;
-    keywordSuggestions: KeywordSuggestionState;
-    blogSuggestions: KeywordSuggestionState;
-    companyMarketSuggestions: CompanyMarketSuggestionState;
-    locationSuggestions: LocationSearchState;
+    language?: string;
+    placeSuggestions?: boolean;
+    keywordSuggestions?: KeywordSuggestionState;
+    blogSuggestions?: KeywordSuggestionState;
+    companyMarketSuggestions?: CompanyMarketSuggestionState;
+    locationSuggestions?: LocationSearchState;
   };
   fields: HeaderSearchFields;
   jobsPlaceholder: string;
@@ -272,13 +274,7 @@ export default function Header({
    * stays after it. Phones keep the usual actions.
    */
   routeActionsFilled?: boolean;
-  search: HeaderSearchState & {
-    onSubmit: (submission: HeaderSearchSubmission) => void;
-    keywordSuggestions: KeywordSuggestionState;
-    blogSuggestions: KeywordSuggestionState;
-    companyMarketSuggestions: CompanyMarketSuggestionState;
-    locationSuggestions: LocationSearchState;
-  };
+  search: HeaderSearchProps['search'];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
