@@ -141,7 +141,13 @@ const BUDGETS = {
   // main's ~676,500 raw. Accepted by the operator on 2026-12-08; rebaselined
   // with ~4 KiB headroom. The route budgets raised on that date below are the
   // same feature's cost, measured plus ~4 KiB.
-  shell: { raw: 685_000, gzip: 213_000 },
+  // Vite+ 1.11.0 (bundler core 8.4.4000), which drops the oxlint override:
+  // no code changed, but the bundler splits Base UI's popup internals into
+  // two chunks and the job view model into two, which gzip compresses
+  // separately. Measured 685,118 B raw against main's 684,447 (+671). Accepted
+  // by the operator on 2026-12-18; this budget and the four routes marked
+  // below are raised by exactly the measured growth, keeping main's headroom.
+  shell: { raw: 685_671, gzip: 213_000 },
   // UI kit components that nothing imports are left out of Tailwind's scan
   // at build time (scripts/tailwind-unused-kit-plugin.mjs): measured
   // 180.8 KiB raw / 28.0 KiB gzip against 242.9 / 36.4 before (2026-10-15).
@@ -294,17 +300,21 @@ const BUDGETS = {
     // Confidential counterparty label masking (+0.2 KiB gzip): measured 85.6 KiB gzip.
     '/messages': { raw: 244_000, gzip: 90_000 },
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    '/me/alerts': { raw: 194_000, gzip: 76_000 },
+    // Vite+ 1.11.0 chunk split (see shell): +1,188 B gzip.
+    '/me/alerts': { raw: 194_000, gzip: 77_188 },
     // Recruitment agency organization-type selector + agency badges: measured 184.1 KiB raw.
     '/employers/dashboard': { raw: 196_000, gzip: 75_000 },
     // Custom field display (see /talent/): +9,893 / +4,131; shell→route
     // reassignment after public-route loader splitting.
-    '/matches': { raw: 191_000, gzip: 77_500 },
+    // Vite+ 1.11.0 chunk split (see shell): +1,117 B gzip.
+    '/matches': { raw: 191_000, gzip: 78_617 },
     // Custom field display on the company detail pane (see /talent/):
     // measured +11,741 B raw / +5,383 B gzip on both; shell→route reassignment
     // (total first-load JS on /companies/ fell -2.2 KiB gzip).
-    '/companies/markets/$market': { raw: 160_000, gzip: 63_500 },
-    '/companies/': { raw: 159_000, gzip: 63_000 },
+    // Vite+ 1.11.0 chunk split (see shell): +1,109 B gzip.
+    '/companies/markets/$market': { raw: 160_000, gzip: 64_609 },
+    // Vite+ 1.11.0 chunk split (see shell): +1,112 B gzip.
+    '/companies/': { raw: 159_000, gzip: 64_112 },
     // Digital products (2026-10-26). The store listing reuses the companies
     // list-and-detail split (search, Select filters, cursor pagination), so it
     // is budgeted like /companies/: measured 137.5 KiB raw / 52.8 KiB gzip.
