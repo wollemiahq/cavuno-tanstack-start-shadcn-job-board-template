@@ -2,8 +2,9 @@
 
 import { lazy, Suspense } from 'react';
 
+import { RichTextEditorFallback } from './rich-text-editor-fallback';
+
 import type { RichTextEditorProps } from './rich-text-editor';
-import { Skeleton } from '@/components/ui/skeleton';
 
 const LazyEditor = lazy(() =>
   import('./rich-text-editor').then(({ RichTextEditor }) => ({
@@ -18,7 +19,7 @@ const LazyEditor = lazy(() =>
  */
 export function LazyRichTextEditor(props: RichTextEditorProps) {
   return (
-    <Suspense fallback={<Skeleton className="min-h-40 w-full rounded-md" />}>
+    <Suspense fallback={<RichTextEditorFallback />}>
       <LazyEditor {...props} />
     </Suspense>
   );
