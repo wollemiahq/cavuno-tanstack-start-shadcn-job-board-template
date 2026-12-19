@@ -41,35 +41,49 @@ function htmlDir(html) {
 }
 
 let failed = false;
-for (const { locale, dir } of PSEUDO_LOCALES) {
-  const messages = JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8'));
-  for (const path of PATHS) {
-    const route = `/${locale}${path}`;
-    const res = await fetch(new URL(route, base).href);
-    if (!res.ok) {
-      console.error(`FAIL ${route} — HTTP ${res.status}`);
-      failed = true;
-      continue;
-    }
-    const html = await res.text();
-    const brackets = (html.match(/⟦/g) ?? []).length;
-    const missing = CHROME_KEYS.filter((key) => !html.includes(messages[key]));
-    // Pseudo-locales must never be indexable.
-    const noindex = /<meta[^>]+name="robots"[^>]+noindex/.test(html);
-    const served = htmlDir(html);
-    const dirOk = served === dir;
-    if (missing.length > 0 || brackets < MIN_BRACKETS || !noindex || !dirOk) {
-      failed = true;
-      console.error(
-        `FAIL ${route} — ⟦runs⟧=${brackets}${
-          missing.length ? `, missing pseudo for: ${missing.join(', ')}` : ''
-        }${noindex ? '' : ', missing robots-noindex meta'}${
-          dirOk ? '' : `, dir=${served ?? 'MISSING'} (want ${dir})`
-        }`,
+const pseudoResults = await Promise.all(
+  PSEUDO_LOCALES.flatMap(({ locale, dir }) => {
+    const messages = JSON.parse(
+      readFileSync(`messages/${locale}.json`, 'utf8'),
+    );
+    return PATHS.map(async (path) => {
+      const route = `/${locale}${path}`;
+      const res = await fetch(new URL(route, base).href);
+      if (!res.ok) {
+        return { ok: false, message: `FAIL ${route} — HTTP ${res.status}` };
+      }
+      const html = await res.text();
+      const brackets = (html.match(/⟦/g) ?? []).length;
+      const missing = CHROME_KEYS.filter(
+        (key) => !html.includes(messages[key]),
       );
-    } else {
-      console.log(`ok   ${route} — ⟦runs⟧=${brackets}, noindex, dir="${dir}"`);
-    }
+      // Pseudo-locales must never be indexable.
+      const noindex = /<meta[^>]+name="robots"[^>]+noindex/.test(html);
+      const served = htmlDir(html);
+      const dirOk = served === dir;
+      if (missing.length > 0 || brackets < MIN_BRACKETS || !noindex || !dirOk) {
+        return {
+          ok: false,
+          message: `FAIL ${route} — ⟦runs⟧=${brackets}${
+            missing.length ? `, missing pseudo for: ${missing.join(', ')}` : ''
+          }${noindex ? '' : ', missing robots-noindex meta'}${
+            dirOk ? '' : `, dir=${served ?? 'MISSING'} (want ${dir})`
+          }`,
+        };
+      }
+      return {
+        ok: true,
+        message: `ok   ${route} — ⟦runs⟧=${brackets}, noindex, dir="${dir}"`,
+      };
+    });
+  }),
+);
+for (const result of pseudoResults) {
+  if (result.ok) {
+    console.log(result.message);
+  } else {
+    failed = true;
+    console.error(result.message);
   }
 }
 
@@ -94,9 +108,27 @@ const ltrRoutes = [
     .filter((locale) => locale !== (settings.baseLocale ?? 'en'))
     .map((locale) => `/${locale}/jobs`),
 ];
-for (const route of ltrRoutes) {
-  const html = await (await fetch(new URL(route, base).href)).text();
-  const served = htmlDir(html);
+const extra = compiledPublic.filter(
+  (locale) => locale !== (settings.baseLocale ?? 'en'),
+);
+
+const [ltrResults, sitemap, extraPages] = await Promise.all([
+  Promise.all(
+    ltrRoutes.map(async (route) => {
+      const html = await (await fetch(new URL(route, base).href)).text();
+      return { route, served: htmlDir(html) };
+    }),
+  ),
+  fetch(new URL('/sitemap.xml', base).href).then((res) => res.text()),
+  Promise.all(
+    extra.map(async (locale) => ({
+      locale,
+      page: await (await fetch(new URL(`/${locale}/jobs`, base).href)).text(),
+    })),
+  ),
+]);
+
+for (const { route, served } of ltrResults) {
   if (served !== 'ltr') {
     failed = true;
     console.error(`FAIL ${route} — dir=${served ?? 'MISSING'} (want ltr)`);
@@ -109,18 +141,9 @@ for (const route of ltrRoutes) {
 // locales (when present) are first-class variants: self-canonical,
 // indexable, hreflang. Default English-only skips those prefix checks.
 {
-  const extra = compiledPublic.filter(
-    (locale) => locale !== (settings.baseLocale ?? 'en'),
-  );
-  const sitemap = await (
-    await fetch(new URL('/sitemap.xml', base).href)
-  ).text();
   const sitemapClean = !/\/(en-XA|ar-XB)\//.test(sitemap);
   let extrasOk = true;
-  for (const locale of extra) {
-    const page = await (
-      await fetch(new URL(`/${locale}/jobs`, base).href)
-    ).text();
+  for (const { locale, page } of extraPages) {
     const canonical = page.match(
       /<link[^>]+rel="canonical"[^>]+href="([^"]+)"/,
     );

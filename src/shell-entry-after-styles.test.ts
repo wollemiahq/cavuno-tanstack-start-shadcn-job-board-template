@@ -101,9 +101,12 @@ describe('wrapStartManifestModule', () => {
       tsrStartManifest: () => ReturnType<typeof builtManifest>;
     } = await import(`data:text/javascript,${encodeURIComponent(wrapped)}`);
 
-    expect(module.tsrStartManifest().routes.__root__.scripts).toEqual([
+    const first = module.tsrStartManifest();
+    expect(first.routes.__root__.scripts).toEqual([
       { children: 'import("/assets/index-abc.js")' },
     ]);
+    // Subsequent calls reuse the memoized manifest instead of re-transforming every route.
+    expect(module.tsrStartManifest()).toBe(first);
   });
 
   it('fails the build when the module shape changes', () => {
