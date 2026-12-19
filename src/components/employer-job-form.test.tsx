@@ -2340,7 +2340,7 @@ describe('EmployerJobForm — operator form layout', () => {
   it('renders the fields in layout order and leaves hidden ones out', async () => {
     await renderCreate();
 
-    const description = screen.getByRole('toolbar', {
+    const description = await screen.findByRole('toolbar', {
       name: m.postJob_descriptionLabel(),
     });
     const title = screen.getByLabelText(m.postJob_jobTitleLabel());

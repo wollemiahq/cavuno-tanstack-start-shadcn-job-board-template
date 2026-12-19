@@ -1272,7 +1272,7 @@ describe('employer company workspace', () => {
     });
 
     expect(
-      screen.getByText(m.employerProfileViews_statLabel()),
+      await screen.findByText(m.employerProfileViews_statLabel()),
     ).toBeInTheDocument();
     // Formatted with the board locale's own thousands separator.
     expect(
@@ -1290,7 +1290,7 @@ describe('employer company workspace', () => {
     });
 
     expect(
-      screen.getByText(m.employerProfileViews_emptyText()),
+      await screen.findByText(m.employerProfileViews_emptyText()),
     ).toBeInTheDocument();
   });
 
@@ -2158,7 +2158,7 @@ describe('Company profile — operator form layout', () => {
       ],
     });
 
-    const about = screen.getByRole('toolbar', {
+    const about = await screen.findByRole('toolbar', {
       name: m.employerProfile_aboutHeading(),
     });
     const name = screen.getByRole('textbox', {
