@@ -79,10 +79,14 @@ afterEach(cleanup);
 describe('messaging runtime failures', () => {
   it('loads forward history before marking the conversation read', async () => {
     let resolvePage!: (
-      value: Awaited<ReturnType<MessagesRuntimeDependencies['getThread']>>,
+      value: Awaited<
+        ReturnType<MessagesRuntimeDependencies['getThreadMessages']>
+      >,
     ) => void;
     const getThread = vi.fn<MessagesRuntimeDependencies['getThread']>();
-    getThread.mockImplementation(
+    const getThreadMessages =
+      vi.fn<MessagesRuntimeDependencies['getThreadMessages']>();
+    getThreadMessages.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolvePage = resolve;
@@ -104,25 +108,22 @@ describe('messaging runtime failures', () => {
         }}
         initialBlockStatus={{ object: 'block_status', blocked: false }}
         onExit={vi.fn()}
-        dependencies={{ ...dependencies, getThread }}
+        dependencies={{ ...dependencies, getThread, getThreadMessages }}
       />,
     );
     await waitFor(() =>
-      expect(getThread).toHaveBeenCalledWith({
+      expect(getThreadMessages).toHaveBeenCalledWith({
         data: { id: detail.id, cursor: 'page-two' },
       }),
     );
+    expect(getThread).not.toHaveBeenCalled();
     expect(markRead).not.toHaveBeenCalled();
     resolvePage({
-      conversation: detail,
-      messages: {
-        object: 'list',
-        url: '/messages',
-        data: [],
-        hasMore: false,
-        nextCursor: null,
-      },
-      blockStatus: { object: 'block_status', blocked: false },
+      object: 'list',
+      url: '/messages',
+      data: [],
+      hasMore: false,
+      nextCursor: null,
     });
     await waitFor(() =>
       expect(markRead).toHaveBeenCalledWith({ data: { id: detail.id } }),
@@ -155,11 +156,16 @@ describe('messaging runtime failures', () => {
       };
     };
     const getThread = vi.fn<MessagesRuntimeDependencies['getThread']>();
-    getThread.mockImplementation(async ({ data }) => ({
+    getThread.mockImplementation(async () => ({
       conversation: detail,
-      messages: pageOfHistory(data.cursor),
+      messages: pageOfHistory(),
       blockStatus: { object: 'block_status', blocked: false },
     }));
+    const getThreadMessages =
+      vi.fn<MessagesRuntimeDependencies['getThreadMessages']>();
+    getThreadMessages.mockImplementation(async ({ data }) =>
+      pageOfHistory(data.cursor),
+    );
     markRead.mockResolvedValue({
       object: 'read_receipt',
       markedAt: '2026-07-14T05:00:00.000Z',
@@ -170,7 +176,7 @@ describe('messaging runtime failures', () => {
         initialMessages={pageOfHistory()}
         initialBlockStatus={{ object: 'block_status', blocked: false }}
         onExit={vi.fn()}
-        dependencies={{ ...dependencies, getThread }}
+        dependencies={{ ...dependencies, getThread, getThreadMessages }}
       />,
     );
     expect(await screen.findByText(history[200].body)).toBeVisible();

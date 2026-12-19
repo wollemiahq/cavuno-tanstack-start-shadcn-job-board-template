@@ -10,9 +10,9 @@ import {
   isReauthRetry,
 } from '../lib/employer-loader-auth';
 import { m } from '../paraglide/messages';
+import { getCompanyMembership } from '../server/employer-workspace';
 import {
   cancelAgencyClientRequest,
-  getCompanyWorkspace,
   listAgencyClients,
   requestAgencyClients,
   searchAgencyClients,
@@ -46,9 +46,9 @@ import type { UrlSearchInput } from '@/lib/pagination';
 import type { AgencyClientAccess } from '@cavuno/board';
 
 export type CompanyClientsLoaderDependencies = {
-  getCompanyWorkspace: (
-    ...args: Parameters<typeof getCompanyWorkspace>
-  ) => ReturnType<typeof getCompanyWorkspace>;
+  getCompanyMembership: (
+    ...args: Parameters<typeof getCompanyMembership>
+  ) => ReturnType<typeof getCompanyMembership>;
   listAgencyClients: (
     ...args: Parameters<typeof listAgencyClients>
   ) => ReturnType<typeof listAgencyClients>;
@@ -59,7 +59,7 @@ export type CompanyClientsLoaderDependencies = {
 };
 
 const companyClientsLoaderDependencies: CompanyClientsLoaderDependencies = {
-  getCompanyWorkspace,
+  getCompanyMembership,
   listAgencyClients,
   getSeoBase,
   handleEmployerLoaderError,
@@ -78,7 +78,9 @@ export function createCompanyClientsLoader(
     const loaderDependencies = dependencies ?? companyClientsLoaderDependencies;
     try {
       const [workspace, seo] = await Promise.all([
-        loaderDependencies.getCompanyWorkspace({ data: { slug: params.slug } }),
+        loaderDependencies.getCompanyMembership({
+          data: { slug: params.slug },
+        }),
         loaderDependencies.getSeoBase(),
       ]);
       const membership = workspace.membership;

@@ -31,10 +31,10 @@ import {
 } from '../lib/post-form';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
+import { getCompanyMembership } from '../server/employer-workspace';
 import {
   deleteCompany,
   getCompanyProfileFields,
-  getCompanyWorkspace,
   getEmployerCompany,
   getEmployerProfileStats,
   getEmployerProfileStatsTimeseries,
@@ -165,9 +165,9 @@ const LINKEDIN_COMPANY_DOMAIN = 'linkedin.com/company';
 const LINKEDIN_COMPANY_DOMAINS = [LINKEDIN_COMPANY_DOMAIN, 'linkedin.com'];
 
 export type CompanyProfileLoaderDependencies = {
-  getCompanyWorkspace: (
-    ...args: Parameters<typeof getCompanyWorkspace>
-  ) => ReturnType<typeof getCompanyWorkspace>;
+  getCompanyMembership: (
+    ...args: Parameters<typeof getCompanyMembership>
+  ) => ReturnType<typeof getCompanyMembership>;
   getCompany: (
     ...args: Parameters<typeof getCompany>
   ) => ReturnType<typeof getCompany>;
@@ -193,7 +193,7 @@ export type CompanyProfileLoaderDependencies = {
 };
 
 const companyProfileLoaderDependencies: CompanyProfileLoaderDependencies = {
-  getCompanyWorkspace,
+  getCompanyMembership,
   getCompany,
   getEmployerCompany,
   getCompanyProfileFields,
@@ -216,9 +216,25 @@ export function createCompanyProfileLoader(
   }) => {
     const loaderDependencies = dependencies ?? companyProfileLoaderDependencies;
     try {
+      // Reporting is non-critical: defer both profile-views reads so a slow or
+      // failing analytics backend never blocks the profile form's first paint.
+      // Start them BEFORE awaiting the main batch so they overlap it instead
+      // of waiting for a second serial wave (mirrors company-jobs loader).
+      const profileViews = Promise.all([
+        loaderDependencies
+          .getEmployerProfileStats({ data: { slug: params.slug } })
+          .then((result) => result.profileViews)
+          .catch(() => 0),
+        loaderDependencies
+          .getEmployerProfileStatsTimeseries({
+            data: { slug: params.slug },
+          })
+          .then((result) => result.data)
+          .catch((): EmployerProfileViewsPoint[] => []),
+      ]).then(([total, points]) => ({ total, points }));
       const [workspace, company, employerCompany, members, seo, profileFields] =
         await Promise.all([
-          loaderDependencies.getCompanyWorkspace({
+          loaderDependencies.getCompanyMembership({
             data: { slug: params.slug },
           }),
           loaderDependencies.getCompany({ data: { companySlug: params.slug } }),
@@ -235,24 +251,6 @@ export function createCompanyProfileLoader(
             .getCompanyProfileFields({ data: { slug: params.slug } })
             .catch(() => null),
         ]);
-      // Reporting is non-critical: defer both profile-views reads so a slow or
-      // failing analytics backend never blocks the profile form's first paint.
-      // They stream in together via a single <Await>-able promise (stable across
-      // re-renders); each read degrades to zeros (the stat shows its honest
-      // "No views yet" state) and is never fatal. The retrieve endpoint itself
-      // zero-fills on outage.
-      const profileViews = Promise.all([
-        loaderDependencies
-          .getEmployerProfileStats({ data: { slug: params.slug } })
-          .then((result) => result.profileViews)
-          .catch(() => 0),
-        loaderDependencies
-          .getEmployerProfileStatsTimeseries({
-            data: { slug: params.slug },
-          })
-          .then((result) => result.data)
-          .catch((): EmployerProfileViewsPoint[] => []),
-      ]).then(([total, points]) => ({ total, points }));
       return {
         workspace,
         company,

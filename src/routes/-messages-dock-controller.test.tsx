@@ -23,6 +23,8 @@ const blockUser = vi.fn<MessagesDockDependencies['blockUser']>();
 const editMessage = vi.fn<MessagesDockDependencies['editMessage']>();
 const getInbox = vi.fn<MessagesDockDependencies['getInbox']>();
 const getThread = vi.fn<MessagesDockDependencies['getThread']>();
+const getThreadMessages =
+  vi.fn<MessagesDockDependencies['getThreadMessages']>();
 const markRead = vi.fn<MessagesDockDependencies['markRead']>();
 const reportMessage = vi.fn<MessagesDockDependencies['reportMessage']>();
 const sendReply = vi.fn<MessagesDockDependencies['sendReply']>();
@@ -37,6 +39,7 @@ const dependencies: MessagesDockDependencies = {
   editMessage,
   getInbox,
   getThread,
+  getThreadMessages,
   markRead,
   reportMessage,
   sendReply,
