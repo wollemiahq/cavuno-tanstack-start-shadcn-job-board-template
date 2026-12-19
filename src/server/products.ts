@@ -21,6 +21,7 @@ import {
   type BoardAccessContext,
 } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { selfUrl } from '../lib/self-url';
@@ -35,16 +36,6 @@ import type {
   ProductReviewListEnvelope,
   ProductsListQuery,
 } from '@cavuno/board';
-
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
-
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: structured data is composed from literal schema.org objects and
-  // JSON round-tripped to erase readonly helper types before serialization.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
-}
 
 async function seoBase() {
   const [boardContext, origin] = await Promise.all([

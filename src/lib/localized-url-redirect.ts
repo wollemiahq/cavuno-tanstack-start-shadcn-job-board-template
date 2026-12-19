@@ -22,30 +22,36 @@ import type { LocaleRouting } from './localized-path';
 export function localizedRedirectLocation(
   request: Pick<Request, 'method' | 'url'>,
   routing?: LocaleRouting,
+  parsedUrl?: URL,
 ): string | null {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  const url = new URL(request.url);
+  const url = parsedUrl ?? new URL(request.url);
   // "//host/..." would read as another origin in a Location header.
   if (url.pathname.startsWith('//')) return null;
-  if (isMachinePath(url.pathname, routing)) return null;
+  // Locales without a URL word list (e.g. English-only boards) short-circuit
+  // inside `delocalizeSegments`/`localizeSegments` in O(1) without scanning
+  // route or machine templates.
   const localized = localizeSegments(
     delocalizeSegments(url.pathname, routing),
     routing,
   );
   if (localized === url.pathname || localized.startsWith('//')) return null;
+  if (isMachinePath(url.pathname, routing)) return null;
   return `${localized}${url.search}`;
 }
 
 export function localizedUrlRedirect(
   request: Request,
   routing?: LocaleRouting,
+  parsedUrl?: URL,
 ): Response | null {
-  const location = localizedRedirectLocation(request, routing);
+  const url = parsedUrl ?? new URL(request.url);
+  const location = localizedRedirectLocation(request, routing, url);
   if (location === null) return null;
   // Bounded: an uncached 308 is kept forever, so a later board-language
   // change would strand returning visitors on the old word. An email link's
   // `?token` is a credential, so its redirect is never stored, like /go's.
-  const hasToken = new URL(request.url).searchParams.has('token');
+  const hasToken = url.searchParams.has('token');
   return new Response(null, {
     status: 308,
     headers: {

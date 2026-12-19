@@ -1,3 +1,7 @@
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme',
+});
+
 /**
  * Two-letter initials for an Avatar fallback (mirrors the JobCard pattern):
  * the first letter of the first two words, uppercased. Returns `undefined`
@@ -6,16 +10,13 @@
 export function initialsOf(name: string): string | undefined {
   return (
     name
-      .split(/\s+/)
-      .filter(Boolean)
+      .trim()
+      .split(/\s+/, 2)
       .map(
         (word) =>
-          new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-            .segment(word)
-            [Symbol.iterator]()
-            .next().value?.segment ?? '',
+          GRAPHEME_SEGMENTER.segment(word)[Symbol.iterator]().next().value
+            ?.segment ?? '',
       )
-      .slice(0, 2)
       .join('')
       .toUpperCase() || undefined
   );

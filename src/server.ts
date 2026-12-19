@@ -47,7 +47,7 @@ import {
 import { captureAuthFlow } from './lib/auth-flow';
 import { matchClientErrorIngest } from './lib/client-error-ingest';
 import { CLIENT_ERROR_PATH } from './lib/client-error-report';
-import { withEarlyHintsLinkHeader } from './lib/early-hints';
+import { applyEarlyHintsLinkHeader } from './lib/early-hints';
 import { getServerEnv } from './lib/env';
 import { LOCALE_HEADER } from './lib/locale-middleware';
 import { isMachinePath, stripLocalePrefix } from './lib/localized-path';
@@ -55,11 +55,15 @@ import { localizedUrlRedirect } from './lib/localized-url-redirect';
 import { mcpAuthorizeRedirect } from './lib/mcp-authorize-query';
 import { mdUrlRedirect } from './lib/md-url-redirect';
 import {
+  applyPublicHtmlCacheHeaders,
+  isAnonymousPublicDocumentRequest,
   readPublicHtmlCache,
-  withPublicHtmlCacheHeaders,
   writePublicHtmlCache,
 } from './lib/public-html-cache';
-import { withBaselineSecurityHeaders } from './lib/security-headers';
+import {
+  applyBaselineSecurityHeaders,
+  withBaselineSecurityHeaders,
+} from './lib/security-headers';
 import { serveWithServerErrorLog } from './lib/server-error-log.server';
 import { requestedSample } from './lib/view-as-request.server';
 import { isLocale } from './paraglide/runtime';
@@ -70,11 +74,12 @@ import { paraglideMiddleware } from './paraglide/server';
  * VIEWER's locale. The header is client-controlled but only ever selects
  * among known locales (isLocale guard) — it picks a language, nothing
  * else. */
-function localeDetectionRequest(request: Request): Request {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith('/_serverFn')) return request;
+function localeDetectionRequest(request: Request, parsedUrl?: URL): Request {
+  const sourceUrl = parsedUrl ?? new URL(request.url);
+  if (!sourceUrl.pathname.startsWith('/_serverFn')) return request;
   const locale = request.headers.get(LOCALE_HEADER);
   if (!locale || !isLocale(locale)) return request;
+  const url = new URL(sourceUrl.href);
   url.pathname = `/${locale}${url.pathname}`;
   // Detection-only clone: never construct from the original request — that
   // can disturb a POST RPC's body stream, which the real handler still
@@ -95,11 +100,11 @@ const MACHINE_PATH_PAGE =
  * accepts HTML, so the page renders instead of a 406. Other machine paths
  * (server functions, the MCP server, feeds, sitemaps, robots.txt, OG
  * images) keep the request as sent. */
-function htmlPageRequest(request: Request): Request {
+function htmlPageRequest(request: Request, parsedUrl?: URL): Request {
   if (request.method !== 'GET' && request.method !== 'HEAD') return request;
   const accept = request.headers.get('Accept');
   if (!accept || ACCEPTS_HTML.test(accept)) return request;
-  const { pathname } = new URL(request.url);
+  const { pathname } = parsedUrl ?? new URL(request.url);
   if (
     isMachinePath(pathname) &&
     !MACHINE_PATH_PAGE.test(stripLocalePrefix(pathname))
@@ -121,9 +126,10 @@ async function serve(
   request: Request,
   executionContext?: ExecutionContext,
 ): Promise<Response> {
+  const url = new URL(request.url);
   // Never read/write the public HTML cache, consume email credentials or
   // let a sample document/RPC read, rotate or clear a real cookie.
-  if (requestedSample(request) && getServerEnv().viewAsBoard) {
+  if (requestedSample(request, url) && getServerEnv().viewAsBoard) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response(null, { status: 403 });
     }
@@ -131,18 +137,23 @@ async function serve(
     headers.delete('cookie');
     const clean = new Request(request, { headers });
     const result =
-      localizedUrlRedirect(clean) ??
-      (await paraglideMiddleware(localeDetectionRequest(clean), () =>
-        startHandler(htmlPageRequest(clean)),
+      localizedUrlRedirect(clean, undefined, url) ??
+      (await paraglideMiddleware(localeDetectionRequest(clean, url), () =>
+        startHandler(htmlPageRequest(clean, url)),
       ));
-    const response = new Response(result.body, result);
-    response.headers.delete('set-cookie');
-    response.headers.set('Cache-Control', 'private, no-store');
-    return withBaselineSecurityHeaders(response, clean);
+    const responseHeaders = new Headers(result.headers);
+    responseHeaders.delete('set-cookie');
+    responseHeaders.set('Cache-Control', 'private, no-store');
+    applyBaselineSecurityHeaders(responseHeaders, url.pathname);
+    return new Response(result.body, {
+      status: result.status,
+      statusText: result.statusText,
+      headers: responseHeaders,
+    });
   }
-  const authFlow = captureAuthFlow(request);
-  if (authFlow) return withBaselineSecurityHeaders(authFlow, request);
-  const pathname = new URL(request.url).pathname;
+  const authFlow = captureAuthFlow(request, url);
+  if (authFlow) return withBaselineSecurityHeaders(authFlow, request, url);
+  const { pathname } = url;
   if (pathname.startsWith('/.well-known/cavuno/')) {
     if (
       pathname === CLIENT_ERROR_PATH ||
@@ -153,50 +164,66 @@ async function serve(
         getServerEnv(),
         executionContext?.waitUntil.bind(executionContext),
       );
-      if (clientError) return withBaselineSecurityHeaders(clientError, request);
+      if (clientError) {
+        return withBaselineSecurityHeaders(clientError, request, url);
+      }
     }
     // Standalone / preview fallback for first-party analytics script & collect;
     // hosted boards behind builder-live-gateway intercept these at the edge first.
     const analyticsWellKnown = await matchAnalyticsWellKnown(request);
     if (analyticsWellKnown) {
-      return withBaselineSecurityHeaders(analyticsWellKnown, request);
+      return withBaselineSecurityHeaders(analyticsWellKnown, request, url);
     }
   }
 
   // Before the router can re-serialize the assistant's OAuth query, and
   // before the URL-word redirect, which keeps the folded query as it is.
-  const authorizeRedirect = mcpAuthorizeRedirect(request);
+  const authorizeRedirect = mcpAuthorizeRedirect(request, url);
   if (authorizeRedirect) {
-    return withBaselineSecurityHeaders(authorizeRedirect, request);
+    return withBaselineSecurityHeaders(authorizeRedirect, request, url);
   }
 
-  const mdRedirect = mdUrlRedirect(request);
-  if (mdRedirect) return withBaselineSecurityHeaders(mdRedirect, request);
+  const mdRedirect = mdUrlRedirect(request, undefined, url);
+  if (mdRedirect) return withBaselineSecurityHeaders(mdRedirect, request, url);
 
   // Canonical (English) segments 308 to the board's localized URL before
   // anything renders or reads the cache; the router rewrite stays the
   // client-side safety net.
-  const localizedRedirect = localizedUrlRedirect(request);
+  const localizedRedirect = localizedUrlRedirect(request, undefined, url);
   if (localizedRedirect) {
-    return withBaselineSecurityHeaders(localizedRedirect, request);
+    return withBaselineSecurityHeaders(localizedRedirect, request, url);
   }
 
-  const cached = await readPublicHtmlCache(request);
-  if (cached) return cached;
+  const cacheablePublic = isAnonymousPublicDocumentRequest(request, url);
+  if (cacheablePublic) {
+    const cached = await readPublicHtmlCache(request, url, true);
+    if (cached) return cached;
+  }
 
   const rendered = await paraglideMiddleware(
-    localeDetectionRequest(request),
-    () => startHandler(htmlPageRequest(request)),
+    localeDetectionRequest(request, url),
+    () => startHandler(htmlPageRequest(request, url)),
   );
-  const response = withPublicHtmlCacheHeaders(
-    request,
-    withEarlyHintsLinkHeader(withBaselineSecurityHeaders(rendered, request)),
+  const headers = new Headers(rendered.headers);
+  applyBaselineSecurityHeaders(headers, pathname);
+  applyEarlyHintsLinkHeader(headers, rendered.status);
+  const cachedHeadersApplied = applyPublicHtmlCacheHeaders(
+    headers,
+    rendered.status,
+    cacheablePublic,
   );
-  // Always a promise now, and one that never rejects — a cache the
-  // runtime refuses must not turn a rendered page into an error.
-  const cacheWrite = writePublicHtmlCache(request, response);
-  if (executionContext) executionContext.waitUntil(cacheWrite);
-  else void cacheWrite;
+  const response = new Response(rendered.body, {
+    status: rendered.status,
+    statusText: rendered.statusText,
+    headers,
+  });
+  if (cachedHeadersApplied) {
+    // Always a promise now, and one that never rejects — a cache the
+    // runtime refuses must not turn a rendered page into an error.
+    const cacheWrite = writePublicHtmlCache(request, response, url, true);
+    if (executionContext) executionContext.waitUntil(cacheWrite);
+    else void cacheWrite;
+  }
   return response;
 }
 

@@ -25,7 +25,8 @@ export function authFlowToken(
     .find((part) => part.startsWith(prefix));
   if (!value) return undefined;
   try {
-    return decodeURIComponent(value.slice(prefix.length)) || undefined;
+    const raw = value.slice(prefix.length);
+    return (raw.includes('%') ? decodeURIComponent(raw) : raw) || undefined;
   } catch {
     return undefined;
   }
@@ -36,11 +37,16 @@ export function clearAuthFlowCookie(kind: AuthFlowKind) {
 }
 
 /** Move emailed credentials out of URLs before any document or tracker loads. */
-export function captureAuthFlow(request: Request): Response | null {
+export function captureAuthFlow(
+  request: Request,
+  parsedUrl?: URL,
+): Response | null {
   if (request.method !== 'GET') return null;
-  const url = new URL(request.url);
-  const token = url.searchParams.get('token');
+  const sourceUrl = parsedUrl ?? new URL(request.url);
+  if (!sourceUrl.search) return null;
+  const token = sourceUrl.searchParams.get('token');
   if (!token) return null;
+  const url = new URL(sourceUrl.href);
   // Match the router's case-insensitive, decoded static paths, including a
   // trailing slash, before any auth document or analytics can render.
   let paths: string[];

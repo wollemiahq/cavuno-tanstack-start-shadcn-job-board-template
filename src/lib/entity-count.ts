@@ -13,18 +13,38 @@
  * mean asking operators for four forms per noun; renaming is rare and
  * operator-chosen, while the catalog path is what the untouched fleet renders.
  */
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+function cached<T>(map: Map<string, T>, key: string, make: () => T): T {
+  let value = map.get(key);
+  if (!value) {
+    if (map.size >= 32) map.clear();
+    map.set(key, (value = make()));
+  }
+  return value;
+}
+
 export function entityCount(
   count: number,
   locale: string,
   message: (args: { count: number; countLabel: string }) => string,
   override?: { singular?: string; plural?: string },
 ): string {
-  const countLabel = count.toLocaleString(locale);
+  const countLabel = cached(
+    numberFormats,
+    locale,
+    () => new Intl.NumberFormat(locale),
+  ).format(count);
   const singular = override?.singular;
   const plural = override?.plural;
   if (singular !== undefined && plural !== undefined) {
     return `${countLabel} ${
-      new Intl.PluralRules(locale).select(count) === 'one' ? singular : plural
+      cached(pluralRules, locale, () => new Intl.PluralRules(locale)).select(
+        count,
+      ) === 'one'
+        ? singular
+        : plural
     }`;
   }
   return message({ count, countLabel });

@@ -46,23 +46,47 @@ export function isEmbeddablePath(pathname: string): boolean {
   return rest[0] === 'embed';
 }
 
+/** Mutate an existing `Headers` in place so callers avoid extra Response wrappers. */
+export function applyBaselineSecurityHeaders(
+  headers: Headers,
+  pathname: string,
+): void {
+  if (!headers.has('Referrer-Policy')) {
+    headers.set(
+      'Referrer-Policy',
+      BASELINE_SECURITY_HEADERS['Referrer-Policy'],
+    );
+  }
+  if (!headers.has('X-Content-Type-Options')) {
+    headers.set(
+      'X-Content-Type-Options',
+      BASELINE_SECURITY_HEADERS['X-Content-Type-Options'],
+    );
+  }
+  if (!isEmbeddablePath(pathname)) {
+    if (!headers.has('Content-Security-Policy')) {
+      headers.set(
+        'Content-Security-Policy',
+        FRAMING_DENIED_HEADERS['Content-Security-Policy'],
+      );
+    }
+    if (!headers.has('X-Frame-Options')) {
+      headers.set('X-Frame-Options', FRAMING_DENIED_HEADERS['X-Frame-Options']);
+    }
+  }
+}
+
 /** Add the starter baseline while preserving any stricter route override. */
 export function withBaselineSecurityHeaders(
   response: Response,
   request: Request,
+  parsedUrl?: URL,
 ): Response {
   const headers = new Headers(response.headers);
-  const setIfAbsent = (name: string, value: string) => {
-    if (!headers.has(name)) headers.set(name, value);
-  };
-  for (const [name, value] of Object.entries(BASELINE_SECURITY_HEADERS)) {
-    setIfAbsent(name, value);
-  }
-  if (!isEmbeddablePath(new URL(request.url).pathname)) {
-    for (const [name, value] of Object.entries(FRAMING_DENIED_HEADERS)) {
-      setIfAbsent(name, value);
-    }
-  }
+  applyBaselineSecurityHeaders(
+    headers,
+    (parsedUrl ?? new URL(request.url)).pathname,
+  );
   return new Response(response.body, {
     headers,
     status: response.status,

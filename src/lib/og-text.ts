@@ -38,12 +38,20 @@ export function ogSubsetText(
   return [...parts.filter(Boolean), ...extras].join(' ');
 }
 
+const GRAPHEME_SEGMENTER = new Intl.Segmenter(undefined, {
+  granularity: 'grapheme',
+});
+
+const WIDE_GRAPHEME =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
 /** Segment user-visible characters, keeping accents and emoji sequences intact. */
 export function ogGraphemes(value: string): string[] {
-  return Array.from(
-    new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value),
-    ({ segment }) => segment,
-  );
+  const result: string[] = [];
+  for (const { segment } of GRAPHEME_SEGMENTER.segment(value)) {
+    result.push(segment);
+  }
+  return result;
 }
 
 export function truncateOgText(value: string, max: number): string {
@@ -59,26 +67,21 @@ export function truncateOgText(value: string, max: number): string {
 
 /** Conservative line budget: full-width scripts and emoji need more room. */
 export function ogTextWidthUnits(value: string): number {
-  return ogGraphemes(value).reduce(
-    (total, character) =>
-      total +
-      (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(
-        character,
-      )
-        ? 2
-        : 1),
-    0,
-  );
+  let total = 0;
+  for (const { segment } of GRAPHEME_SEGMENTER.segment(value)) {
+    total += WIDE_GRAPHEME.test(segment) ? 2 : 1;
+  }
+  return total;
 }
 
 export function truncateOgTitle(value: string, max: number): string {
   if (ogTextWidthUnits(value) <= max) return value;
   let result = '';
   let used = 0;
-  for (const character of ogGraphemes(value)) {
-    const width = ogTextWidthUnits(character);
+  for (const { segment } of GRAPHEME_SEGMENTER.segment(value)) {
+    const width = WIDE_GRAPHEME.test(segment) ? 2 : 1;
     if (used + width > max - 1) break;
-    result += character;
+    result += segment;
     used += width;
   }
   return max > 0 ? `${result.trimEnd()}…` : '';

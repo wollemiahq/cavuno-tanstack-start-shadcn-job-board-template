@@ -13,6 +13,29 @@ type DatePresentation = 'clock' | 'day' | 'relative';
 
 const subscribe = () => () => undefined;
 
+const utcFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function utcFormatter(locale: string, clock: boolean): Intl.DateTimeFormat {
+  const key = `${clock ? 'c' : 'd'}:${locale}`;
+  let fmt = utcFormatters.get(key);
+  if (!fmt) {
+    if (utcFormatters.size >= 32) utcFormatters.clear();
+    fmt = new Intl.DateTimeFormat(
+      locale,
+      clock
+        ? {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'UTC',
+            timeZoneName: 'short',
+          }
+        : { dateStyle: 'medium', timeZone: 'UTC' },
+    );
+    utcFormatters.set(key, fmt);
+  }
+  return fmt;
+}
+
 function serverFallback(iso: string, presentation: DatePresentation) {
   // Pre-hydration frame: pin to UTC so server and first client paint agree
   // regardless of host timezone — but FORMAT with Intl in the viewer's
@@ -20,18 +43,7 @@ function serverFallback(iso: string, presentation: DatePresentation) {
   // conventions).
   const date = new Date(iso);
   try {
-    if (presentation === 'clock') {
-      return new Intl.DateTimeFormat(getLocale(), {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'UTC',
-        timeZoneName: 'short',
-      }).format(date);
-    }
-    return new Intl.DateTimeFormat(getLocale(), {
-      dateStyle: 'medium',
-      timeZone: 'UTC',
-    }).format(date);
+    return utcFormatter(getLocale(), presentation === 'clock').format(date);
   } catch {
     if (presentation === 'clock') {
       return `${date.toISOString().slice(11, 16)} UTC`;
