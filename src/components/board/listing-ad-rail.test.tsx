@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook } from '@testing-library/react';
+import { cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { listingAdRail, useListingAdRails } from './listing-ad-rail';
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('listingAdRail', () => {
-  it('returns nothing when ads are off even on a wide viewport', () => {
+  it('returns nothing when ads are off even when allowed', () => {
     expect(listingAdRail(undefined, 'end', ADS_OFF, true)).toBeUndefined();
   });
   it('uses the default for the end rail and leaves the start rail empty', () => {
@@ -31,7 +31,7 @@ describe('listingAdRail', () => {
     });
     expect(listingAdRail(undefined, 'start', ads, true)).toBeDefined();
   });
-  it('does not mount stock rails below the wide breakpoint', () => {
+  it('does not mount stock rails when disallowed', () => {
     expect(listingAdRail(undefined, 'end', ads, false)).toBeUndefined();
   });
   it('does not mount an end rail without a configured default', () => {
@@ -45,7 +45,7 @@ describe('listingAdRail', () => {
       listingAdRail(undefined, 'end', ADS_OFF, false, true),
     ).toBeUndefined();
   });
-  it('still mounts an explicit content override regardless of viewport', () => {
+  it('still mounts an explicit content override regardless of consent', () => {
     const override = {
       label: 'Sponsor',
       content: <span data-testid="creative" />,
@@ -55,7 +55,7 @@ describe('listingAdRail', () => {
     expect(node?.props.children).toBe(override.content);
   });
   it.each([false, true])(
-    'mounts the end rail only when the media query matches (%s)',
+    'keeps the end rail shell mounted for SSR zero-CLS while gating ad unit on media query (%s)',
     (matches) => {
       const matchMedia = vi.fn(() => ({
         matches,
@@ -64,14 +64,33 @@ describe('listingAdRail', () => {
       }));
       vi.stubGlobal('matchMedia', matchMedia);
       const { result } = renderHook(() => useListingAdRails(ads));
+      expect(result.current.endAd).toBeDefined();
+      expect(result.current.startAd).toBeUndefined();
+
+      const { container } = render(result.current.endAd!);
       expect(matchMedia).toHaveBeenCalledWith(
         '(min-width: 1440px) and (min-height: 700px)',
       );
-      expect(matchMedia).toHaveBeenCalledWith(
-        '(min-width: 1600px) and (min-height: 700px)',
-      );
-      expect(Boolean(result.current.endAd)).toBe(matches);
-      expect(result.current.startAd).toBeUndefined();
+      expect(Boolean(container.querySelector('ins.adsbygoogle'))).toBe(matches);
     },
   );
+  it('gates an explicitly configured start rail ad unit on the 1600px media query', () => {
+    Object.assign(adsJson.slots, {
+      'search:rail.start': { enabled: true, slotId: '9876543210' },
+    });
+    const matchMedia = vi.fn((query: string) => ({
+      matches: query === '(min-width: 1440px) and (min-height: 700px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    const { result } = renderHook(() => useListingAdRails(ads));
+    expect(result.current.startAd).toBeDefined();
+
+    const { container } = render(result.current.startAd!);
+    expect(matchMedia).toHaveBeenCalledWith(
+      '(min-width: 1600px) and (min-height: 700px)',
+    );
+    expect(container.querySelector('ins.adsbygoogle')).toBeNull();
+  });
 });

@@ -29,14 +29,15 @@ function frameClassName(hasStartAd: boolean, hasEndAd: boolean) {
     'mx-auto grid w-full max-w-[calc(var(--layout-width)+4rem)] min-w-0 grid-cols-1 md:px-8',
     hasStartAd &&
       !hasEndAd &&
-      'min-[1600px]:max-w-[96rem] min-[1600px]:grid-cols-[10rem_minmax(0,80rem)] min-[1600px]:gap-8',
+      '[@media(min-width:1600px)_and_(min-height:700px)]:max-w-[96rem] [@media(min-width:1600px)_and_(min-height:700px)]:grid-cols-[10rem_minmax(0,80rem)] [@media(min-width:1600px)_and_(min-height:700px)]:gap-8',
     !hasStartAd &&
       hasEndAd &&
-      'min-[1440px]:max-w-[96rem] min-[1440px]:grid-cols-[minmax(0,80rem)_10rem] min-[1440px]:gap-8',
-    // The start rail is hidden below 1600px, leaving the end-only grid.
+      '[@media(min-width:1440px)_and_(min-height:700px)]:max-w-[96rem] [@media(min-width:1440px)_and_(min-height:700px)]:grid-cols-[minmax(0,80rem)_10rem] [@media(min-width:1440px)_and_(min-height:700px)]:gap-8',
+    // The start rail is hidden below 1600px (or short viewports), leaving the end-only grid.
+    // The 1440–1599.98px range is disjoint from 1600px+ so rule order never matters.
     hasStartAd &&
       hasEndAd &&
-      'min-[1440px]:max-w-[96rem] min-[1440px]:grid-cols-[minmax(0,80rem)_10rem] min-[1440px]:gap-8 min-[1600px]:max-w-[108rem] min-[1600px]:grid-cols-[10rem_minmax(0,80rem)_10rem]',
+      '[@media(min-width:1440px)_and_(max-width:1599.98px)_and_(min-height:700px)]:max-w-[96rem] [@media(min-width:1440px)_and_(max-width:1599.98px)_and_(min-height:700px)]:grid-cols-[minmax(0,80rem)_10rem] [@media(min-width:1440px)_and_(max-width:1599.98px)_and_(min-height:700px)]:gap-8 [@media(min-width:1600px)_and_(min-height:700px)]:max-w-[108rem] [@media(min-width:1600px)_and_(min-height:700px)]:grid-cols-[10rem_minmax(0,80rem)_10rem] [@media(min-width:1600px)_and_(min-height:700px)]:gap-8',
   );
 }
 
@@ -58,7 +59,11 @@ export function SearchResultsToolbar({
     >
       <div
         data-slot="search-results-toolbar-core"
-        className={cn('min-w-0 py-3', hasStartAd && 'min-[1600px]:col-start-2')}
+        className={cn(
+          'min-w-0 py-3',
+          hasStartAd &&
+            '[@media(min-width:1600px)_and_(min-height:700px)]:col-start-2',
+        )}
       >
         {children}
       </div>
@@ -95,7 +100,8 @@ export function SearchResultsLayout({
         data-slot="search-results-core"
         className={cn(
           'grid w-full max-w-full min-w-0 grid-cols-1 md:h-full md:min-h-0 md:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]',
-          hasStartAd && 'min-[1600px]:col-start-2',
+          hasStartAd &&
+            '[@media(min-width:1600px)_and_(min-height:700px)]:col-start-2',
         )}
       >
         {list}
