@@ -35,6 +35,7 @@ import {
   resolvePastedHtml,
 } from '../lib/rich-text-clipboard';
 import { m } from '../paraglide/messages';
+import { RichTextEditorFallback } from './rich-text-editor-fallback';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -308,7 +309,7 @@ export function createRichTextEditor<TEditor extends RichTextEditorModel>(
       });
     };
 
-    if (!editor) return null;
+    if (!editor) return <RichTextEditorFallback />;
 
     const isLink = state?.link ?? false;
     const charactersLeft = maxCharacters - (state?.characters ?? 0);

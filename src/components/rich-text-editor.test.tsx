@@ -464,4 +464,17 @@ describe('RichTextEditor', () => {
     );
     expect(onChange).toHaveBeenCalledWith('<p>Updated description</p>');
   });
+
+  it('keeps the shape-matched fallback mounted while TipTap initializes', () => {
+    const PendingEditor = createRichTextEditor({
+      ...dependencies,
+      useEditor: () => null,
+    });
+    const { container } = render(
+      <PendingEditor value="" onChange={vi.fn()} ariaLabel="Job description" />,
+    );
+    expect(
+      container.querySelector('[data-slot="rich-text-editor-fallback"]'),
+    ).toBeInTheDocument();
+  });
 });
