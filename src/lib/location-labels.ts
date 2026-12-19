@@ -76,28 +76,27 @@ function regionName(names: Intl.DisplayNames, code: string): string | null {
  * without a code) return `null` so the caller uses the API label whole,
  * never a label that mixes languages.
  */
-const REGION_DISPLAY_NAMES_CACHE_MAX = 32;
+const INTL_CACHE_MAX = 32;
 const regionDisplayNamesCache = new Map<string, Intl.DisplayNames | null>();
+const listFormatCache = new Map<string, Intl.ListFormat>();
 
 function getRegionDisplayNames(language?: string): Intl.DisplayNames | null {
-  const key = language ?? '\0default';
-  const cached = regionDisplayNamesCache.get(key);
-  if (cached !== undefined) return cached;
-  let names: Intl.DisplayNames | null;
+  const key = language ?? '';
+  const hit = regionDisplayNamesCache.get(key);
+  if (hit !== undefined) return hit;
+  let created: Intl.DisplayNames | null;
   try {
-    // Board language drives Intl even when that language is not a compiled
-    // chrome locale. Paraglide catalogs are separate.
-    names = new Intl.DisplayNames(language ? [language] : undefined, {
+    created = new Intl.DisplayNames(language ? [language] : undefined, {
       type: 'region',
     });
   } catch {
-    names = null;
+    created = null;
   }
-  if (regionDisplayNamesCache.size >= REGION_DISPLAY_NAMES_CACHE_MAX) {
+  if (regionDisplayNamesCache.size >= INTL_CACHE_MAX) {
     regionDisplayNamesCache.clear();
   }
-  regionDisplayNamesCache.set(key, names);
-  return names;
+  regionDisplayNamesCache.set(key, created);
+  return created;
 }
 
 export function remotePermitsLabel(
@@ -138,10 +137,17 @@ export function remotePermitsLabel(
     permits.every((permit) => permit.type === 'country')
   ) {
     try {
-      return new Intl.ListFormat(language ? [language] : undefined, {
-        style: 'long',
-        type: 'conjunction',
-      }).format(named);
+      const key = language ?? '';
+      let listFormat = listFormatCache.get(key);
+      if (!listFormat) {
+        if (listFormatCache.size >= INTL_CACHE_MAX) listFormatCache.clear();
+        listFormat = new Intl.ListFormat(language ? [language] : undefined, {
+          style: 'long',
+          type: 'conjunction',
+        });
+        listFormatCache.set(key, listFormat);
+      }
+      return listFormat.format(named);
     } catch {
       // Fall through to the "+ N more" wording.
     }

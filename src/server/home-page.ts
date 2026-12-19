@@ -17,6 +17,7 @@ import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { lcpImagePreloadLinks } from '../lib/image-preload-links';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { backgroundImageUrl } from '../lib/site-branding';
@@ -34,21 +35,6 @@ import {
   slimJobListPageForClient,
 } from '@/lib/slim-card-wire';
 import type { RelatedSearch } from '@cavuno/board';
-
-/**
- * JSON-LD is schema.org-shaped nested objects. TanStack Start's server-fn
- * serializer rejects `Record<string, unknown>` (`unknown` is not serializable),
- * so we reify the builders' output as a plain JSON value tree.
- */
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
-
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: Structured data is composed from literal schema.org objects and
-  // SDK SEO builders, then JSON round-tripped to erase readonly helper types.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
-}
 
 /** Job cards on the landing rail. Category tiles come from the taxonomy
  * collection (live `jobCount`), not from `relatedSearches` on this page. */

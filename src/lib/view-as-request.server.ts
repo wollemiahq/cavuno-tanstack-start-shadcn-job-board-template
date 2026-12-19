@@ -18,13 +18,13 @@ export function currentSample() {
   return request && samples.get(request);
 }
 
-export function requestedSample(request: Request) {
-  const url = new URL(request.url);
-  return sampleFrom(
-    url.pathname.startsWith('/_serverFn/')
-      ? request.headers.get(VIEW_AS_HEADER)
-      : url.searchParams.get(VIEW_AS_PARAM),
-  );
+export function requestedSample(request: Request, parsedUrl?: URL) {
+  const url = parsedUrl ?? new URL(request.url);
+  if (url.pathname.startsWith('/_serverFn/')) {
+    return sampleFrom(request.headers.get(VIEW_AS_HEADER));
+  }
+  if (!url.search) return undefined;
+  return sampleFrom(url.searchParams.get(VIEW_AS_PARAM));
 }
 
 /** Validate against the *real* board before any shadow loader runs. */

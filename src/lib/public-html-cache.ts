@@ -56,14 +56,25 @@ function isTrackingQueryParam(name: string): boolean {
  * `ref`) and omits request headers (such as analytics/consent cookies) so
  * anonymous visitors share one cached HTML entry.
  */
-export function publicHtmlCacheKey(request: Request): Request {
-  const url = new URL(request.url);
-  for (const key of Array.from(url.searchParams.keys())) {
+export function publicHtmlCacheKey(request: Request, parsedUrl?: URL): Request {
+  const sourceUrl = parsedUrl ?? new URL(request.url);
+  if (!sourceUrl.search) {
+    return new Request(sourceUrl.href, { method: 'GET' });
+  }
+  let toDelete: string[] | undefined;
+  for (const key of sourceUrl.searchParams.keys()) {
     if (isTrackingQueryParam(key)) {
-      url.searchParams.delete(key);
+      (toDelete ??= []).push(key);
     }
   }
-  return new Request(url.toString(), { method: 'GET' });
+  if (!toDelete) {
+    return new Request(sourceUrl.href, { method: 'GET' });
+  }
+  const url = new URL(sourceUrl.href);
+  for (const key of toDelete) {
+    url.searchParams.delete(key);
+  }
+  return new Request(url.href, { method: 'GET' });
 }
 
 /**
@@ -111,8 +122,9 @@ function pathnameWithoutLocale(pathname: string): string {
   return canonicalPathname(pathname) || '/';
 }
 
-export function isPublicDocumentPath(pathname: string): boolean {
-  const normalized = pathnameWithoutLocale(pathname);
+const DOC_VARY_HEADER_VALUE = DOC_VARY_COOKIE_PREFIXES.join(', ');
+
+function isPublicNormalizedPath(normalized: string): boolean {
   if (PUBLIC_DOCUMENT_PATHS.has(normalized)) return true;
   if (talentProfileParam(normalized) !== null) return true;
   return PUBLIC_DOCUMENT_PREFIXES.some(
@@ -120,23 +132,35 @@ export function isPublicDocumentPath(pathname: string): boolean {
   );
 }
 
+export function isPublicDocumentPath(pathname: string): boolean {
+  return isPublicNormalizedPath(pathnameWithoutLocale(pathname));
+}
+
 export function carriesDocVaryCookie(cookieHeader: string | null): boolean {
   if (!cookieHeader) return false;
-  const names = cookieHeader
-    .split(';')
-    .map((part) => part.trim().split('=')[0]);
-  return names.some((name) =>
-    DOC_VARY_COOKIE_PREFIXES.some((prefix) => name.startsWith(prefix)),
-  );
+  for (const part of cookieHeader.split(';')) {
+    const eq = part.indexOf('=');
+    const name = (eq === -1 ? part : part.slice(0, eq)).trim();
+    for (const prefix of DOC_VARY_COOKIE_PREFIXES) {
+      if (name.startsWith(prefix)) return true;
+    }
+  }
+  return false;
 }
 
 /** True only for GET documents whose SSR output is anonymous and public. */
-export function isAnonymousPublicDocumentRequest(request: Request): boolean {
+export function isAnonymousPublicDocumentRequest(
+  request: Request,
+  parsedUrl?: URL,
+): boolean {
   if (request.method !== 'GET') return false;
-  const url = new URL(request.url);
-  if (!isPublicDocumentPath(url.pathname)) return false;
+  if (request.headers.has('authorization')) return false;
+  if (carriesDocVaryCookie(request.headers.get('cookie'))) return false;
+  const url = parsedUrl ?? new URL(request.url);
   const normalized = pathnameWithoutLocale(url.pathname);
+  if (!isPublicNormalizedPath(normalized)) return false;
   if (
+    url.search &&
     url.searchParams.has('session_id') &&
     (normalized === '/memberships' ||
       normalized === '/tip' ||
@@ -145,29 +169,48 @@ export function isAnonymousPublicDocumentRequest(request: Request): boolean {
   ) {
     return false;
   }
-  if (request.headers.has('authorization')) return false;
-  return !carriesDocVaryCookie(request.headers.get('cookie'));
+  return true;
+}
+
+/** Mutate an existing `Headers` in place when an anonymous public HTML document
+ * qualifies for edge caching. */
+export function applyPublicHtmlCacheHeaders(
+  headers: Headers,
+  status: number,
+  isAnonymousPublic: boolean,
+): boolean {
+  if (
+    !isAnonymousPublic ||
+    status !== 200 ||
+    headers.has('set-cookie') ||
+    !headers.get('content-type')?.includes('text/html')
+  ) {
+    return false;
+  }
+  headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
+  headers.set('Cloudflare-CDN-Cache-Control', EDGE_CACHE_CONTROL);
+  headers.append('Vary', 'Cookie');
+  headers.set('X-Cavuno-Doc-Vary', DOC_VARY_HEADER_VALUE);
+  return true;
 }
 
 /** Attach separate browser and shared-edge freshness policies. */
 export function withPublicHtmlCacheHeaders(
   request: Request,
   response: Response,
+  parsedUrl?: URL,
 ): Response {
   if (
-    !isAnonymousPublicDocumentRequest(request) ||
     response.status !== 200 ||
     response.headers.has('set-cookie') ||
-    !response.headers.get('content-type')?.includes('text/html')
+    !response.headers.get('content-type')?.includes('text/html') ||
+    !isAnonymousPublicDocumentRequest(request, parsedUrl)
   ) {
     return response;
   }
 
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
-  headers.set('Cloudflare-CDN-Cache-Control', EDGE_CACHE_CONTROL);
-  headers.append('Vary', 'Cookie');
-  headers.set('X-Cavuno-Doc-Vary', DOC_VARY_COOKIE_PREFIXES.join(', '));
+  applyPublicHtmlCacheHeaders(headers, response.status, true);
   return new Response(response.body, {
     headers,
     status: response.status,
@@ -217,16 +260,24 @@ function defaultEdgeCache(): Cache | undefined {
  */
 export async function readPublicHtmlCache(
   request: Request,
+  parsedUrl?: URL,
+  knownAnonymousPublic?: boolean,
 ): Promise<Response | undefined> {
-  if (!isAnonymousPublicDocumentRequest(request)) return undefined;
+  if (!(
+    knownAnonymousPublic ?? isAnonymousPublicDocumentRequest(request, parsedUrl)
+  )) {
+    return undefined;
+  }
   try {
-    const cached = await defaultEdgeCache()?.match(publicHtmlCacheKey(request));
+    const cached = await defaultEdgeCache()?.match(
+      publicHtmlCacheKey(request, parsedUrl),
+    );
     if (!cached) return undefined;
     const headers = new Headers(cached.headers);
     headers.set('Cache-Control', BROWSER_CACHE_CONTROL);
     headers.set('Cloudflare-CDN-Cache-Control', EDGE_CACHE_CONTROL);
-    headers.set('Vary', 'Cookie');
-    headers.set('X-Cavuno-Doc-Vary', DOC_VARY_COOKIE_PREFIXES.join(', '));
+    headers.append('Vary', 'Cookie');
+    headers.set('X-Cavuno-Doc-Vary', DOC_VARY_HEADER_VALUE);
     return new Response(cached.body, {
       status: cached.status,
       statusText: cached.statusText,
@@ -241,10 +292,15 @@ export async function readPublicHtmlCache(
 export async function writePublicHtmlCache(
   request: Request,
   response: Response,
+  parsedUrl?: URL,
+  knownAnonymousPublic?: boolean,
 ): Promise<void> {
   if (
-    !isAnonymousPublicDocumentRequest(request) ||
-    response.headers.get('cache-control') !== BROWSER_CACHE_CONTROL
+    response.headers.get('cache-control') !== BROWSER_CACHE_CONTROL ||
+    !(
+      knownAnonymousPublic ??
+      isAnonymousPublicDocumentRequest(request, parsedUrl)
+    )
   ) {
     return;
   }
@@ -263,7 +319,7 @@ export async function writePublicHtmlCache(
       statusText: response.statusText,
       headers: cacheHeaders,
     });
-    await cache.put(publicHtmlCacheKey(request), cacheResponse);
+    await cache.put(publicHtmlCacheKey(request, parsedUrl), cacheResponse);
   } catch {
     // Same posture as the read: a refused or failing cache must never
     // turn a rendered page into an error.

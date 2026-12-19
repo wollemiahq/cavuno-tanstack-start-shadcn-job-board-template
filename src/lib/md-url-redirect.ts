@@ -18,9 +18,10 @@ const SUFFIX = '.md';
 export function mdUrlRedirectLocation(
   request: Pick<Request, 'method' | 'url'>,
   routing?: LocaleRouting,
+  parsedUrl?: URL,
 ): string | null {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  const url = new URL(request.url);
+  const url = parsedUrl ?? new URL(request.url);
   if (!url.pathname.endsWith(SUFFIX)) return null;
   let page = url.pathname.slice(0, -SUFFIX.length);
   // `/x/.md` names no page; "//host" would read as another origin.
@@ -36,8 +37,9 @@ export function mdUrlRedirectLocation(
 export function mdUrlRedirect(
   request: Request,
   routing?: LocaleRouting,
+  parsedUrl?: URL,
 ): Response | null {
-  const location = mdUrlRedirectLocation(request, routing);
+  const location = mdUrlRedirectLocation(request, routing, parsedUrl);
   if (location === null) return null;
   return new Response(null, {
     status: 308,

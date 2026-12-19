@@ -29,6 +29,8 @@ vi.mock('./paraglide/server', () => ({
     render(),
 }));
 vi.mock('./lib/public-html-cache', () => ({
+  applyPublicHtmlCacheHeaders: () => {},
+  isAnonymousPublicDocumentRequest: () => false,
   readPublicHtmlCache: async () => null,
   withPublicHtmlCacheHeaders: (_request: Request, response: Response) =>
     response,

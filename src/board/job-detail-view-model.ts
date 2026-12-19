@@ -171,6 +171,44 @@ function jobDisplayFields(
   ];
 }
 
+const factRegionNamesCache = new Map<string, Intl.DisplayNames | null>();
+const factListFormatCache = new Map<string, Intl.ListFormat>();
+const hourUnitFormatCache = new Map<string, Intl.NumberFormat>();
+
+function getFactRegionNames(locale: string): Intl.DisplayNames | null {
+  const hit = factRegionNamesCache.get(locale);
+  if (hit !== undefined) return hit;
+  let created: Intl.DisplayNames | null;
+  try {
+    created = new Intl.DisplayNames([locale], { type: 'region' });
+  } catch {
+    created = null;
+  }
+  if (factRegionNamesCache.size >= 32) factRegionNamesCache.clear();
+  factRegionNamesCache.set(locale, created);
+  return created;
+}
+
+function getFactListFormat(locale: string): Intl.ListFormat {
+  let fmt = factListFormatCache.get(locale);
+  if (!fmt) {
+    if (factListFormatCache.size >= 32) factListFormatCache.clear();
+    fmt = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
+    factListFormatCache.set(locale, fmt);
+  }
+  return fmt;
+}
+
+function getHourUnitFormat(locale: string): Intl.NumberFormat {
+  let fmt = hourUnitFormatCache.get(locale);
+  if (!fmt) {
+    if (hourUnitFormatCache.size >= 32) hourUnitFormatCache.clear();
+    fmt = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour' });
+    hourUnitFormatCache.set(locale, fmt);
+  }
+  return fmt;
+}
+
 export function toJobDetailVM(
   job: PublicJob,
   customFields: PublicBoard['customFields'],
@@ -224,13 +262,7 @@ export function toJobDetailVM(
   // row must agree with the header, which already renders DisplayNames
   // region names (a page showing "US, GB" in one row and "United States,
   // United Kingdom" in another is the discard-the-input sin).
-  const factRegionNames = (() => {
-    try {
-      return new Intl.DisplayNames([displayLocale], { type: 'region' });
-    } catch {
-      return null;
-    }
-  })();
+  const factRegionNames = getFactRegionNames(displayLocale);
   const regionName = (code: string) => {
     try {
       return factRegionNames?.of(code) ?? code;
@@ -240,10 +272,7 @@ export function toJobDetailVM(
   };
   const listJoin = (values: string[]) => {
     try {
-      return new Intl.ListFormat(displayLocale, {
-        style: 'long',
-        type: 'conjunction',
-      }).format(values);
+      return getFactListFormat(displayLocale).format(values);
     } catch {
       return values.join(', ');
     }
@@ -261,10 +290,9 @@ export function toJobDetailVM(
       tz.label || (tz.type === 'country' ? regionName(tz.value) : tz.value);
     if (Number.isFinite(tz.plusMinus) && Number(tz.plusMinus) > 0) {
       try {
-        const window = new Intl.NumberFormat(displayLocale, {
-          style: 'unit',
-          unit: 'hour',
-        }).format(Number(tz.plusMinus));
+        const window = getHourUnitFormat(displayLocale).format(
+          Number(tz.plusMinus),
+        );
         return `${zone} ±${window}`;
       } catch {
         return zone;

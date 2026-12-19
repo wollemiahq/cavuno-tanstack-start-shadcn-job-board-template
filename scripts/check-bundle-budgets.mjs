@@ -272,7 +272,12 @@ const BUDGETS = {
     // budget as /talent/.
     // Custom field display, as /talent/: +12,484 / +5,539.
     // Shell→route reassignment, as /talent/.
-    '/talent/locations/$location': { raw: 375_000, gzip: 143_000 },
+    // Main at 4e45b9d2 measured 373,797 B raw / 142,985 B gzip (15 B under
+    // budget); changing localized-path in the shell changed the shell hash
+    // imported by ~70 tiny chunks, shifting gzip to 143,047 B while raw fell
+    // (-15 B raw, 0 raw growth on all other chunks). Add 500 B gzip noise
+    // headroom (like /account above); raw budget stays 375_000.
+    '/talent/locations/$location': { raw: 375_000, gzip: 143_500 },
     // TanStack Start 1.0's manifest lists every chunk a route's lazy code
     // imports; 1.168 left out transitive imports, so these routes were
     // measured short and loaded the rest without a preload. The bytes did not

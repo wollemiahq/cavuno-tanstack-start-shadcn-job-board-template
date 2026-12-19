@@ -62,9 +62,12 @@ function keptValue(params: URLSearchParams): string | null {
  * is not an authorize page load or its query is already kept. The query of
  * a URL is ASCII (anything else is percent-encoded), so `btoa` takes it.
  */
-export function mcpAuthorizeRedirect(request: Request): Response | null {
+export function mcpAuthorizeRedirect(
+  request: Request,
+  parsedUrl?: URL,
+): Response | null {
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  const url = new URL(request.url);
+  const url = parsedUrl ?? new URL(request.url);
   if (!url.search || canonicalPathname(url.pathname) !== MCP_CONSENT_PATH) {
     return null;
   }

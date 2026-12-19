@@ -7,6 +7,7 @@ import { impressumHasContent } from '../content/legal/impressum-availability';
 import { renderLegalHtml, renderLegalText } from '../content/legal/render';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { LEGAL_PAGES, type LegalPageViewModel } from '../lib/legal';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
@@ -30,21 +31,6 @@ import { breadcrumbsCopy } from '@/copy-groups/breadcrumbs';
  */
 import type { LegalPageType } from '@/lib/legal';
 import { selfUrl } from '@/lib/self-url';
-
-/**
- * JSON-LD is schema.org-shaped nested objects. TanStack Start's server-fn
- * serializer rejects `Record<string, unknown>` (`unknown` is not serializable),
- * so we reify the builders' output as a plain JSON value tree.
- */
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
-
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: Structured data is composed from literal schema.org objects and
-  // SDK SEO builders, then JSON round-tripped to erase readonly helper types.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
-}
 
 export const getLegalPageView = createServerFn({ method: 'GET' })
   .validator((input: { type: LegalPageType }) => input)

@@ -5,6 +5,21 @@
  */
 
 import { fromStripeAmount, toStripeAmount } from '@/lib/stripe-currency';
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+function getNumberFormat(
+  key: string,
+  locale: string,
+  options: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  let fmt = numberFormats.get(key);
+  if (!fmt) {
+    if (numberFormats.size >= 64) numberFormats.clear();
+    fmt = new Intl.NumberFormat(locale, options);
+    numberFormats.set(key, fmt);
+  }
+  return fmt;
+}
 import type {
   BoardUser,
   Product,
@@ -20,9 +35,10 @@ export function formatMoney(
 ): string {
   const amount = fromStripeAmount(amountCents, currency);
   const whole = Number.isInteger(amount);
-  return new Intl.NumberFormat(locale, {
+  const code = currency.toUpperCase();
+  return getNumberFormat(`m:${locale}:${code}:${whole ? 0 : 2}`, locale, {
     style: 'currency',
-    currency: currency.toUpperCase(),
+    currency: code,
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(amount);
@@ -34,9 +50,10 @@ export function formatMoneyExact(
   amountCents: number,
   currency: string,
 ): string {
-  return new Intl.NumberFormat(locale, {
+  const code = currency.toUpperCase();
+  return getNumberFormat(`e:${locale}:${code}`, locale, {
     style: 'currency',
-    currency: currency.toUpperCase(),
+    currency: code,
   }).format(fromStripeAmount(amountCents, currency));
 }
 
@@ -50,9 +67,10 @@ export function moneyParts(
   amountCents: number,
   currency: string,
 ) {
-  const format = new Intl.NumberFormat(locale, {
+  const code = currency.toUpperCase();
+  const format = getNumberFormat(`e:${locale}:${code}`, locale, {
     style: 'currency',
-    currency: currency.toUpperCase(),
+    currency: code,
   });
   const parts = format.formatToParts(fromStripeAmount(amountCents, currency));
   const result = { before: '', whole: '', fraction: '', after: '' };
@@ -134,15 +152,16 @@ export function formatFileSize(
   ] as const;
   for (const [unit, size] of units) {
     if (bytes >= size) {
-      return new Intl.NumberFormat(locale, {
+      const maxDigits = bytes >= size * 10 ? 0 : 1;
+      return getNumberFormat(`s:${locale}:${unit}:${maxDigits}`, locale, {
         style: 'unit',
         unit,
-        maximumFractionDigits: bytes >= size * 10 ? 0 : 1,
+        maximumFractionDigits: maxDigits,
       }).format(bytes / size);
     }
   }
   // Under 1 kB still reads as a size people recognise (`0.1 kB`).
-  return new Intl.NumberFormat(locale, {
+  return getNumberFormat(`s:${locale}:kilobyte:1`, locale, {
     style: 'unit',
     unit: 'kilobyte',
     maximumFractionDigits: 1,
@@ -176,7 +195,7 @@ export function fileBadge(
 
 /** One decimal place, as the stars read ("4.8"). */
 export function formatRating(locale: string, average: number): string {
-  return new Intl.NumberFormat(locale, {
+  return getNumberFormat(`r:${locale}`, locale, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(average);
@@ -272,7 +291,7 @@ export function ratingHistogramRows(
 
 /** "71%" in the viewer's locale, in whole percents. */
 export function formatShare(locale: string, share: number): string {
-  return new Intl.NumberFormat(locale, {
+  return getNumberFormat(`p:${locale}`, locale, {
     style: 'percent',
     maximumFractionDigits: 0,
   }).format(share);

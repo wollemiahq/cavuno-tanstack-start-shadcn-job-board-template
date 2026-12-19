@@ -27,6 +27,41 @@ export function readEarlyHintFontHrefs(): readonly string[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** Mutate an existing `Headers` in place so callers avoid extra Response wrappers. */
+export function applyEarlyHintsLinkHeader(
+  headers: Headers,
+  status: number,
+  cssHrefs: readonly string[] = readEarlyHintCssHrefs(),
+  fontHrefs: readonly string[] = readEarlyHintFontHrefs(),
+): boolean {
+  if (
+    status !== 200 ||
+    (cssHrefs.length === 0 && fontHrefs.length === 0) ||
+    !headers.get('content-type')?.includes('text/html')
+  ) {
+    return false;
+  }
+
+  const existing = headers.get('link') ?? '';
+  let appended = false;
+  for (const href of cssHrefs) {
+    if (SAFE_STYLESHEET_HREF.test(href) && !existing.includes(`<${href}>`)) {
+      headers.append('Link', `<${href}>; rel=preload; as=style`);
+      appended = true;
+    }
+  }
+  for (const href of fontHrefs) {
+    if (SAFE_FONT_HREF.test(href) && !existing.includes(`<${href}>`)) {
+      headers.append(
+        'Link',
+        `<${href}>; rel=preload; as=font; type="font/woff2"; crossorigin`,
+      );
+      appended = true;
+    }
+  }
+  return appended;
+}
+
 export function withEarlyHintsLinkHeader(
   response: Response,
   cssHrefs: readonly string[] = readEarlyHintCssHrefs(),
@@ -40,27 +75,11 @@ export function withEarlyHintsLinkHeader(
     return response;
   }
 
-  const validCss = cssHrefs.filter((href) => SAFE_STYLESHEET_HREF.test(href));
-  const validFonts = fontHrefs.filter((href) => SAFE_FONT_HREF.test(href));
-  if (validCss.length === 0 && validFonts.length === 0) return response;
-
-  const existing = response.headers.get('link') ?? '';
-  const additions = [
-    ...validCss
-      .filter((href) => !existing.includes(`<${href}>`))
-      .map((href) => `<${href}>; rel=preload; as=style`),
-    ...validFonts
-      .filter((href) => !existing.includes(`<${href}>`))
-      .map(
-        (href) =>
-          `<${href}>; rel=preload; as=font; type="font/woff2"; crossorigin`,
-      ),
-  ];
-  if (additions.length === 0) return response;
-
   const headers = new Headers(response.headers);
-  for (const link of additions) {
-    headers.append('Link', link);
+  if (
+    !applyEarlyHintsLinkHeader(headers, response.status, cssHrefs, fontHrefs)
+  ) {
+    return response;
   }
   return new Response(response.body, {
     headers,

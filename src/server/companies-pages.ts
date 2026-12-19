@@ -34,6 +34,7 @@ import {
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
@@ -64,10 +65,6 @@ import {
 } from '@/lib/pagination';
 import { composeSalaryFaqs } from '@/lib/salary-faq';
 import { boardLanguageUrl, selfUrl } from '@/lib/self-url';
-
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
 type CompanySalaryWire = { salarySampleCount?: number | null };
 type SalarySummaryEmpty = {
   overallSalary: null;
@@ -87,12 +84,6 @@ type OrganizationJsonLd = {
 
 function isCompanySearchUnavailable<T>(error: T) {
   return isBoardApiError(error) && error.code === 'search_unavailable';
-}
-
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: JSON.stringify removes non-JSON values and JSON.parse returns the
-  // plain data needed by the route JSON-LD payload.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
 }
 
 /** Public company wire field; treat missing/undefined as 0 (pre-field APIs). */

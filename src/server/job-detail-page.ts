@@ -25,10 +25,8 @@ import { APPLY_GATEWAY_QUERY, getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
 import { confidentialCompanyLabel } from '../lib/confidential-label';
-import {
-  compactJobPostingJsonLd,
-  type JsonObject,
-} from '../lib/job-posting-jsonld-compact';
+import { compactJobPostingJsonLd } from '../lib/job-posting-jsonld-compact';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { headTitle, jobTitleAtCompany } from '../lib/page-title';
 import { readPublicOrigin } from '../lib/public-origin';
 import { boardLanguageUrl } from '../lib/self-url';
@@ -39,17 +37,6 @@ import { jobLocationLinks } from './job-location-scope';
 
 import { jobBreadcrumbItems, jobBreadcrumbJsonLd } from '@/lib/job-breadcrumbs';
 import { readPlacesTree } from '@/lib/places-tree-cache';
-
-/**
- * JSON-LD is schema.org-shaped nested objects. TanStack Start's server-fn
- * serializer rejects `Record<string, unknown>` (`unknown` is not serializable),
- * so we reify the builders' output as a plain JSON value tree.
- */
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: Structured data is composed from literal schema.org objects and
-  // SDK SEO builders, then JSON round-tripped to erase readonly helper types.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
-}
 
 export type JobDetailApplicationState =
   | 'applied'

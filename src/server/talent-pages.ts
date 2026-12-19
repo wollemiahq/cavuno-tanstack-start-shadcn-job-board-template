@@ -19,6 +19,7 @@ import { isRedactedTalentProfile } from '../board/talent-view-model';
 import { getBoard } from '../lib/board';
 import { boardAccessMiddleware } from '../lib/board-access-middleware';
 import { readBoardContext } from '../lib/board-context-cache';
+import { asJsonObjects } from '../lib/json-ld-value';
 import { localizePath } from '../lib/localized-path';
 import { pageHead } from '../lib/page-head';
 import { headTitle } from '../lib/page-title';
@@ -54,10 +55,6 @@ import {
 } from '@/lib/listing-description';
 import { selfUrl } from '@/lib/self-url';
 import { talentProfilePath } from '@/lib/talent-profile-path';
-
-type JsonPrimitive = string | number | boolean | null;
-type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
-type JsonObject = { [key: string]: JsonValue };
 type ProfilePersonJsonLd = {
   '@type': 'Person';
   '@id': string;
@@ -67,12 +64,6 @@ type ProfilePersonJsonLd = {
   homeLocation?: string;
   knowsAbout?: string[];
 };
-
-function asJsonObjects<T>(value: T): JsonObject[] {
-  // SAFETY: Structured data is composed from literal schema.org objects and
-  // Board strings, then JSON round-tripped to erase readonly SDK helper types.
-  return JSON.parse(JSON.stringify(value)) as JsonObject[];
-}
 
 /** The distance control for a `/talent` place search, when it can widen. */
 export type TalentPlaceRadius = {

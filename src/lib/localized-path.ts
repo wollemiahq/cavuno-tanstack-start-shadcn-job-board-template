@@ -122,70 +122,87 @@ function parseTemplate(template: string): Template {
     });
 }
 
-/** Per-position rank: a current (or canonical) static word beats a
- * retired one, which beats a param, which beats a splat. */
-const RANK = { static: 3, retired: 2, param: 1, splat: 0 } as const;
+/** Per-position rank (1-based so 0 means absent): static > retired > param > splat. */
+const RANK = { static: 4, retired: 3, param: 2, splat: 1 } as const;
+const MAX_RANK_DEPTH = 8;
 
 /** Rank of `segment` at a static position for canonical `word`, or null
  * if the position does not accept it. */
 type StaticMatch = (word: string, segment: string) => number | null;
 
-/** Router-style rank of `template` for `segments`, or null if it does not
- * match. `accepts(word, segment)` decides a static position. */
-function matchRank(
+/** Router-style lexicographic score of `template` for `segments`, or -1 if it
+ * does not match. Base-5 positional score avoids per-candidate array allocs. */
+function matchScore(
   template: Template,
   segments: readonly string[],
   accepts: StaticMatch,
-): number[] | null {
-  const rank: number[] = [];
+): number {
+  let score = 0;
   for (let index = 0; index < template.length; index += 1) {
     const part = template[index]!;
     if (part.kind === 'splat') {
-      rank.push(RANK.splat);
-      return rank;
+      return (score * 5 + RANK.splat) * 5 ** (MAX_RANK_DEPTH - 1 - index);
     }
     const segment = segments[index];
-    if (segment === undefined) return null;
-    if (part.kind === 'param') {
-      rank.push(RANK.param);
-      continue;
-    }
-    const staticRank = accepts(part.word, segment);
-    if (staticRank === null) return null;
-    rank.push(staticRank);
+    if (segment === undefined) return -1;
+    const rank =
+      part.kind === 'param' ? RANK.param : accepts(part.word, segment);
+    if (rank === null) return -1;
+    score = score * 5 + rank;
   }
-  return template.length === segments.length ? rank : null;
+  return template.length === segments.length
+    ? score * 5 ** (MAX_RANK_DEPTH - template.length)
+    : -1;
 }
 
-function outranks(a: readonly number[], b: readonly number[]): boolean {
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    const left = a[index] ?? -1;
-    const right = b[index] ?? -1;
-    if (left !== right) return left > right;
+type TemplateIndex = {
+  byLength: ReadonlyMap<number, readonly Template[]>;
+  splats: readonly Template[];
+};
+
+function indexTemplates(templates: readonly Template[]): TemplateIndex {
+  const byLength = new Map<number, Template[]>();
+  const splats: Template[] = [];
+  for (const template of templates) {
+    if (template.some((part) => part.kind === 'splat')) {
+      splats.push(template);
+    } else {
+      const bucket = byLength.get(template.length);
+      if (bucket) bucket.push(template);
+      else byLength.set(template.length, [template]);
+    }
   }
-  return false;
+  return { byLength, splats };
 }
 
 function bestTemplate(
-  templates: readonly Template[],
+  index: TemplateIndex,
   segments: readonly string[],
   accepts: StaticMatch,
 ): Template | null {
   let best: Template | null = null;
-  let bestRank: number[] | null = null;
-  for (const template of templates) {
-    const rank = matchRank(template, segments, accepts);
-    if (rank && (!bestRank || outranks(rank, bestRank))) {
-      best = template;
-      bestRank = rank;
+  let bestScore = -1;
+  const check = (templates: readonly Template[] | undefined) => {
+    if (!templates) return;
+    for (const template of templates) {
+      const score = matchScore(template, segments, accepts);
+      if (score > bestScore) {
+        best = template;
+        bestScore = score;
+      }
     }
-  }
+  };
+  check(index.byLength.get(segments.length));
+  check(index.splats);
   return best;
 }
 
-const ROUTES: readonly Template[] = ROUTE_TEMPLATES.map(parseTemplate);
-const MACHINE_ROUTES: readonly Template[] =
-  MACHINE_TEMPLATES.map(parseTemplate);
+const ROUTES_INDEX: TemplateIndex = indexTemplates(
+  ROUTE_TEMPLATES.map(parseTemplate),
+);
+const MACHINE_ROUTES_INDEX: TemplateIndex = indexTemplates(
+  MACHINE_TEMPLATES.map(parseTemplate),
+);
 
 /** One locale's lookup maps: canonical segment → current word, and
  * canonical segment → its retired words. */
@@ -250,7 +267,7 @@ function isMachineSegments(segments: readonly string[]): boolean {
   if (MACHINE_FIRST_SEGMENTS.has(first) || first.startsWith('sitemap')) {
     return true;
   }
-  return bestTemplate(MACHINE_ROUTES, segments, exactWord) !== null;
+  return bestTemplate(MACHINE_ROUTES_INDEX, segments, exactWord) !== null;
 }
 
 /**
@@ -270,7 +287,7 @@ function translatePathname(
   const segments = pathname.slice(1, trailingSlash ? -1 : undefined).split('/');
   if (isMachineSegments(segments)) return pathname;
   const { current, retired } = words;
-  const template = bestTemplate(ROUTES, segments, (word, segment) => {
+  const template = bestTemplate(ROUTES_INDEX, segments, (word, segment) => {
     if (segment === word || segment === current.get(word)) return RANK.static;
     return retired.get(word)?.has(segment) ? RANK.retired : null;
   });
