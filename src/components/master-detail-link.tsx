@@ -140,7 +140,6 @@ export function MasterDetailLink({
       // preloading the canonical detail route; on mobile, clicks follow the
       // canonical link so keep intent preloading active.
       preload={rewriteOnDesktop && isDesktop ? false : preload}
-      data-no-speculation={rewriteOnDesktop && isDesktop ? '' : undefined}
       onClick={onClick}
       onPointerEnter={onIntent}
       onFocus={onIntent}

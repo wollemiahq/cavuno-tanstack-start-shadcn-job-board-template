@@ -152,12 +152,20 @@ const BUDGETS = {
   // / 203.3 KiB gzip (down -7.7 KiB raw / -2.2 KiB gzip from 669.1 / 205.5).
   // Rebaselined tighter; routes that render Card absorb +0.3–1.4 KiB from shell
   // while every route's total first-load JS (shell + route) falls net.
-  shell: { raw: 681_500, gzip: 210_500 },
+  // Rolldown 1.5 `codeSplitting.inlineChunks: { maxSize: 20_000 }` (2026-12-19):
+  // cuts public route JS chunk counts by 68–79% (/ 47→10, /jobs/ 82→22,
+  // /companies/ 66→16, /salaries/ 25→8) while reducing route gzip on /,
+  // /companies/, /salaries/, and /companies/$slug/. Enabling inlineChunks turns
+  // on Rolldown's `__esmMin` module runtime wrapper, adding +6.9 KiB gzip to
+  // shared shell (204.0 → 211.0 KiB gzip, after dropping unused speculation
+  // rules) and ~8–15% raw wrapper overhead across routes. Accepted by operator
+  // on 2026-12-19; rebaselined to measured + ~3–4 KiB headroom.
+  shell: { raw: 696_000, gzip: 221_000 },
   // Critical render-blocking root CSS (`typeset.css` scoped to `<Prose>` and
   // duplicate latin Geist `@font-face` removed): measured 176.3 KiB raw /
   // 27.8 KiB gzip (down -16.4 KiB raw / -1.9 KiB gzip from 192.7 / 29.7).
   styles: { raw: 184_500, gzip: 29_000 },
-  routeDefault: { raw: 80_000, gzip: 30_000 },
+  routeDefault: { raw: 92_000, gzip: 35_000 },
   routes: {
     // The decorative home hero shader is idle-loaded, not initial-route work.
     // Home head + ItemList JSON-LD live in getHomePage, so the ~5 KiB gzip
@@ -166,17 +174,18 @@ const BUDGETS = {
     // Typo hint (see /auth/verify-email-required): +2,223 / +1,334.
     // Shell→route reassignment after public-route loader splitting (total
     // first-load JS on `/` fell 244.4 → 240.7 KiB gzip, -3.7 KiB).
-    '/': { raw: 74_500, gzip: 32_500 },
+    // inlineChunks (2026-12-19): 47 → 10 chunks, gzip fell 31.5 → 28.9 KiB.
+    '/': { raw: 89_000, gzip: 32_500 },
     // Recharts (`EmployerProfileViewsStat`) and TipTap (`LazyRichTextEditor`)
     // are lazy-split out of initial route JS: 994.5 → 213.7 KiB raw /
-    // 323.5 → 84.8 KiB gzip. Tightened with ~6% headroom.
-    '/employers/companies/$slug/profile': { raw: 235_000, gzip: 93_000 },
+    // 323.5 → 84.8 KiB gzip. Rebaselined for inlineChunks raw wrapper (+21 KiB raw).
+    '/employers/companies/$slug/profile': { raw: 249_000, gzip: 93_000 },
     // TipTap (`LazyRichTextEditor`) is lazy-split out of `/post`:
-    // 691.6 → 261.7 KiB raw / 239.1 → 102.0 KiB gzip. Tightened with ~6% headroom.
-    '/post': { raw: 285_000, gzip: 111_000 },
+    // 691.6 → 261.7 KiB raw / 239.1 → 102.0 KiB gzip. Rebaselined for inlineChunks.
+    '/post': { raw: 318_000, gzip: 112_000 },
     // Recharts (`EmployerStatsChart`, already `<Await>`-deferred) is lazy-split
     // out of initial route JS: 556.0 → 192.5 KiB raw / 180.8 → 75.4 KiB gzip.
-    '/employers/companies/$slug/': { raw: 212_000, gzip: 83_000 },
+    '/employers/companies/$slug/': { raw: 230_000, gzip: 83_000 },
     // React Aria's drag-and-drop/grid runtime belongs only to this private
     // workflow; it is intentionally charged here instead of every public URL.
     // Removing the leaked messaging/auth graph from the shell also reassigns
@@ -189,11 +198,11 @@ const BUDGETS = {
       // 2026-10 dependency refresh (Recharts 3.10 alone is +5.9 KiB gzip on
       // the analytics chart, plus Vite+ 1.0 chunking): measured 445.9 KiB raw
       // / 126.5 KiB gzip.
-      raw: 510_000,
+      raw: 548_000,
       // Sourced-rail convert-on-drop (GridList MIME + convert RPC) added
       // ~0.3 KiB gzip on top of the React Aria drag runtime already charged
       // here. 112 KiB was 109.4; CI measured 109.7.
-      gzip: 158_500,
+      gzip: 168_000,
     },
     // Desktop-only enhanced search is lazy shell work. Removing the shared
     // Base UI footer menu also made TanStack attribute more of the remaining
@@ -214,20 +223,20 @@ const BUDGETS = {
     // 298,082 B raw / 110,153 B gzip against main's 296,514 / 109,388
     // (+1,568 / +765). Raw raised by exactly that growth; gzip still fits.
     // Shell→route reassignment (total first-load JS fell -7.5 KiB gzip).
-    '/account': { raw: 327_000, gzip: 123_300 },
+    '/account': { raw: 375_000, gzip: 132_000 },
     // Pre-existing overflow on main after board-user self-service (#40):
     // this route used the default 80 KiB increment and landed at 113.7 /
     // 38.9. English-only compile dropped it to 103.5 / 35.5. Charge the
     // members surface here instead of the default.
-    '/employers/companies/$slug/members': { raw: 210_000, gzip: 81_000 },
+    '/employers/companies/$slug/members': { raw: 240_000, gzip: 88_000 },
     // Recruitment agencies Clients workspace (approved/pending clients list +
     // Request client access dialog with the company search combobox):
     // measured 202,796 B raw / 78,245 B gzip, about the sibling members
     // route. Accepted by the operator on 2026-12-08.
-    '/employers/companies/$slug/clients': { raw: 207_000, gzip: 82_500 },
+    '/employers/companies/$slug/clients': { raw: 237_000, gzip: 87_000 },
     // The page a client's contact lands on from the confirmation email.
-    '/employers/client-requests/confirm': { raw: 80_000, gzip: 34_200 },
-    '/auth/sign-up': { raw: 80_000, gzip: 34_200 },
+    '/employers/client-requests/confirm': { raw: 92_000, gzip: 35_000 },
+    '/auth/sign-up': { raw: 92_000, gzip: 35_000 },
     // Talent lists picker + Save-to-job menu (#95/#96) are charged here with
     // the All-filters sheet, not the shared shell. Anti-slop replaced
     // module mocks with injected list/save seams on those controls;
@@ -258,7 +267,7 @@ const BUDGETS = {
     // growth against main (2026-11-12), keeping main's headroom.
     // Measured +12,484 B raw / +5,538 B gzip.
     // Shell→route reassignment (total first-load JS fell -5.7 KiB gzip).
-    '/talent/': { raw: 375_000, gzip: 143_000 },
+    '/talent/': { raw: 448_000, gzip: 159_000 },
     // The talent location page renders the /talent/ directory view filtered
     // to one place, so it loads the same code: measured 325.4 KiB raw /
     // 120.1 KiB gzip against /talent/'s 325.2 / 120.0 (2026-10-15). Same
@@ -270,7 +279,7 @@ const BUDGETS = {
     // imported by ~70 tiny chunks, shifting gzip to 143,047 B while raw fell
     // (-15 B raw, 0 raw growth on all other chunks). Add 500 B gzip noise
     // headroom (like /account above); raw budget stays 375_000.
-    '/talent/locations/$location': { raw: 375_000, gzip: 143_500 },
+    '/talent/locations/$location': { raw: 448_000, gzip: 159_000 },
     // TanStack Start 1.0's manifest lists every chunk a route's lazy code
     // imports; 1.168 left out transitive imports, so these routes were
     // measured short and loaded the rest without a preload. The bytes did not
@@ -280,56 +289,56 @@ const BUDGETS = {
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
     // TipTap (`LazyRichTextEditor`) is lazy-split out of EmployerJobForm:
     // 716.4 / 712.2 → 286.6 / 282.3 KiB raw, 248.3 / 246.3 → 111.2 / 109.2 KiB gzip.
-    '/employers/companies/$slug/jobs/new': { raw: 312_000, gzip: 121_000 },
+    '/employers/companies/$slug/jobs/new': { raw: 346_000, gzip: 125_000 },
     '/employers/companies/$slug/jobs/$jobId/edit': {
-      raw: 308_000,
-      gzip: 119_000,
+      raw: 342_000,
+      gzip: 124_000,
     },
     // Custom field display on the job search detail pane (see /talent/):
     // measured +10,572 / +4,605 on the location listings, +10,565 / +4,618 on
     // the others.
-    '/jobs/locations/$location/$keyword': { raw: 300_572, gzip: 117_000 },
-    '/jobs/locations/$location/skills/$skill': { raw: 300_572, gzip: 117_000 },
-    '/jobs/locations/$location/': { raw: 300_572, gzip: 117_000 },
-    '/jobs/$keyword': { raw: 246_065, gzip: 99_500 },
-    '/jobs/skills/$skill': { raw: 246_065, gzip: 99_500 },
-    '/jobs/': { raw: 244_065, gzip: 97_000 },
+    '/jobs/locations/$location/$keyword': { raw: 348_000, gzip: 127_000 },
+    '/jobs/locations/$location/skills/$skill': { raw: 348_000, gzip: 127_000 },
+    '/jobs/locations/$location/': { raw: 348_000, gzip: 127_000 },
+    '/jobs/$keyword': { raw: 278_000, gzip: 103_000 },
+    '/jobs/skills/$skill': { raw: 278_000, gzip: 103_000 },
+    '/jobs/': { raw: 268_000, gzip: 100_000 },
     // Confidential counterparty label masking (+0.2 KiB gzip): measured 85.6 KiB gzip.
-    '/messages': { raw: 244_000, gzip: 90_000 },
+    '/messages': { raw: 278_000, gzip: 98_000 },
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
     // Vite+ 1.11.0 chunk split (see shell): +1,188 B gzip.
-    '/me/alerts': { raw: 197_000, gzip: 78_500 },
+    '/me/alerts': { raw: 219_000, gzip: 79_500 },
     // Recruitment agency organization-type selector + agency badges: measured 184.1 KiB raw.
-    '/employers/dashboard': { raw: 196_000, gzip: 75_000 },
+    '/employers/dashboard': { raw: 213_000, gzip: 77_000 },
     // Custom field display (see /talent/): +9,893 / +4,131; shell→route
     // reassignment after public-route loader splitting.
     // Vite+ 1.11.0 chunk split (see shell): +1,117 B gzip.
-    '/matches': { raw: 195_500, gzip: 80_000 },
+    '/matches': { raw: 223_000, gzip: 83_000 },
     // Custom field display on the company detail pane (see /talent/):
     // measured +11,741 B raw / +5,383 B gzip on both; shell→route reassignment
     // (total first-load JS on /companies/ fell -2.2 KiB gzip).
     // Vite+ 1.11.0 chunk split (see shell): +1,109 B gzip.
-    '/companies/markets/$market': { raw: 163_500, gzip: 66_500 },
+    '/companies/markets/$market': { raw: 188_000, gzip: 66_500 },
     // Vite+ 1.11.0 chunk split (see shell): +1,112 B gzip.
-    '/companies/': { raw: 162_000, gzip: 65_500 },
+    '/companies/': { raw: 186_000, gzip: 65_500 },
     // Digital products (2026-10-26). The store listing reuses the companies
     // list-and-detail split (search, Select filters, cursor pagination), so it
     // is budgeted like /companies/: measured 137.5 KiB raw / 52.8 KiB gzip.
     // The product page loads its checkout form and the Stripe mount lazily,
     // when the buyer starts buying: measured 100.9 KiB raw / 38.3 KiB gzip.
     // Both with the usual ~4 KiB gzip headroom.
-    '/products/': { raw: 145_000, gzip: 58_000 },
+    '/products/': { raw: 162_000, gzip: 58_000 },
     '/products/$productSlug': { raw: 108_000, gzip: 43_500 },
     // Saved-job pagination makes the full saved collection reachable. Its
     // shared cursor controls add ~1.6 KiB gzip (42.2 -> 43.8 KiB measured);
     // retain roughly the original 1.3 KiB headroom on this private route.
     // Custom field display (see /talent/): +10,550 / +4,623; shell→route
     // reassignment (shared shell fell -11.7 KiB gzip).
-    '/saved-jobs': { raw: 168_500, gzip: 68_000 },
+    '/saved-jobs': { raw: 192_000, gzip: 69_000 },
     // Custom field display (see /talent/): +10,566 / +4,639.
     // Typo hint (see /auth/verify-email-required): +2,034 / +1,194.
     // Shell→route reassignment (total first-load JS fell -0.4 KiB gzip).
-    '/companies/$companySlug/jobs/$jobSlug': { raw: 166_500, gzip: 69_000 },
+    '/companies/$companySlug/jobs/$jobSlug': { raw: 194_000, gzip: 70_000 },
     // The public profile's "Verified" badge on experience and education
     // (#332), with its two labels: measured 113,502 B raw / 43,120 B gzip
     // against main's 112,747 / 42,815 (+755 / +305). Raised by exactly the
@@ -350,7 +359,7 @@ const BUDGETS = {
     // Typo hint (see /auth/verify-email-required): +267 / +217, the
     // refused-domain message in the shared error messages.
     // Shell→route reassignment (total first-load JS fell -7.6 KiB gzip).
-    '/p/$handle': { raw: 144_000, gzip: 58_000 },
+    '/p/$handle': { raw: 166_000, gzip: 58_000 },
     // /email-preferences as section cards: one switch for all job alerts,
     // and a ⋯ menu per alert to pause, resume or delete it. Main measured
     // 79,619 B raw / 29,653 B gzip against the 80,000 / 30,000 default
@@ -365,7 +374,7 @@ const BUDGETS = {
     // +300), all route code and messages; the ⋯ menu was already loaded.
     // Raised by exactly the measured growth, keeping main's headroom.
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    '/email-preferences': { raw: 175_000, gzip: 67_500 },
+    '/email-preferences': { raw: 200_000, gzip: 73_000 },
     // The Connected assistants card (list and disconnect the AI assistants
     // a person has signed in to the board's MCP server). Main measured
     // 99,432 B raw / 37,069 B gzip against 100,500 / 37,500 (1,068 / 431 B
@@ -379,7 +388,7 @@ const BUDGETS = {
     // Raised by exactly the measured growth, keeping main's headroom;
     // accepted by the operator on 2026-11-24.
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    '/settings': { raw: 126_000, gzip: 48_500 },
+    '/settings': { raw: 149_000, gzip: 54_000 },
     // The MCP consent page's scope picker (#425): a checkbox per scope with
     // its translated label, sentence and badges, for personal agents that
     // ask for fine scopes. Main measured 68,490 B raw / 27,925 B gzip
@@ -387,7 +396,7 @@ const BUDGETS = {
     // (+6,863 / +2,156). Raised by exactly the measured growth over the
     // default, keeping main's headroom; accepted by the operator on
     // 2026-11-24.
-    '/authorize': { raw: 86_863, gzip: 36_400 },
+    '/authorize': { raw: 102_000, gzip: 37_500 },
     // The email typo hint ("Did you mean jane@gmail.com?") on sign-up and
     // the job alert form: the hint, its message, and the refused-domain
     // messages (alone, and with the correction in the same line). The domain checker itself loads on the first blur. Raised
@@ -395,18 +404,18 @@ const BUDGETS = {
     // Measured 90,536 B raw / 37,266 B gzip against main's 87,951 / 35,768
     // (+2,585 / +1,498); the sign-up form shares this route's auth chunk.
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    '/auth/verify-email-required': { raw: 106_000, gzip: 44_500 },
+    '/auth/verify-email-required': { raw: 124_000, gzip: 48_000 },
     // Typo hint (see /auth/verify-email-required): +2,396 / +1,349;
     // shell→route reassignment.
-    '/employers/invites/accept': { raw: 98_000, gzip: 40_500 },
+    '/employers/invites/accept': { raw: 117_000, gzip: 43_500 },
     // Shell→route reassignment after auth route loader extraction (shared shell
     // fell -11.1 KiB gzip; total first-load JS fell -9.8+ KiB gzip on both).
-    '/auth/sign-in': { raw: 80_000, gzip: 33_500 },
-    '/auth/employer/sign-up': { raw: 80_000, gzip: 33_000 },
+    '/auth/sign-in': { raw: 94_000, gzip: 36_500 },
+    '/auth/employer/sign-up': { raw: 95_000, gzip: 37_000 },
     // Shell→route reassignment after Card left the shared shell (total
     // first-load JS fell net on both routes).
-    '/companies/$companySlug/': { raw: 80_000, gzip: 31_500 },
-    '/tip': { raw: 80_000, gzip: 31_000 },
+    '/companies/$companySlug/': { raw: 86_000, gzip: 31_500 },
+    '/tip': { raw: 88_000, gzip: 32_500 },
   },
 };
 
@@ -488,6 +497,7 @@ function deferredPreloadsFromScripts(scripts) {
 // the root's preloads either.
 const shellFiles = unique([
   ...(rootRoute.preloads ?? []),
+  ...deferredPreloadsFromScripts(rootRoute.scripts),
   ...(rootRoute.scripts ?? [])
     .map(
       (script) =>

@@ -48,13 +48,17 @@ function builtManifest(): TestManifest {
 }
 
 describe('loadShellEntryAfterStyles', () => {
-  it('loads the entry from an inline script, drops its preload, and defers route preloads behind CSS', () => {
+  it('loads the entry from an inline script, defers extra shell JS chunks and route preloads behind CSS', () => {
     const manifest = loadShellEntryAfterStyles(builtManifest());
 
-    expect(manifest.routes.__root__).toEqual({
-      preloads: ['/assets/shared-def.js'],
-      scripts: [{ children: 'import("/assets/index-abc.js")' }],
-      css: ['/assets/index-abc.css'],
+    expect(manifest.routes.__root__.preloads).toEqual([]);
+    expect(manifest.routes.__root__.css).toEqual(['/assets/index-abc.css']);
+    expect(manifest.routes.__root__.scripts).toHaveLength(2);
+    expect(manifest.routes.__root__.scripts?.[0]?.children).toContain(
+      '/assets/shared-def.js',
+    );
+    expect(manifest.routes.__root__.scripts?.[1]).toEqual({
+      children: 'import("/assets/index-abc.js")',
     });
     expect(manifest.routes['/blog/$postSlug'].preloads).toEqual([]);
     expect(manifest.routes['/blog/$postSlug'].scripts).toHaveLength(1);
@@ -102,9 +106,13 @@ describe('wrapStartManifestModule', () => {
     } = await import(`data:text/javascript,${encodeURIComponent(wrapped)}`);
 
     const first = module.tsrStartManifest();
-    expect(first.routes.__root__.scripts).toEqual([
-      { children: 'import("/assets/index-abc.js")' },
-    ]);
+    expect(first.routes.__root__.scripts).toHaveLength(2);
+    expect(first.routes.__root__.scripts?.[0]?.children).toContain(
+      '/assets/shared-def.js',
+    );
+    expect(first.routes.__root__.scripts?.[1]).toEqual({
+      children: 'import("/assets/index-abc.js")',
+    });
     // Subsequent calls reuse the memoized manifest instead of re-transforming every route.
     expect(module.tsrStartManifest()).toBe(first);
   });

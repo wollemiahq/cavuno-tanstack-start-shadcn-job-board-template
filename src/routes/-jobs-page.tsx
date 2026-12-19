@@ -35,9 +35,20 @@ export function JobsPage() {
   const navigate = useNavigate({ from: '/jobs/' });
   const isDesktop = useDesktopMedia();
   const locale = getLocale();
+  const jobVms = useMemo(
+    () => page.data.map((job) => toJobCardVM(job, locale, board)),
+    [page.data, locale, board],
+  );
+  // Mirror JobSearchPage's selectableSlugs desktop default (first linkable job)
+  // immediately so detail RPCs start on the first desktop commit instead of
+  // waiting for useSearchSelection's async router replace navigation.
+  const firstSelectableSlug =
+    jobVms.find((vm) => vm.jobSlug && vm.detailHref)?.jobSlug ?? undefined;
   const selectedSlug = page.data.some((job) => job.slug === search.selectedJob)
     ? search.selectedJob
-    : undefined;
+    : isDesktop
+      ? firstSelectableSlug
+      : undefined;
   const selectedCard = selectedSlug
     ? page.data.find((job) => job.slug === selectedSlug)
     : undefined;
@@ -51,11 +62,6 @@ export function JobsPage() {
     undefined,
     shouldLoadDetail,
     user?.id ?? null,
-  );
-
-  const jobVms = useMemo(
-    () => page.data.map((job) => toJobCardVM(job, locale, board)),
-    [page.data, locale, board],
   );
   const viewer = useMemo(
     () => (user ? { emailVerified: user.emailVerified } : null),
