@@ -240,4 +240,38 @@ describe('Search results composition', () => {
     ).toHaveAttribute('data-side', 'end');
     expect(container.querySelector('[data-side="start"]')).toBeNull();
   });
+
+  it('aligns rail layout and visibility breakpoints on height-aware media queries', () => {
+    const { container } = render(
+      <SearchResultsLayout
+        startAd={<AdRail label="Start ad">Start</AdRail>}
+        endAd={<AdRail label="End ad">End</AdRail>}
+        list={<SearchResultsList label="Results">Results</SearchResultsList>}
+        detail={<SearchResultDetail label="Detail">Detail</SearchResultDetail>}
+      />,
+    );
+
+    const layout = container.querySelector(
+      '[data-slot="search-results-layout"]',
+    );
+    const core = container.querySelector('[data-slot="search-results-core"]');
+    const startRail = screen.getByRole('complementary', { name: 'Start ad' });
+    const endRail = screen.getByRole('complementary', { name: 'End ad' });
+
+    expect(layout?.className).toContain(
+      '[@media(min-width:1440px)_and_(max-width:1599.98px)_and_(min-height:700px)]:grid-cols-[minmax(0,80rem)_10rem]',
+    );
+    expect(layout?.className).toContain(
+      '[@media(min-width:1600px)_and_(min-height:700px)]:grid-cols-[10rem_minmax(0,80rem)_10rem]',
+    );
+    expect(core?.className).toContain(
+      '[@media(min-width:1600px)_and_(min-height:700px)]:col-start-2',
+    );
+    expect(startRail.className).toContain(
+      '[@media(min-width:1600px)_and_(min-height:700px)]:block',
+    );
+    expect(endRail.className).toContain(
+      '[@media(min-width:1440px)_and_(min-height:700px)]:block',
+    );
+  });
 });

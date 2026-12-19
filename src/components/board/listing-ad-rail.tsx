@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { m } from '../../paraglide/messages';
 import { useBoardAdPreview } from './board-ad-preview';
@@ -25,40 +25,38 @@ const RAIL_MIN_WIDTH = '(min-width: 1440px) and (min-height: 700px)';
 // A second rail leaves the core under ~60rem until very wide viewports.
 const DUAL_RAIL_MIN_WIDTH = '(min-width: 1600px) and (min-height: 700px)';
 
-function useMediaMatch(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const sync = () => setMatches(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, [query]);
-  return matches;
-}
-
-/** Seek-style 160×600 rail, or an explicit test override. Collapses when ads are off. */
+/**
+ * Seek-style 160×600 rail, or an explicit test override. Collapses when ads are off.
+ *
+ * The rail shell renders on SSR so CSS reserves its grid track on wide viewports
+ * from first paint (zero CLS on hydration), while `BoardAdSlot`'s `media` gate
+ * ensures hidden viewports never request an ad impression.
+ */
 export function listingAdRail(
   override: AdPlacement | undefined,
   side: 'start' | 'end',
   ads: BoardAdsConfig,
-  wide: boolean,
+  allowed: boolean,
   preview = false,
 ): ReactElement<AdRailProps> | undefined {
   if (override) {
     return <AdRail label={override.label}>{override.content}</AdRail>;
   }
-  if (!wide) return undefined;
+  if (!allowed) return undefined;
   if (!preview && (!ads.enabled || !ads.clientId)) return undefined;
   const placement = side === 'start' ? 'search:rail.start' : 'search:rail.end';
   if (side === 'start' && !adsSlot(placement)) return undefined;
   if (!preview && !resolveAdsSlot(placement, ads.defaultSlotId))
     return undefined;
+  const media = side === 'start' ? DUAL_RAIL_MIN_WIDTH : RAIL_MIN_WIDTH;
   return (
     <AdRail label={m.adRail_label()}>
-      {wide ? (
-        <BoardAdSlot placement={placement} ads={ads} layout="rail" />
-      ) : null}
+      <BoardAdSlot
+        placement={placement}
+        ads={ads}
+        layout="rail"
+        media={media}
+      />
     </AdRail>
   );
 }
@@ -68,19 +66,11 @@ export function useListingAdRails(
   startOverride?: AdPlacement,
   endOverride?: AdPlacement,
 ) {
-  const wide = useMediaMatch(RAIL_MIN_WIDTH);
-  const dualWide = useMediaMatch(DUAL_RAIL_MIN_WIDTH);
   const { previewAds } = useBoardAdPreview();
   const { adsAllowed } = useCookieConsent();
   const allowed = previewAds || adsAllowed;
   return {
-    startAd: listingAdRail(
-      startOverride,
-      'start',
-      ads,
-      dualWide && allowed,
-      previewAds,
-    ),
-    endAd: listingAdRail(endOverride, 'end', ads, wide && allowed, previewAds),
+    startAd: listingAdRail(startOverride, 'start', ads, allowed, previewAds),
+    endAd: listingAdRail(endOverride, 'end', ads, allowed, previewAds),
   };
 }
