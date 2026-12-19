@@ -19,7 +19,8 @@ import {
 } from '../lib/employer-loader-auth';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
-import { getCompanyWorkspace, getJob } from '../server/employers';
+import { getCompanyJobFormWorkspace } from '../server/employer-workspace';
+import { getJob } from '../server/employers';
 import { getRemotePermits, getSeoBase } from '../server/queries';
 import { useGlobalLocationSuggestions } from './-use-global-location-suggestions';
 
@@ -36,7 +37,7 @@ export const Route = createFileRoute(
   loader: async ({ params, location }) => {
     try {
       const [workspace, job, remotePermits, seo] = await Promise.all([
-        getCompanyWorkspace({ data: { slug: params.slug } }),
+        getCompanyJobFormWorkspace({ data: { slug: params.slug } }),
         getJob({ data: { slug: params.slug, id: params.jobId } }),
         getRemotePermits().catch(() => null),
         getSeoBase(),

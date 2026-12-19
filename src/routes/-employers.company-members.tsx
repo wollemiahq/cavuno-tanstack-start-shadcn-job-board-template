@@ -18,9 +18,9 @@ import {
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
 import { getSessionUser } from '../server/account';
+import { getCompanyMembership } from '../server/employer-workspace';
 import {
   createCompanyInvite,
-  getCompanyWorkspace,
   leaveCompany,
   listCompanyInvites,
   listCompanyMembers,
@@ -51,9 +51,9 @@ function teamMembersSubtitle(count: number) {
 }
 
 export type CompanyMembersLoaderDependencies = {
-  getCompanyWorkspace: (
-    ...args: Parameters<typeof getCompanyWorkspace>
-  ) => ReturnType<typeof getCompanyWorkspace>;
+  getCompanyMembership: (
+    ...args: Parameters<typeof getCompanyMembership>
+  ) => ReturnType<typeof getCompanyMembership>;
   listCompanyMembers: (
     ...args: Parameters<typeof listCompanyMembers>
   ) => ReturnType<typeof listCompanyMembers>;
@@ -70,7 +70,7 @@ export type CompanyMembersLoaderDependencies = {
 };
 
 const companyMembersLoaderDependencies: CompanyMembersLoaderDependencies = {
-  getCompanyWorkspace,
+  getCompanyMembership,
   listCompanyMembers,
   listCompanyInvites,
   getSessionUser,
@@ -91,7 +91,9 @@ export function createCompanyMembersLoader(
     const loaderDependencies = dependencies ?? companyMembersLoaderDependencies;
     try {
       const [workspace, members, invites, user, seo] = await Promise.all([
-        loaderDependencies.getCompanyWorkspace({ data: { slug: params.slug } }),
+        loaderDependencies.getCompanyMembership({
+          data: { slug: params.slug },
+        }),
         loaderDependencies.listCompanyMembers({ data: { slug: params.slug } }),
         loaderDependencies.listCompanyInvites({ data: { slug: params.slug } }),
         loaderDependencies.getSessionUser(),

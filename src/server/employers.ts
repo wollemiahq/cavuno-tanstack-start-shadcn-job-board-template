@@ -49,6 +49,7 @@ import {
 } from '../lib/session-middleware';
 import { gatedRead } from './board-access';
 import { listingRadiusKm, placeListingSort } from './listing-place-cache';
+import { requireVerifiedBoardUser } from './me-verification';
 import { withNamedFeatures } from './post-plans';
 
 import {
@@ -150,10 +151,7 @@ export const verifiedBoardUserMiddleware = createMiddleware({
 })
   .middleware([requireSessionMiddleware, boardAccessMiddleware])
   .server(async ({ next, context }) => {
-    const me = await getBoard().me.retrieve(undefined, {
-      headers: authedHeaders(context),
-    });
-    if (!me.emailVerified) throw new Error('EMAIL_UNVERIFIED');
+    await requireVerifiedBoardUser(authedHeaders(context));
     return next({ context });
   });
 

@@ -38,6 +38,7 @@ import {
   unblockUser,
   unsendMessage,
 } from '@/server/messaging';
+import { getThreadMessages } from '@/server/messaging-thread';
 import type {
   BlockStatus,
   BlockedUser,
@@ -53,6 +54,7 @@ export type MessagesRuntimeDependencies = {
   editMessage: typeof editMessage;
   getInbox: typeof getInbox;
   getThread: typeof getThread;
+  getThreadMessages: typeof getThreadMessages;
   markRead: typeof markRead;
   reportMessage: typeof reportMessage;
   sendReply: typeof sendReply;
@@ -68,6 +70,7 @@ export const messagesRuntimeDependencies: MessagesRuntimeDependencies = {
   editMessage,
   getInbox,
   getThread,
+  getThreadMessages,
   markRead,
   reportMessage,
   sendReply,
@@ -381,21 +384,28 @@ export function ThreadController({
         const visited = new Set<string | undefined>();
         do {
           visited.add(currentCursor);
-          const result = await dependencies.getThread({
-            data: { id: initialConversation.id, cursor: currentCursor },
-          });
-          if (inFlight.current !== request) return;
-          const next = result.messages.nextCursor;
-          if (result.messages.hasMore && (!next || visited.has(next)))
+          let nextMessages: ListEnvelope<Message>;
+          if (currentCursor !== undefined) {
+            nextMessages = await dependencies.getThreadMessages({
+              data: { id: initialConversation.id, cursor: currentCursor },
+            });
+            if (inFlight.current !== request) return;
+          } else {
+            const result = await dependencies.getThread({
+              data: { id: initialConversation.id },
+            });
+            if (inFlight.current !== request) return;
+            setConversation(result.conversation);
+            setBlocked(result.blockStatus.blocked);
+            nextMessages = result.messages;
+          }
+          const next = nextMessages.nextCursor;
+          if (nextMessages.hasMore && (!next || visited.has(next)))
             throw new Error('Invalid message cursor');
-          setConversation(result.conversation);
-          setMessages((current) =>
-            mergeMessages(current, result.messages.data),
-          );
-          setBlocked(result.blockStatus.blocked);
-          setPage({ nextCursor: next, hasMore: result.messages.hasMore });
+          setMessages((current) => mergeMessages(current, nextMessages.data));
+          setPage({ nextCursor: next, hasMore: nextMessages.hasMore });
           setSyncError(null);
-          if (!refreshHistory || !result.messages.hasMore) break;
+          if (!refreshHistory || !nextMessages.hasMore) break;
           currentCursor = next ?? undefined;
         } while (currentCursor !== undefined);
       } catch (error) {

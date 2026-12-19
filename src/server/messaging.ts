@@ -89,15 +89,19 @@ export const getThread = createServerFn({ method: 'GET' })
       const board = getBoard();
       const headers = { ...context.authHeaders, ...access };
       await requireVerifiedBoardUser(headers);
+      // listMessages only needs the conversation id, so start it alongside
+      // conversations.retrieve instead of waiting a full RTT behind it.
+      const messagesP = board.me.conversations.listMessages(
+        data.id,
+        { limit: 200, cursor: data.cursor },
+        { headers },
+      );
+      messagesP.catch(() => undefined);
       const conversation = await board.me.conversations.retrieve(data.id, {
         headers,
       });
       const [messages, blockStatus] = await Promise.all([
-        board.me.conversations.listMessages(
-          data.id,
-          { limit: 200, cursor: data.cursor },
-          { headers },
-        ),
+        messagesP,
         board.me.blocks.status(conversation.counterparty.boardUserId, {
           headers,
         }),

@@ -19,7 +19,7 @@ import {
 } from '../lib/employer-loader-auth';
 import { m } from '../paraglide/messages';
 import { getLocale } from '../paraglide/runtime';
-import { getCompanyWorkspace } from '../server/employers';
+import { getCompanyJobFormWorkspace } from '../server/employer-workspace';
 import { getPostingMembershipPlans } from '../server/membership-pages';
 import { getRemotePermits, getSeoBase } from '../server/queries';
 import { useMembershipOffer } from './-membership-offer';
@@ -46,7 +46,7 @@ export const Route = createFileRoute('/employers/companies/$slug/jobs/new')({
     try {
       const [workspace, remotePermits, seo, membershipPlans] =
         await Promise.all([
-          getCompanyWorkspace({ data: { slug: params.slug } }),
+          getCompanyJobFormWorkspace({ data: { slug: params.slug } }),
           // Taxonomy garnish — the form falls back to countries-only.
           getRemotePermits().catch(() => null),
           getSeoBase(),
