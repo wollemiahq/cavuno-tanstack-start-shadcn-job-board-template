@@ -44,6 +44,11 @@ import { useGlobalLocationSuggestions } from './-use-global-location-suggestions
 import { boardForms } from '@/board/form-layout';
 import { verificationsByKey } from '@/board/item-verification';
 import {
+  buildProfileChecklist,
+  readProfileCompleteness,
+  shouldShowVisibilityHoldBanner,
+} from '@/board/talent-profile-completeness';
+import {
   CandidateProfilePendingPage,
   CandidateRouteErrorPage,
 } from '@/components/candidate-route-state';
@@ -67,6 +72,15 @@ const LazyCollectionVerificationCard = lazy(() =>
   import('@/components/collection-verification-card').then(
     ({ CollectionVerificationCard }) => ({
       default: CollectionVerificationCard,
+    }),
+  ),
+);
+
+// The visibility-hold banner loads only when a visible profile is missing required fields.
+const LazyProfileVisibilityHoldBanner = lazy(() =>
+  import('@/components/profile-visibility-hold-banner').then(
+    ({ ProfileVisibilityHoldBanner }) => ({
+      default: ProfileVisibilityHoldBanner,
     }),
   ),
 );
@@ -173,19 +187,19 @@ function CandidateAccountPage({
       key: 'headline',
       label: m.profileForm_headlineLabel(),
       done: Boolean(profile.headline?.trim()),
-      href: '#profile',
+      href: '#profile-headline',
     },
     {
       key: 'bio',
       label: m.profileForm_bioLabel(),
       done: Boolean(profile.bio?.trim()),
-      href: '#profile',
+      href: '#profile-bio',
     },
     {
       key: 'location',
       label: m.profileForm_locationLabel(),
       done: Boolean(profile.location?.trim()),
-      href: '#profile',
+      href: '#profile-location',
     },
     {
       key: 'resume',
@@ -223,23 +237,37 @@ function CandidateAccountPage({
       href: '#languages',
     },
   ];
-  // A hidden field has nothing to complete. The checklist keys are the
-  // layout keys, except the photo (`avatar`) and the resume (not a layout
-  // field, so always listed).
-  const checklist = allChecklist.filter(
-    (item) =>
-      item.key === 'resume' ||
-      shown.has(item.key === 'photo' ? 'avatar' : item.key),
-  );
+  const { missingRequiredFields } = readProfileCompleteness(profile);
+  const missingRequired = {
+    missingRequiredFields,
+    entries,
+    profileFields,
+  };
+  const showVisibilityHoldBanner = shouldShowVisibilityHoldBanner(profile);
+  const checklist = buildProfileChecklist({
+    baseItems: allChecklist,
+    entries,
+    profile,
+    nameLabel: m.profileForm_displayNameLabel(),
+    customFields,
+    objectReferences,
+  });
 
   return (
     <CandidateShell
       title={m.accountHome_title()}
-      actions={<ResumeImportDialog resume={resume} />}
+      actions={
+        <ResumeImportDialog resume={resume} missingRequired={missingRequired} />
+      }
       aside={<ProfileCompletenessCard items={checklist} />}
       asideLabel={m.profileCompleteness_regionLabel()}
     >
       <div className="space-y-6">
+        {showVisibilityHoldBanner ? (
+          <Suspense fallback={null}>
+            <LazyProfileVisibilityHoldBanner {...missingRequired} />
+          </Suspense>
+        ) : null}
         <Card id="profile">
           <CardHeader>
             <CardTitle>
