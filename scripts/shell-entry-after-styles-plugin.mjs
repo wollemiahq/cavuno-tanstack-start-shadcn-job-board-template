@@ -84,14 +84,36 @@ export function loadShellEntryAfterStyles(manifest, fontHrefs = []) {
     ).__cavunoEarlyHintFonts = fontHrefs;
   }
 
+  const rootPreloads = rootRoute.preloads ?? [];
+  /** @type {unknown[]} */
+  const keptRootPreloads = [];
+  /** @type {string[]} */
+  const deferredRootHrefs = [];
+  for (const preload of rootPreloads) {
+    const href = hrefOf(preload);
+    if (entries.includes(href)) continue;
+    if (href.endsWith('.js')) {
+      deferredRootHrefs.push(href);
+    } else {
+      keptRootPreloads.push(preload);
+    }
+  }
+  const rootScripts =
+    deferredRootHrefs.length > 0
+      ? [
+          {
+            children: `setTimeout(function(){var h=document.head;if(!h)return;var p=${JSON.stringify(deferredRootHrefs)};for(var i=0;i<p.length;i++){var l=document.createElement("link");l.rel="modulepreload";l.href=p[i];h.appendChild(l)}},0)`,
+          },
+          ...nextScripts,
+        ]
+      : nextScripts;
+
   /** @type {Record<string, typeof rootRoute>} */
   const nextRoutes = {
     __root__: {
       ...rootRoute,
-      preloads: (rootRoute.preloads ?? []).filter(
-        (preload) => !entries.includes(hrefOf(preload)),
-      ),
-      scripts: nextScripts,
+      preloads: keptRootPreloads,
+      scripts: rootScripts,
     },
   };
 

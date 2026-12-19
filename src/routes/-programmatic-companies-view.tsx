@@ -8,6 +8,7 @@ import { profileLayoutFields } from '@/board/custom-field-display';
 import { CompanySearchPage } from '@/components/board/company-search-page';
 import { breadcrumbsCopy } from '@/copy-groups/breadcrumbs';
 import { jobDetailCopy } from '@/copy-groups/job-detail';
+import { useDesktopMedia } from '@/hooks/use-desktop-media';
 import {
   includeSelectedCompanyMarket,
   type CompaniesSearch,
@@ -72,10 +73,15 @@ export function ProgrammaticCompaniesView({
     breadcrumbs: breadcrumbsCopy(),
     jobDetail: jobDetailCopy(),
   };
+  const isDesktop = useDesktopMedia();
   const marketOptions = includeSelectedCompanyMarket(markets, market);
-  const selectedCard = search.selectedCompany
-    ? page.data.find((company) => company.slug === search.selectedCompany)
-    : undefined;
+  // Mirror useSearchSelection's desktop default (first visible company)
+  // immediately so detail RPCs start on the first desktop commit instead of
+  // waiting for useSearchSelection's async router replace navigation.
+  const selectedCard =
+    (search.selectedCompany
+      ? page.data.find((company) => company.slug === search.selectedCompany)
+      : undefined) ?? (isDesktop ? page.data[0] : undefined);
   const selectedCompany = useSelectedCompany(selectedCard?.slug, undefined, {
     hasSalaries: (selectedCard?.salarySampleCount ?? 0) > 0,
   });

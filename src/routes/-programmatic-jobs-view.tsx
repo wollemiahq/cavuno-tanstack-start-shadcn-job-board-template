@@ -112,9 +112,20 @@ export function ProgrammaticJobsView({
   // SAFETY: This component only uses stable search-object updates supported by
   // TanStack navigate; route-specific typing is erased at this shared view seam.
   const navigate = routeNavigate as LooseNavigate;
+  const jobVms = useMemo(
+    () => jobs.map((job) => toJobCardVM(job, locale, board, distanceUnit)),
+    [jobs, locale, board, distanceUnit],
+  );
+  // Mirror JobSearchPage's selectableSlugs desktop default (first linkable job)
+  // immediately so detail RPCs start on the first desktop commit instead of
+  // waiting for useSearchSelection's async router replace navigation.
+  const firstSelectableSlug =
+    jobVms.find((vm) => vm.jobSlug && vm.detailHref)?.jobSlug ?? undefined;
   const selectedSlug = jobs.some((job) => job.slug === filters.selectedJob)
     ? filters.selectedJob
-    : undefined;
+    : isDesktop
+      ? firstSelectableSlug
+      : undefined;
   const selectedCard = selectedSlug
     ? jobs.find((job) => job.slug === selectedSlug)
     : undefined;
@@ -126,10 +137,6 @@ export function ProgrammaticJobsView({
     undefined,
     shouldLoadDetail,
     user?.id ?? null,
-  );
-  const jobVms = useMemo(
-    () => jobs.map((job) => toJobCardVM(job, locale, board, distanceUnit)),
-    [jobs, locale, board, distanceUnit],
   );
   const viewer = useMemo(
     () => (user ? { emailVerified: user.emailVerified } : null),

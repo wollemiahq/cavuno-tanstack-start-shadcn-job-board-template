@@ -229,20 +229,8 @@ describe('MasterDetailLink', () => {
       </InPlaceListingSelect>,
     );
     const link = await screen.findByRole('link', { name: 'Staff' });
-    expect(link).toHaveAttribute('data-no-speculation', '');
     fireEvent.pointerEnter(link);
     expect(onPrefetch).toHaveBeenCalledWith('staff-engineer');
-  });
-
-  it('omits data-no-speculation on mobile so Speculation Rules can still prefetch canonical detail', async () => {
-    mockDesktop(false);
-    renderLink(
-      <PreferListingWorkspace>
-        <MasterDetailLink destination={destination}>Staff</MasterDetailLink>
-      </PreferListingWorkspace>,
-    );
-    const link = await screen.findByRole('link', { name: 'Staff' });
-    expect(link).not.toHaveAttribute('data-no-speculation');
   });
 
   it('openInNewTab sets target and never intercepts', async () => {

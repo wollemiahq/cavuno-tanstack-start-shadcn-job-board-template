@@ -105,7 +105,6 @@ import {
   type ShellBreadcrumbLabels,
   type ShellBreadcrumbPrivateLabels,
 } from '@/lib/shell-breadcrumb';
-import { buildSpeculationRulesJson } from '@/lib/speculation-rules';
 import { staleChunkReloadScript } from '@/lib/stale-chunk-reload';
 import { talentSearchFromHeader } from '@/lib/talent-search';
 import { publishTalentSearchEdit } from '@/lib/talent-search-edits';
@@ -939,15 +938,6 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <ClientErrorReportingBoot />
           {children}
           <DeferredToaster />
-          {/* Speculative document prefetch on hover for public routes (speeds up
-            pre-hydration clicks and hard landings; excludes auth/private/API
-            in both canonical and localized URL words). */}
-          <script
-            type="speculationrules"
-            dangerouslySetInnerHTML={{
-              __html: buildSpeculationRulesJson(locale),
-            }}
-          />
           <Scripts />
         </body>
       </html>
