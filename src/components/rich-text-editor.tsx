@@ -63,12 +63,9 @@ export interface RichTextEditorProps {
   maxCharacters?: number;
 }
 
-/**
- * Hosted-board HTML bodies — job descriptions and company about — cap at
- * 25,000 characters. Every authoring surface passes this so a long paste
- * clips to the remaining budget instead of being rejected.
- */
-export const RICH_TEXT_MAX_CHARACTERS = 25_000;
+import { RICH_TEXT_MAX_CHARACTERS } from '../lib/rich-text-limits';
+
+export { RICH_TEXT_MAX_CHARACTERS };
 
 interface RichTextEditorChain {
   extendMarkRange: (mark: string) => RichTextEditorChain;

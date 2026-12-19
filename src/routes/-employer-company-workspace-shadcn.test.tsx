@@ -974,7 +974,7 @@ describe('employer company workspace', () => {
     expect(jobsActions.toastSuccess).not.toHaveBeenCalled();
   });
 
-  it('keeps the company profile editable in place with the public link visible', () => {
+  it('keeps the company profile editable in place with the public link visible', async () => {
     renderProfile();
 
     expect(
@@ -1002,7 +1002,7 @@ describe('employer company workspace', () => {
     expect(screen.getByText('facebook.com/')).toBeInTheDocument();
     expect(screen.getByText('instagram.com/')).toBeInTheDocument();
     expect(
-      screen.getByRole('toolbar', {
+      await screen.findByRole('toolbar', {
         name: m.employerProfile_aboutHeading(),
       }),
     ).toBeInTheDocument();

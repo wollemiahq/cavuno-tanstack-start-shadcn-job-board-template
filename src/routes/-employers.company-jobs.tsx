@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { formatDate } from '@cavuno/board/format';
 import { Await, Link } from '@tanstack/react-router';
@@ -43,10 +43,7 @@ import {
   canContactBoard,
   type BoardContact,
 } from '@/components/board/board-contact-button';
-import {
-  EmployerStatsChart,
-  EmployerStatsChartPending,
-} from '@/components/employer/employer-stats-chart';
+import { EmployerStatsChartPending } from '@/components/employer/employer-stats-chart-pending';
 import {
   JobPostPurchaseTracker,
   type GetJobPostingCheckoutAction,
@@ -107,6 +104,12 @@ import type {
   EmployerJobStatsPoint,
   EmployerJobSummary,
 } from '@cavuno/board';
+
+const LazyEmployerStatsChart = lazy(() =>
+  import('@/components/employer/employer-stats-chart').then(
+    ({ EmployerStatsChart }) => ({ default: EmployerStatsChart }),
+  ),
+);
 
 export type CompanyJobsLoaderDependencies = {
   getCompanyWorkspace: (
@@ -487,9 +490,11 @@ export function CompanyJobsPageView({
                 fallback={<EmployerStatsChartPending />}
               >
                 {(points) => (
-                  <EmployerStatsChart
-                    vm={toEmployerStatsChartVM(points, getLocale())}
-                  />
+                  <Suspense fallback={<EmployerStatsChartPending />}>
+                    <LazyEmployerStatsChart
+                      vm={toEmployerStatsChartVM(points, getLocale())}
+                    />
+                  </Suspense>
                 )}
               </Await>
 

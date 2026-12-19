@@ -90,12 +90,9 @@ import {
   invoiceBillingIncomplete,
   type InvoiceBillingDraft,
 } from '@/components/invoice-billing-fields';
+import { LazyRichTextEditor } from '@/components/lazy-rich-text-editor';
 import type { LocationSuggestionState } from '@/components/location-combobox';
 import { PlaceTagsField } from '@/components/place-tags-field';
-import {
-  RichTextEditor,
-  RICH_TEXT_MAX_CHARACTERS,
-} from '@/components/rich-text-editor';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -140,6 +137,7 @@ import {
   hasJobPostingProduct,
 } from '@/lib/job-posting-catalog';
 import { isMembershipRequiredCode } from '@/lib/membership-required';
+import { RICH_TEXT_MAX_CHARACTERS } from '@/lib/rich-text-limits';
 import { fromStripeAmount } from '@/lib/stripe-currency';
 import type {
   AgencyClientAccess,
@@ -1743,7 +1741,7 @@ function JobFormFields({
         return (
           <Field data-invalid={fieldErrors.description || undefined}>
             <FieldLabel>{m.postJob_descriptionLabel()}</FieldLabel>
-            <RichTextEditor
+            <LazyRichTextEditor
               value={form.description}
               onChange={(value) => set('description', value)}
               ariaLabel={m.postJob_descriptionLabel()}

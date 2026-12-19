@@ -6,7 +6,8 @@ import type { EmployerProfileViewsVM } from '@/board/employer-stats-view-model';
 import { Card, CardContent } from '@/components/ui/card';
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart';
 import { useDirection } from '@/components/ui/direction';
-import { Spinner } from '@/components/ui/spinner';
+
+export { EmployerProfileViewsStatPending } from './employer-profile-views-stat-pending';
 
 /**
  * Compact profile-views stat for the company-profile page header — the
@@ -104,24 +105,4 @@ export function EmployerProfileViewsStat({
 
 export function employerProfileViewsDirection(direction: 'ltr' | 'rtl') {
   return direction === 'rtl';
-}
-
-/**
- * Deferred-load fallback for {@link EmployerProfileViewsStat} — the same compact
- * card with a spinner, so the profile form paints first and the stat reserves
- * its space instead of shifting layout when the data streams in.
- */
-export function EmployerProfileViewsStatPending() {
-  return (
-    <Card size="sm">
-      <CardContent
-        className="text-muted-foreground flex items-center gap-2 text-sm"
-        role="status"
-        aria-live="polite"
-      >
-        <Spinner aria-hidden />
-        <span>{m.employerProfileViews_loadingLabel()}</span>
-      </CardContent>
-    </Card>
-  );
 }
