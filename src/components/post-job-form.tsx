@@ -18,6 +18,7 @@ import {
   type RemotePermitSelection,
   type SalaryTimeframe,
 } from '../lib/post-form';
+import { RICH_TEXT_MAX_CHARACTERS } from '../lib/rich-text-limits';
 import { salaryCurrencyOptions } from '../lib/salary-currencies';
 import { m } from '../paraglide/messages';
 import {
@@ -28,11 +29,7 @@ import {
   type InvoiceBillingDraft,
 } from './invoice-billing-fields';
 import { PageSection } from './layout/page';
-import {
-  RichTextEditor,
-  RICH_TEXT_MAX_CHARACTERS,
-  type RichTextEditorProps,
-} from './rich-text-editor';
+import { LazyRichTextEditor } from './lazy-rich-text-editor';
 import { Alert, AlertDescription } from './ui/alert';
 import {
   Attachment,
@@ -84,6 +81,7 @@ import type {
   SubmitJobInput,
   SubmitJobResult,
 } from '../server/post';
+import type { RichTextEditorProps } from './rich-text-editor';
 import { employmentTypeChoices } from '@/board/employment-type-choices';
 import {
   formEntryKey,
@@ -255,7 +253,7 @@ export function PostJobForm({
   onLogoFetch,
   onLogoUpload,
   onCheckout,
-  DescriptionEditor = RichTextEditor,
+  DescriptionEditor = LazyRichTextEditor,
   contact = null,
 }: PostJobFormProps) {
   // The operator's field order (or the pre-layout order on an older API).

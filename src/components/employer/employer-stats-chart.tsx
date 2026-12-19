@@ -27,7 +27,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { Spinner } from '@/components/ui/spinner';
+
+export { EmployerStatsChartPending } from './employer-stats-chart-pending';
 
 /**
  * Employer reporting chart — daily views + apply clicks across the company's
@@ -184,32 +185,6 @@ export function EmployerStatsChart({ vm }: { vm: EmployerStatsChartVM }) {
             </ComposedChart>
           </ChartContainer>
         )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/**
- * Deferred-load fallback for {@link EmployerStatsChart} — the same card at the
- * chart's height with a spinner, so the table above paints first and the chart
- * area reserves its space instead of shifting layout when the data streams in.
- */
-export function EmployerStatsChartPending() {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{m.employerStats_chartTitle()}</CardTitle>
-        <CardDescription>{m.employerStats_chartCaption()}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div
-          className="text-muted-foreground flex h-64 w-full items-center justify-center gap-2 text-sm"
-          role="status"
-          aria-live="polite"
-        >
-          <Spinner aria-hidden />
-          <span>{m.employerStats_loadingLabel()}</span>
-        </div>
       </CardContent>
     </Card>
   );

@@ -167,23 +167,16 @@ const BUDGETS = {
     // Shell→route reassignment after public-route loader splitting (total
     // first-load JS on `/` fell 244.4 → 240.7 KiB gzip, -3.7 KiB).
     '/': { raw: 74_500, gzip: 32_500 },
-    // Rebaselined for the intentional RTL-aware Recharts axis support. Keep
-    // the increase narrow: the measured route is ~800.6 kB raw.
-    '/employers/companies/$slug/profile': { raw: 1_057_500, gzip: 342_000 },
-    // @cavuno/board 3.2.0 splits its ESM entries, so the format helpers this
-    // form needs are charged here instead of riding the shared shell. Public
-    // routes all gained 2.2 KiB gzip; /post is the one surface that nets
-    // WORSE (+2.1 KiB total first load) from ~2 KiB of chunk-boundary
-    // duplication. Accepted deliberately: /post is an authenticated,
-    // low-traffic form, not an indexed surface, and the shell win applies to
-    // every public page. Measured 548.6 KiB raw / 178.4 KiB gzip.
-    // Shell→route reassignment (total first-load JS fell -8.8 KiB gzip).
-    '/post': { raw: 715_000, gzip: 250_000 },
-    // Shell→route reassignment after salary SEO left main (job-detail /
-    // resolve-copy-group no longer shell-shared). Total first load fell.
-    // 2026-10 dependency refresh (Recharts 3.10, Vite+ 1.0 chunking): measured
-    // 452.5 KiB raw / 135.4 KiB gzip.
-    '/employers/companies/$slug/': { raw: 571_000, gzip: 187_500 },
+    // Recharts (`EmployerProfileViewsStat`) and TipTap (`LazyRichTextEditor`)
+    // are lazy-split out of initial route JS: 994.5 → 213.7 KiB raw /
+    // 323.5 → 84.8 KiB gzip. Tightened with ~6% headroom.
+    '/employers/companies/$slug/profile': { raw: 235_000, gzip: 93_000 },
+    // TipTap (`LazyRichTextEditor`) is lazy-split out of `/post`:
+    // 691.6 → 261.7 KiB raw / 239.1 → 102.0 KiB gzip. Tightened with ~6% headroom.
+    '/post': { raw: 285_000, gzip: 111_000 },
+    // Recharts (`EmployerStatsChart`, already `<Await>`-deferred) is lazy-split
+    // out of initial route JS: 556.0 → 192.5 KiB raw / 180.8 → 75.4 KiB gzip.
+    '/employers/companies/$slug/': { raw: 212_000, gzip: 83_000 },
     // React Aria's drag-and-drop/grid runtime belongs only to this private
     // workflow; it is intentionally charged here instead of every public URL.
     // Removing the leaked messaging/auth graph from the shell also reassigns
@@ -280,12 +273,12 @@ const BUDGETS = {
     // budget below this line, and the values of the ones above that it
     // exceeded, are the complete measurement plus ~3% (2026-10-15).
     // Shell→route reassignment (shared shell fell -11.7 KiB gzip).
-    // Recruitment agency hiring-org picker + confidential posting controls on
-    // EmployerJobForm: measured 709.6 / 705.5 KiB raw, 244.1 / 242.2 KiB gzip.
-    '/employers/companies/$slug/jobs/new': { raw: 740_000, gzip: 256_000 },
+    // TipTap (`LazyRichTextEditor`) is lazy-split out of EmployerJobForm:
+    // 716.4 / 712.2 → 286.6 / 282.3 KiB raw, 248.3 / 246.3 → 111.2 / 109.2 KiB gzip.
+    '/employers/companies/$slug/jobs/new': { raw: 312_000, gzip: 121_000 },
     '/employers/companies/$slug/jobs/$jobId/edit': {
-      raw: 735_000,
-      gzip: 254_000,
+      raw: 308_000,
+      gzip: 119_000,
     },
     // Custom field display on the job search detail pane (see /talent/):
     // measured +10,572 / +4,605 on the location listings, +10,565 / +4,618 on

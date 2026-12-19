@@ -86,16 +86,10 @@ import {
   isCustomFieldEmpty,
   ProfileCollectionField,
 } from '@/components/custom-fields-group';
-import {
-  EmployerProfileViewsStat,
-  EmployerProfileViewsStatPending,
-} from '@/components/employer/employer-profile-views-stat';
+import { EmployerProfileViewsStatPending } from '@/components/employer/employer-profile-views-stat-pending';
 import { Page, PageContent } from '@/components/layout/page';
+import { LazyRichTextEditor } from '@/components/lazy-rich-text-editor';
 import { LogoUpload } from '@/components/logo-upload';
-import {
-  RichTextEditor,
-  RICH_TEXT_MAX_CHARACTERS,
-} from '@/components/rich-text-editor';
 import { Text } from '@/components/text';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -129,6 +123,7 @@ import type {
   ProfileFieldRefusal,
   RefusedWrite,
 } from '@/lib/profile-field-refusal';
+import { RICH_TEXT_MAX_CHARACTERS } from '@/lib/rich-text-limits';
 import type {
   BoardProfileFormField,
   EmployerProfileViewsPoint,
@@ -163,6 +158,12 @@ const LazyCollectionVerificationCard = lazy(() =>
  */
 const LINKEDIN_COMPANY_DOMAIN = 'linkedin.com/company';
 const LINKEDIN_COMPANY_DOMAINS = [LINKEDIN_COMPANY_DOMAIN, 'linkedin.com'];
+
+const LazyEmployerProfileViewsStat = lazy(() =>
+  import('@/components/employer/employer-profile-views-stat').then(
+    ({ EmployerProfileViewsStat }) => ({ default: EmployerProfileViewsStat }),
+  ),
+);
 
 export type CompanyProfileLoaderDependencies = {
   getCompanyMembership: (
@@ -435,9 +436,11 @@ export function CompanyProfilePageView({
               fallback={<EmployerProfileViewsStatPending />}
             >
               {({ total, points }) => (
-                <EmployerProfileViewsStat
-                  vm={toEmployerProfileViewsVM(total, points, getLocale())}
-                />
+                <Suspense fallback={<EmployerProfileViewsStatPending />}>
+                  <LazyEmployerProfileViewsStat
+                    vm={toEmployerProfileViewsVM(total, points, getLocale())}
+                  />
+                </Suspense>
               )}
             </Await>
           ) : null}
@@ -963,7 +966,7 @@ function ProfileEditorCard({
             <FieldLabel>{m.employerProfile_aboutHeading()}</FieldLabel>
             {/* Company descriptions are HTML on the API (rendered as-is on
                 the public page), so they author as rich text, not markup. */}
-            <RichTextEditor
+            <LazyRichTextEditor
               value={form.description}
               onChange={(description) =>
                 setForm((prev) => ({ ...prev, description }))
