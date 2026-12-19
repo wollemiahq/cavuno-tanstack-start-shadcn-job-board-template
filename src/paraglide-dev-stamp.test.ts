@@ -140,5 +140,24 @@ describe('gen:paraglide', () => {
     expect(readFileSync(join(outdir, PARAGLIDE_STAMP_FILE), 'utf8')).toMatch(
       /^[0-9a-f]{64}\n$/,
     );
+
+    // A second invocation with identical inputs skips compilation via the stamp.
+    const secondRun = execFileSync(
+      process.execPath,
+      [
+        join(root, 'scripts/gen-paraglide.mjs'),
+        '--project',
+        './project.inlang',
+        '--outdir',
+        outdir,
+        '--output-structure',
+        'locale-modules',
+        '--strategy',
+        'url',
+        'baseLocale',
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
+    expect(secondRun).toContain('up to date (skipped)');
   });
 });

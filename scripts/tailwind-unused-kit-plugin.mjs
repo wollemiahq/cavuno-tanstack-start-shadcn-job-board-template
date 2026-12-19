@@ -45,35 +45,52 @@ function sourceFiles(dir) {
   });
 }
 
-/** @param {string} name */
-function escapeRegExp(name) {
-  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const KIT_SPECIFIER =
+  /['"`][^'"`\n]*(?:components\/ui|\.)\/([^'"`\n/]+?)(?:\.[cm]?[jt]sx?)?['"`]/g;
 
 /**
  * Kit component files (absolute paths) that no other source file imports.
+ *
+ * Single-pass O(F) scan over source files instead of O(K × F) per-kit regex
+ * scans; files that mention neither `components/ui/` nor `./` skip regex work.
  *
  * @param {{ kitDir?: string; srcDir?: string }} [dirs]
  * @returns {string[]}
  */
 export function unusedKitFiles(dirs) {
   const kitDir = dirs?.kitDir ?? KIT;
-  const files = sourceFiles(dirs?.srcDir ?? SRC).map((path) => ({
-    path,
-    text: readFileSync(path, 'utf8'),
-  }));
-  return files
-    .filter((file) => dirname(file.path) === kitDir)
-    .filter((kit) => {
-      const name = basename(kit.path).replace(SOURCE_FILE, '');
-      const specifier = new RegExp(
-        `['"\`][^'"\`\\n]*(?:components/ui|\\.)/${escapeRegExp(name)}(?:\\.[cm]?[jt]sx?)?['"\`]`,
-      );
-      return !files.some(
-        (file) => file.path !== kit.path && specifier.test(file.text),
-      );
-    })
-    .map((kit) => kit.path);
+  const paths = sourceFiles(dirs?.srcDir ?? SRC);
+  /** @type {Array<{ path: string; name: string }>} */
+  const kitFiles = [];
+  /** @type {Set<string>} */
+  const kitNames = new Set();
+  for (const path of paths) {
+    if (dirname(path) === kitDir) {
+      const name = basename(path).replace(SOURCE_FILE, '');
+      kitFiles.push({ path, name });
+      kitNames.add(name);
+    }
+  }
+  if (kitFiles.length === 0) return [];
+
+  /** @type {Set<string>} */
+  const used = new Set();
+  for (const path of paths) {
+    const text = readFileSync(path, 'utf8');
+    if (!text.includes('components/ui/') && !text.includes('./')) continue;
+    const ownName =
+      dirname(path) === kitDir ? basename(path).replace(SOURCE_FILE, '') : null;
+    KIT_SPECIFIER.lastIndex = 0;
+    let match;
+    while ((match = KIT_SPECIFIER.exec(text)) !== null) {
+      const imported = match[1];
+      if (imported && kitNames.has(imported) && imported !== ownName) {
+        used.add(imported);
+      }
+    }
+  }
+
+  return kitFiles.filter((kit) => !used.has(kit.name)).map((kit) => kit.path);
 }
 
 /**

@@ -16,7 +16,19 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const LOCALES = ['en-XA', 'fr'];
+const DEFAULT_LOCALES = ['en-XA', 'fr'];
+const cliArgs = process.argv.slice(2);
+const localeFlagIndex = cliArgs.indexOf('--locale');
+const selectedLocale =
+  localeFlagIndex !== -1 ? cliArgs[localeFlagIndex + 1] : undefined;
+const vitestArgs =
+  localeFlagIndex !== -1
+    ? cliArgs.filter(
+        (_, index) =>
+          index !== localeFlagIndex && index !== localeFlagIndex + 1,
+      )
+    : cliArgs;
+const LOCALES = selectedLocale ? [selectedLocale] : DEFAULT_LOCALES;
 const settingsPath = resolve(process.cwd(), 'project.inlang/settings.json');
 const brandingPath = resolve(process.cwd(), 'src/branding.json');
 const originals = new Map(
@@ -58,7 +70,7 @@ try {
     status =
       run('pnpm', ['run', 'gen:paraglide']) ||
       run('pnpm', ['run', 'gen:theme']) ||
-      run('pnpm', ['exec', 'vitest', 'run', ...process.argv.slice(2)]);
+      run('pnpm', ['exec', 'vitest', 'run', ...vitestArgs]);
   }
 } finally {
   for (const [path, text] of originals) writeFileSync(path, text);

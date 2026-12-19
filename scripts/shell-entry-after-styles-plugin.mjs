@@ -145,7 +145,8 @@ export function wrapStartManifestModule(code, fontHrefs = []) {
     code.replace(MANIFEST_EXPORT, 'const baseStartManifest = () =>'),
     `const loadShellEntryAfterStyles = ${loadShellEntryAfterStyles.toString()};`,
     `const earlyHintFonts = ${JSON.stringify(fontHrefs)};`,
-    'export const tsrStartManifest = () => loadShellEntryAfterStyles(baseStartManifest(), earlyHintFonts);',
+    'let cachedStartManifest;',
+    'export const tsrStartManifest = () => (cachedStartManifest ??= loadShellEntryAfterStyles(baseStartManifest(), earlyHintFonts));',
   ].join('\n');
 }
 
