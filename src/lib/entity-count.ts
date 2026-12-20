@@ -25,17 +25,21 @@ function cached<T>(map: Map<string, T>, key: string, make: () => T): T {
   return value;
 }
 
+export function formatLocaleNumber(value: number, locale: string): string {
+  return cached(
+    numberFormats,
+    locale,
+    () => new Intl.NumberFormat(locale),
+  ).format(value);
+}
+
 export function entityCount(
   count: number,
   locale: string,
   message: (args: { count: number; countLabel: string }) => string,
   override?: { singular?: string; plural?: string },
 ): string {
-  const countLabel = cached(
-    numberFormats,
-    locale,
-    () => new Intl.NumberFormat(locale),
-  ).format(count);
+  const countLabel = formatLocaleNumber(count, locale);
   const singular = override?.singular;
   const plural = override?.plural;
   if (singular !== undefined && plural !== undefined) {

@@ -24,7 +24,6 @@ import { m } from '../paraglide/messages';
 import { isLocale } from '../paraglide/runtime';
 
 import { resolveJobForm, type JobFormSource } from '@/board/job-form';
-import { jobCardCopy } from '@/copy-groups/job-card';
 import { cardSummary } from '@/lib/derive-summary';
 import { distanceAwayLabel } from '@/lib/distance-away';
 import { enumLabel } from '@/lib/enum-labels';
@@ -184,7 +183,7 @@ export function toJobCardVM(
     summary: cardSummary(job),
     isFeatured: job.isFeatured,
     isConfidential,
-    featuredLabel: jobCardCopy().featuredLabel,
+    featuredLabel: m.jobCard_featuredLabel({}, localeOpt),
     postedAtLabel: formatPublishedRelativeDate(language, job.publishedAt),
     tags: [
       ...job.categories.map((c) => tagPill('category', c)),

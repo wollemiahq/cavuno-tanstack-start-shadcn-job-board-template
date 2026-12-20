@@ -1,3 +1,5 @@
+import { formatLocaleNumber } from '@/lib/entity-count';
+
 /** A page's place in the results: `from`–`to` of `count`, 1-based. */
 export type ResultsSpan = { from: number; to: number; count: number };
 
@@ -34,8 +36,8 @@ export function resultsShowingLine(
 ): string {
   return lines[resultsLineKind(span)]({
     count: span.count,
-    countLabel: span.count.toLocaleString(locale),
-    from: span.from.toLocaleString(locale),
-    to: span.to.toLocaleString(locale),
+    countLabel: formatLocaleNumber(span.count, locale),
+    from: formatLocaleNumber(span.from, locale),
+    to: formatLocaleNumber(span.to, locale),
   });
 }

@@ -62,13 +62,13 @@ export function matchesSuppressAlternates(
 }
 
 export function AlternateLinks({ origin }: { origin: string }) {
-  // The router exposes the DELOCALIZED href (rewrite.input) — exactly the
-  // canonical path localizeHref expects.
-  const href = useRouterState({ select: (state) => state.location.href });
+  // The router exposes the DELOCALIZED pathname (rewrite.input) — exactly the
+  // canonical path localizeHref expects. Selecting `pathname` instead of `href`
+  // avoids re-rendering <head> links on query-only updates like `?selectedJob=`.
+  const path = useRouterState({ select: (state) => state.location.pathname });
   const suppressAlternates = useRouterState({
     select: (state) => matchesSuppressAlternates(state.matches, origin),
   });
-  const path = href.split(/[?#]/, 1)[0] ?? '/';
   if (EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
   if (suppressAlternates) return null;
   const activeLocale = getLocale();

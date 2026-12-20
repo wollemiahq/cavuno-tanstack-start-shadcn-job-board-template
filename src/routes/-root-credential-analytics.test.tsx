@@ -66,6 +66,7 @@ vi.mock('@/components/root-session', () => ({
   RootSessionProvider: ({ children }: { children: React.ReactNode }) =>
     children,
   useRootSession: () => session,
+  useRootSessionCore: () => session,
 }));
 vi.mock('../components/Header', () => ({
   default: ({ messagesNav }: { messagesNav: React.ReactNode }) => (

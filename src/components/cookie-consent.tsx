@@ -342,7 +342,13 @@ export function CookieConsentProvider({
   // after the commit that unmounted the banner for a decided visitor.
   useEffect(() => {
     if (choice === undefined) return;
-    document.documentElement.removeAttribute(COOKIE_CONSENT_DECIDED_ATTRIBUTE);
+    if (
+      document.documentElement.hasAttribute(COOKIE_CONSENT_DECIDED_ATTRIBUTE)
+    ) {
+      document.documentElement.removeAttribute(
+        COOKIE_CONSENT_DECIDED_ATTRIBUTE,
+      );
+    }
   }, [choice]);
 
   // A choice made in another tab applies here too. On a decline there,

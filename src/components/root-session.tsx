@@ -63,7 +63,9 @@ export type RootSessionValue = {
   ready: boolean;
 };
 
-type RootSessionContextValue = RootSessionValue & {
+type RootSessionCoreValue = Omit<RootSessionValue, 'ready'>;
+
+type RootSessionCoreContextValue = RootSessionCoreValue & {
   clearSession: () => void;
   /**
    * Re-reads everything this provider holds (user, employer memberships,
@@ -74,6 +76,11 @@ type RootSessionContextValue = RootSessionValue & {
    * Rejects when any read fails; slices that did resolve are still applied.
    */
   refreshSession: () => Promise<void>;
+};
+
+type RootSessionContextValue = RootSessionCoreContextValue & {
+  /** True after the first client session check settles (success, skip, or failure). */
+  ready: boolean;
 };
 
 export interface RootSessionDependencies {
@@ -108,17 +115,18 @@ const rootSessionDependencies: RootSessionDependencies = {
   shouldBootstrap: defaultShouldBootstrap,
 };
 
-const RootSessionContext = createContext<RootSessionContextValue>({
+const RootSessionCoreContext = createContext<RootSessionCoreContextValue>({
   user: null,
   avatarUrl: null,
   employerCompanies: null,
   hasAccessGrant: false,
   talentAccess: EMPTY_TALENT_ACCESS,
   preview: EMPTY_ROOT_PREVIEW,
-  ready: false,
   clearSession: () => undefined,
   refreshSession: async () => undefined,
 });
+
+const RootSessionReadyContext = createContext<boolean>(false);
 
 /** Validates a company list response; throws on a malformed one. */
 function employerCompaniesFrom(
@@ -150,15 +158,15 @@ export function RootSessionProvider({
   children: ReactNode;
   dependencies?: RootSessionDependencies;
 }) {
-  const [session, setSession] = useState<RootSessionValue>({
+  const [session, setSession] = useState<RootSessionCoreValue>({
     user: null,
     avatarUrl: null,
     employerCompanies: null,
     hasAccessGrant: false,
     talentAccess: EMPTY_TALENT_ACCESS,
     preview: EMPTY_ROOT_PREVIEW,
-    ready: false,
   });
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,9 +177,7 @@ export function RootSessionProvider({
       )(previewAvailable);
       if (!shouldFetch) {
         startTransition(() => {
-          setSession((current) =>
-            current.ready ? current : { ...current, ready: true },
-          );
+          setReady(true);
         });
         return;
       }
@@ -197,14 +203,14 @@ export function RootSessionProvider({
               hasAccessGrant,
               talentAccess: data.talentAccess ?? EMPTY_TALENT_ACCESS,
               preview: data.preview ?? EMPTY_ROOT_PREVIEW,
-              ready: true,
             });
+            setReady(true);
           });
         })
         .catch(() => {
           if (cancelled) return;
           startTransition(() => {
-            setSession((current) => ({ ...current, ready: true }));
+            setReady(true);
           });
         });
 
@@ -216,7 +222,7 @@ export function RootSessionProvider({
     const { getSessionShell, getCompanies, getEntitlements } = dependencies;
     if (!getSessionShell || !getEntitlements || !getCompanies) {
       startTransition(() => {
-        setSession((current) => ({ ...current, ready: true }));
+        setReady(true);
       });
       return;
     }
@@ -234,8 +240,8 @@ export function RootSessionProvider({
             ...current,
             user,
             avatarUrl,
-            ready: true,
           }));
+          setReady(true);
         });
         if (user?.emailVerified) {
           void getCompanies()
@@ -273,7 +279,7 @@ export function RootSessionProvider({
       .catch(() => {
         if (cancelled) return;
         startTransition(() => {
-          setSession((current) => ({ ...current, ready: true }));
+          setReady(true);
         });
       });
     return () => {
@@ -316,8 +322,8 @@ export function RootSessionProvider({
         hasAccessGrant,
         talentAccess: data.talentAccess ?? current.talentAccess,
         preview: data.preview ?? current.preview,
-        ready: true,
       }));
+      setReady(true);
       return;
     }
 
@@ -361,18 +367,30 @@ export function RootSessionProvider({
     }
   }, [candidatePaywall, dependencies]);
 
-  const value = useMemo(
+  const coreValue = useMemo(
     () => ({ ...session, clearSession, refreshSession }),
     [clearSession, refreshSession, session],
   );
 
   return (
-    <RootSessionContext.Provider value={value}>
-      {children}
-    </RootSessionContext.Provider>
+    <RootSessionCoreContext.Provider value={coreValue}>
+      <RootSessionReadyContext.Provider value={ready}>
+        {children}
+      </RootSessionReadyContext.Provider>
+    </RootSessionCoreContext.Provider>
   );
 }
 
+/**
+ * Session state without subscribing to the `ready` flag, so shell components
+ * like `RootChrome` do not re-render when an anonymous visitor settles on mount.
+ */
+export function useRootSessionCore(): RootSessionCoreContextValue {
+  return useContext(RootSessionCoreContext);
+}
+
 export function useRootSession(): RootSessionContextValue {
-  return useContext(RootSessionContext);
+  const core = useContext(RootSessionCoreContext);
+  const ready = useContext(RootSessionReadyContext);
+  return useMemo(() => ({ ...core, ready }), [core, ready]);
 }
