@@ -4,10 +4,16 @@ import { NotFound } from './components/app-not-found';
 import { AppRouteErrorPage } from './components/app-route-error';
 import { holdHydrationOnChunkFailure } from './lib/hydration-chunk-gate';
 import { delocalizeSegments, localizeSegments } from './lib/localized-path';
+import { BOARD_PREVIOUS_URL_WORDS, BOARD_URL_WORDS } from './lib/url-words';
 import { VIEW_AS_PARAM } from './lib/view-as';
 import { documentSample } from './lib/view-as-browser';
-import { deLocalizeUrl, localizeUrl } from './paraglide/runtime';
+import { deLocalizeUrl, locales, localizeUrl } from './paraglide/runtime';
 import { routeTree } from './routeTree.gen';
+
+const HAS_LOCALE_REWRITE =
+  locales.length > 1 ||
+  Object.keys(BOARD_URL_WORDS).length > 0 ||
+  Object.keys(BOARD_PREVIOUS_URL_WORDS).length > 0;
 
 export function getRouter() {
   const sample = documentSample();
@@ -52,37 +58,52 @@ export function getRouter() {
     // looked sufficient in jsdom tests. The candidate routes keep their own
     // `CandidateRouteErrorPage`.
     defaultErrorComponent: AppRouteErrorPage,
-    // Paraglide locale routing: route matching sees the
-    // delocalized path (/de/jobs → /jobs), rendered hrefs re-localize for
-    // the current locale. The base locale stays unprefixed.
-    rewrite: {
-      // Localized segments (/vacatures, /fr/emplois) translate to
-      // canonical ones before Paraglide strips the prefix, and back after
-      // it re-applies one — see src/lib/localized-path.ts. The server entry
-      // already 308s canonical document URLs; this keeps client
-      // navigations and rendered hrefs on the localized form.
-      input: ({ url }) => {
-        const incoming = new URL(url);
-        incoming.pathname = delocalizeSegments(incoming.pathname);
-        const canonical = deLocalizeUrl(incoming);
-        // Singular employer aliases forward searchStr directly on a 308.
-        if (sample && !/^\/employer(\/|$)/.test(canonical.pathname))
-          canonical.searchParams.delete(VIEW_AS_PARAM);
-        return canonical;
-      },
-      output: ({ url }) => {
-        const localized = new URL(localizeUrl(url));
-        localized.pathname = localizeSegments(localized.pathname);
-        if (sample) localized.searchParams.set(VIEW_AS_PARAM, sample);
-        return localized;
-      },
-    },
   });
+  // Paraglide locale routing: `input` always delocalizes incoming URLs (so
+  // `/en/jobs` still resolves to `/jobs` on single-locale English boards),
+  // while `output` is omitted on single-locale boards with no localized URL
+  // words or preview sample so TanStack Router's zero-URL `buildLocation`
+  // fast path runs for every <Link>.
+  const rewriteInput = ({ url }: { url: URL }) => {
+    const delocalizedPathname = HAS_LOCALE_REWRITE
+      ? delocalizeSegments(url.pathname)
+      : url.pathname;
+    let incoming = url;
+    if (delocalizedPathname !== url.pathname) {
+      incoming = new URL(url);
+      incoming.pathname = delocalizedPathname;
+    }
+    const canonical = deLocalizeUrl(incoming);
+    // Singular employer aliases forward searchStr directly on a 308.
+    if (sample && !/^\/employer(\/|$)/.test(canonical.pathname))
+      canonical.searchParams.delete(VIEW_AS_PARAM);
+    return canonical;
+  };
+  const rewrite =
+    HAS_LOCALE_REWRITE || sample
+      ? {
+          input: rewriteInput,
+          output: ({ url }: { url: URL }) => {
+            const localized = HAS_LOCALE_REWRITE
+              ? localizeUrl(url)
+              : new URL(url);
+            const nextPathname = HAS_LOCALE_REWRITE
+              ? localizeSegments(localized.pathname)
+              : localized.pathname;
+            if (nextPathname !== localized.pathname) {
+              localized.pathname = nextPathname;
+            }
+            if (sample) localized.searchParams.set(VIEW_AS_PARAM, sample);
+            return localized;
+          },
+        }
+      : { input: rewriteInput };
   // Client only, before Start loads route chunks for hydration: a route
   // chunk that fails to load must not swap a fully server-rendered page for
   // that error page (see src/lib/hydration-chunk-gate.ts). Set after
   // creation: referencing `router` in its own options makes its type circular.
   router.update({
+    rewrite,
     hydrate: () =>
       holdHydrationOnChunkFailure(router, window.$_TSR?.router?.matches),
   });

@@ -6,8 +6,8 @@ import { toJobCardVM } from '@/board/job-view-model';
 import { sellsTalentProfileUnlocks } from '@/board/talent-view-model';
 import { HomeLanding } from '@/components/board/home-landing';
 import { JobAlertFloatingPrompt } from '@/components/job-alert-floating-prompt';
-import { useRootSession } from '@/components/root-session';
-import { entityCount } from '@/lib/entity-count';
+import { useRootSessionCore } from '@/components/root-session';
+import { entityCount, formatLocaleNumber } from '@/lib/entity-count';
 import { jobAlertDefaultsFromSearch } from '@/lib/job-alert-defaults';
 import { backgroundImageUrl } from '@/lib/site-branding';
 import { chromeEntity } from '@/lib/site-chrome';
@@ -31,7 +31,7 @@ export function HomePage() {
     talentCount,
   } = routeApi.useLoaderData();
   const { board } = rootApi.useLoaderData();
-  const { user, talentAccess } = useRootSession();
+  const { user, talentAccess } = useRootSessionCore();
   // Counts render through `entityCount`, which picks the CLDR plural form.
   const chromeEntityOverrides = chromeEntity();
   const countEyebrow = (
@@ -57,7 +57,7 @@ export function HomePage() {
       publishedJobCount: company.publishedJobCount,
       openJobsLabel: m.companyDetail_openJobsCount({
         count: company.publishedJobCount,
-        countLabel: company.publishedJobCount.toLocaleString(getLocale()),
+        countLabel: formatLocaleNumber(company.publishedJobCount, getLocale()),
       }),
       membershipPlanName: company.membership?.planName ?? null,
     }));

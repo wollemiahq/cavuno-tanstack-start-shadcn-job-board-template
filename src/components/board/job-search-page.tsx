@@ -1,4 +1,6 @@
 'use client';
+import { memo, useMemo } from 'react';
+
 import { Link, useLocation } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 
@@ -103,6 +105,43 @@ function JobsEmpty({
   );
 }
 
+type SaveJobLabels = React.ComponentProps<typeof SaveJobButton>['labels'];
+
+const JobSearchResultRow = memo(function JobSearchResultRow({
+  vm,
+  selected,
+  viewer,
+  returnTo,
+  saveLabels,
+  onSaveJob,
+}: {
+  vm: JobCardVM;
+  selected: boolean;
+  viewer: { emailVerified: boolean } | null;
+  returnTo: string;
+  saveLabels: SaveJobLabels;
+  onSaveJob: (jobId: string) => Promise<void>;
+}) {
+  return (
+    <div data-result-id={vm.jobSlug ?? undefined}>
+      <JobSearchResult
+        vm={vm}
+        selected={selected}
+        saveSlot={
+          <SaveJobButton
+            jobId={vm.id}
+            viewer={viewer}
+            returnTo={returnTo}
+            presentation="icon"
+            labels={saveLabels}
+            onSave={onSaveJob}
+          />
+        }
+      />
+    </div>
+  );
+});
+
 export function JobSearchPage({
   jobs,
   count,
@@ -191,6 +230,15 @@ export function JobSearchPage({
   const returnTo = useLocation({
     select: (location) => localizePath(location.href),
   });
+  const saveLabels = useMemo<SaveJobLabels>(
+    () => ({
+      save: m.companyJobDetail_saveJobLabel(),
+      saving: m.companyJobDetail_savingLabel(),
+      saved: m.companyJobDetail_savedViewInAccountLabel(),
+      error: m.saveJobButton_errorText(),
+    }),
+    [language],
+  );
   const jobVms = jobs;
   const selectableSlugs = jobVms.flatMap((vm) =>
     vm.jobSlug && vm.detailHref ? [vm.jobSlug] : [],
@@ -291,31 +339,15 @@ export function JobSearchPage({
                   >
                     <ListingAdResults ads={ads}>
                       {jobVms.map((vm) => (
-                        <div
+                        <JobSearchResultRow
                           key={vm.id}
-                          data-result-id={vm.jobSlug ?? undefined}
-                        >
-                          <JobSearchResult
-                            vm={vm}
-                            selected={vm.jobSlug === selection.selectedId}
-                            saveSlot={
-                              <SaveJobButton
-                                jobId={vm.id}
-                                viewer={viewer}
-                                returnTo={returnTo}
-                                presentation="icon"
-                                labels={{
-                                  save: m.companyJobDetail_saveJobLabel(),
-                                  saving: m.companyJobDetail_savingLabel(),
-                                  saved:
-                                    m.companyJobDetail_savedViewInAccountLabel(),
-                                  error: m.saveJobButton_errorText(),
-                                }}
-                                onSave={onSaveJob}
-                              />
-                            }
-                          />
-                        </div>
+                          vm={vm}
+                          selected={vm.jobSlug === selection.selectedId}
+                          viewer={viewer}
+                          returnTo={returnTo}
+                          saveLabels={saveLabels}
+                          onSaveJob={onSaveJob}
+                        />
                       ))}
                     </ListingAdResults>
                   </InPlaceListingSelect>

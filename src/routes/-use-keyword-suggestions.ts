@@ -10,6 +10,7 @@ import type { KeywordSuggestionState } from '@/components/keyword-combobox';
 
 const MIN_QUERY = 2;
 const DEBOUNCE_MS = 200;
+const EMPTY_SUGGESTIONS: KeywordSuggestionState['suggestions'] = [];
 
 export type KeywordSuggestionDependencies = {
   searchTaxonomySuggestions: (input: {
@@ -29,15 +30,14 @@ export function useKeywordSuggestions(
   dependencies: KeywordSuggestionDependencies = keywordSuggestionDependencies,
 ): KeywordSuggestionState {
   const [query, setQuery] = useState('');
-  const [suggestions, setSuggestions] = useState<
-    KeywordSuggestionState['suggestions']
-  >([]);
+  const [suggestions, setSuggestions] =
+    useState<KeywordSuggestionState['suggestions']>(EMPTY_SUGGESTIONS);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const q = query.trim();
     if (!enabled || q.length < MIN_QUERY) {
-      setSuggestions([]);
+      setSuggestions(EMPTY_SUGGESTIONS);
       setLoading(false);
       return;
     }

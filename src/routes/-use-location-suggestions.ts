@@ -181,8 +181,14 @@ export function useLocationSuggestions(
   useEffect(() => {
     const q = query.trim();
     if (q.length < MIN_QUERY) {
-      resultsRef.current = { source, query: q, suggestions: [] };
-      setResults(resultsRef.current);
+      if (
+        resultsRef.current.suggestions.length > 0 ||
+        resultsRef.current.query !== q ||
+        resultsRef.current.source !== source
+      ) {
+        resultsRef.current = { source, query: q, suggestions: [] };
+        setResults(resultsRef.current);
+      }
       setLoading(false);
       return;
     }

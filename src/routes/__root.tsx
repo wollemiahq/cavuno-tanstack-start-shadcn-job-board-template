@@ -74,7 +74,10 @@ import {
 import { Box } from '@/components/layout/box';
 import { Container } from '@/components/layout/container';
 import { NavigationProgress } from '@/components/navigation-progress';
-import { RootSessionProvider, useRootSession } from '@/components/root-session';
+import {
+  RootSessionProvider,
+  useRootSessionCore,
+} from '@/components/root-session';
 import {
   MainContentTarget,
   SkipToContentLink,
@@ -374,7 +377,7 @@ function RootChrome({
     hasAccessGrant,
     preview,
     clearSession,
-  } = useRootSession();
+  } = useRootSessionCore();
   const [messagingUnreadCount, publishMessagingUnreadCount] =
     useViewerUnreadCount(user?.id ?? null);
   const isFullBleed = useRouterState({

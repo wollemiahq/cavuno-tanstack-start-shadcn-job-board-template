@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useRouterState } from '@tanstack/react-router';
 
@@ -25,17 +25,34 @@ export function NavigationProgressIndicator({
   isLoading: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
+  const phaseRef = useRef<Phase>('idle');
 
   useEffect(() => {
     if (isLoading) {
-      const show = setTimeout(() => setPhase('loading'), SHOW_DELAY_MS);
+      if (phaseRef.current === 'done') {
+        phaseRef.current = 'idle';
+        setPhase('idle');
+      }
+      const show = setTimeout(() => {
+        phaseRef.current = 'loading';
+        setPhase('loading');
+      }, SHOW_DELAY_MS);
       return () => clearTimeout(show);
     }
-    setPhase((current) => (current === 'loading' ? 'done' : 'idle'));
-    const settle = setTimeout(
-      () => setPhase((current) => (current === 'done' ? 'idle' : current)),
-      DONE_FADE_MS,
-    );
+    if (phaseRef.current === 'idle') return;
+    if (phaseRef.current === 'done') {
+      phaseRef.current = 'idle';
+      setPhase('idle');
+      return;
+    }
+    phaseRef.current = 'done';
+    setPhase('done');
+    const settle = setTimeout(() => {
+      if (phaseRef.current === 'done') {
+        phaseRef.current = 'idle';
+        setPhase('idle');
+      }
+    }, DONE_FADE_MS);
     return () => clearTimeout(settle);
   }, [isLoading]);
 
@@ -48,14 +65,14 @@ export function NavigationProgressIndicator({
     >
       <div
         className={cn(
-          'bg-primary h-full motion-reduce:transition-none',
+          'bg-primary h-full w-full origin-left motion-reduce:transition-none',
           // The crawl eases out toward 80% and holds — cold navs measure
           // ~1.9s, so the bar still reads as "in flight" when they commit.
-          phase === 'idle' && 'w-0 opacity-0 transition-none',
+          phase === 'idle' && 'scale-x-0 opacity-0 transition-none',
           phase === 'loading' &&
-            'w-4/5 opacity-100 [transition:width_1.6s_cubic-bezier(0.16,1,0.3,1),opacity_100ms_linear]',
+            'scale-x-80 opacity-100 [transition:transform_1.6s_cubic-bezier(0.16,1,0.3,1),opacity_100ms_linear]',
           phase === 'done' &&
-            'w-full opacity-0 [transition:width_150ms_ease-out,opacity_300ms_ease-in_100ms]',
+            'scale-x-100 opacity-0 [transition:transform_150ms_ease-out,opacity_300ms_ease-in_100ms]',
         )}
       />
     </div>

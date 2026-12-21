@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 
 import { XIcon } from 'lucide-react';
 
@@ -60,7 +60,7 @@ export function JobAlertFloatingPromptView({
     // never mounts post-hydration before input and hijacks mobile LCP.
     const reveal = () => {
       cleanupListeners();
-      setVisible(true);
+      startTransition(() => setVisible(true));
     };
     const cleanupListeners = () => {
       for (const event of INTERACTION_EVENTS) {

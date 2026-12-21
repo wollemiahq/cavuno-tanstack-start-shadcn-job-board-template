@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, startTransition, Suspense, useEffect, useState } from 'react';
 
 import { onToasterRequested } from '@/lib/deferred-toaster';
 
@@ -18,7 +18,7 @@ export function DeferredToaster() {
   const [requested, setRequested] = useState(false);
 
   useEffect(() => {
-    const request = () => setRequested(true);
+    const request = () => startTransition(() => setRequested(true));
     window.addEventListener('pointerdown', request, {
       once: true,
       passive: true,

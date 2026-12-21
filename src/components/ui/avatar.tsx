@@ -13,7 +13,7 @@ type AvatarImageStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
 interface AvatarStatusContextValue {
   status: AvatarImageStatus;
-  setStatus: (status: AvatarImageStatus) => void;
+  setStatus: React.Dispatch<React.SetStateAction<AvatarImageStatus>>;
 }
 
 const AvatarStatusContext =
@@ -82,10 +82,11 @@ function AvatarImage({
   React.useEffect(() => {
     if (!src) {
       updateStatus('error');
-      return () => setStatus?.('idle');
+      return () => setStatus?.((prev) => (prev === 'idle' ? prev : 'idle'));
     }
     const img = imgRef.current;
-    if (img?.complete) {
+    if (!img) return;
+    if (img.complete) {
       if (img.naturalWidth > 0) {
         updateStatus('loaded');
       } else {
@@ -93,10 +94,14 @@ function AvatarImage({
         updateStatus('error');
       }
     } else {
-      updateStatus('loading');
+      // Avoid a post-hydration `'idle' -> 'loading'` state transition on every
+      // card when the fallback is already shown; only reset from `'loaded'`
+      // when `src` changes so the fallback reappears while the new image loads.
+      setStatus?.((prev) => (prev === 'loaded' ? 'loading' : prev));
+      onStatusChangeRef.current?.('loading');
     }
     return () => {
-      setStatus?.('idle');
+      setStatus?.((prev) => (prev === 'idle' ? prev : 'idle'));
     };
   }, [src, setStatus, updateStatus]);
 
