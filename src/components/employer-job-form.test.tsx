@@ -287,7 +287,7 @@ describe('EmployerJobForm', () => {
     );
   });
 
-  it('retries checkout for the committed job without saving it again', async () => {
+  it('retries a failed checkout from the same buttons on a draft edit', async () => {
     mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-1' } });
     mocks.checkoutJob
       .mockRejectedValueOnce(new Error('checkout unavailable'))
@@ -313,15 +313,90 @@ describe('EmployerJobForm', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Growth/ }));
     fireEvent.submit(container.querySelector('form')!);
 
-    const retry = await screen.findByRole('button', {
-      name: m.postJob_checkoutButtonLabel(),
-    });
-    expect(mocks.updateJob).toHaveBeenCalledOnce();
-    fireEvent.click(retry);
+    await screen.findByText(m.employerCompany_genericError());
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: m.employerEditJob_publishSaveLabel(),
+      }),
+    );
 
     await waitFor(() => expect(mocks.checkoutJob).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce());
+  });
+
+  it('publishes the saved draft, with later edits, when a new post is retried', async () => {
+    mocks.createJob.mockResolvedValue({
+      ok: true,
+      data: { ...draftJob, id: 'job-9', remoteOption: 'remote' },
+    });
+    mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-9' } });
+    mocks.checkoutJob
+      .mockResolvedValueOnce({ ok: false, code: 'employer_checkout_failed' })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { status: 'published', checkoutUrl: null },
+      });
+
+    const { container } = await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="acme"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        mode={{ kind: 'create' }}
+        job={{ ...draftJob, remoteOption: 'remote' }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: /Growth/ }));
+    fireEvent.submit(container.querySelector('form')!);
+    await screen.findByText(m.boardError_checkoutFailedText());
+
+    fireEvent.change(screen.getByDisplayValue('Senior Product Designer'), {
+      target: { value: 'Staff Product Designer' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: m.employerEditJob_publishSaveLabel(),
+      }),
+    );
+
+    await waitFor(() => expect(mocks.checkoutJob).toHaveBeenCalledTimes(2));
+    expect(mocks.createJob).toHaveBeenCalledOnce();
+    expect(mocks.updateJob.mock.calls[0]?.[0].data).toMatchObject({
+      id: 'job-9',
+      body: { title: 'Staff Product Designer' },
+    });
+    expect(mocks.checkoutJob.mock.calls[1]?.[0].data.id).toBe('job-9');
+  });
+
+  it('saves a draft edit without publishing it', async () => {
+    mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-1' } });
+    await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="acme"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        mode={{ kind: 'edit', jobId: 'job-1', status: 'draft' }}
+        job={draftJob}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('radio', { name: /Growth/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: m.employerEditJob_saveLabel() }),
+    );
+
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledOnce());
     expect(mocks.updateJob).toHaveBeenCalledOnce();
+    expect(mocks.checkoutJob).not.toHaveBeenCalled();
   });
 
   it('sends salary nulls when an edit clears both bounds (withdraw the salary)', async () => {
