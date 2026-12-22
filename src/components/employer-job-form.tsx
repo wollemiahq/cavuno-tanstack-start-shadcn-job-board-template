@@ -761,8 +761,8 @@ function JobFormFields({
   plans,
   billingOptions,
   officeLocationSuggestions,
-  mode,
-  job,
+  mode: initialMode,
+  job: initialJob,
   jobForm: jobFormSource,
   customFields = [],
   nativeApplications = true,
@@ -775,6 +775,14 @@ function JobFormFields({
   contact = null,
   dependencies,
 }: EmployerJobFormProps) {
+  // Posting saves the job as a draft before checkout. If checkout then fails,
+  // the form carries on as an edit of that draft, so trying again updates and
+  // publishes it instead of creating a second job.
+  const [savedDraft, setSavedDraft] = useState<EmployerJob | null>(null);
+  const job = savedDraft ?? initialJob;
+  const mode: EmployerJobFormProps['mode'] = savedDraft
+    ? { kind: 'edit', jobId: savedDraft.id, status: savedDraft.status }
+    : initialMode;
   const isAgency = company?.accountType === 'recruitment_agency';
   const isAnyClientAgency =
     isAgency && company?.agencyClientPolicy === 'any_client';
@@ -1033,15 +1041,15 @@ function JobFormFields({
   const [status, setStatus] = useState<
     'idle' | 'saving' | 'error' | 'committed'
   >('idle');
+  const [submitIntent, setSubmitIntent] = useState<'publish' | 'draft'>(
+    'publish',
+  );
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState('');
   // The board refuses the write on a members-only board. `canPost` (above)
   // catches that up front; this catches a membership that lapsed after the
   // page loaded.
   const [membershipRequired, setMembershipRequired] = useState(false);
-  const [committedCheckoutJobId, setCommittedCheckoutJobId] = useState<
-    string | null
-  >(null);
   const [fieldErrors, setFieldErrors] = useState<{
     description?: boolean;
     officeLocations?: boolean;
@@ -1208,7 +1216,12 @@ function JobFormFields({
           newHiringCompany.website = `https://${trimmedWebsite}`;
         }
         body.newHiringCompany = newHiringCompany;
-      } else {
+      } else if (
+        mode.kind === 'create' ||
+        form.hiringCompanyId !== (job?.hiringCompany?.id ?? null)
+      ) {
+        // An edit sends the client only when it changed: the board refuses
+        // the field on a job the agency posted for itself.
         body.hiringCompanyId = form.hiringCompanyId;
       }
     }
@@ -1267,7 +1280,7 @@ function JobFormFields({
         data: { slug, id: jobId, body },
       });
     } catch {
-      setStatus('committed');
+      setStatus('error');
       setMessage(m.employerCompany_genericError());
       return;
     }
@@ -1278,7 +1291,7 @@ function JobFormFields({
         setMessage(agencyErrorMessage({ code: 'membership_required' }));
         return;
       }
-      setStatus('committed');
+      setStatus('error');
       setMessage(agencyErrorMessage(checkout));
       return;
     }
@@ -1288,7 +1301,6 @@ function JobFormFields({
       return;
     }
     if (outcome.status === 'invoice_sent') {
-      setCommittedCheckoutJobId(null);
       setStatus('committed');
       setNotice(m.employerCompany_invoiceSentText());
       try {
@@ -1300,7 +1312,6 @@ function JobFormFields({
       }
       return;
     }
-    setCommittedCheckoutJobId(null);
     // A board that requires job approval holds the post as a draft for the
     // operator to publish, so the list must say "awaiting review", not
     // "posted". HTTP 200 does not mean the job is live.
@@ -1407,6 +1418,7 @@ function JobFormFields({
         ? normalizeApplicationTarget(form.applicationTarget)
         : undefined;
 
+    setSubmitIntent(intent);
     setStatus('saving');
     setMessage('');
     setNotice('');
@@ -1447,8 +1459,18 @@ function JobFormFields({
         setMessage(m.employerCompany_noPlansText());
         return;
       }
-      setCommittedCheckoutJobId(result.data.id);
-      await runCheckout(result.data.id);
+      const draft = result.data;
+      setSavedDraft(draft);
+      // A new client now exists as a company, so the draft refers to it by id.
+      setForm((prev) => ({
+        ...prev,
+        hiringCompanyId: draft.hiringCompany?.id ?? prev.hiringCompanyId,
+        confidentialDisplayMode: draft.confidentialDisplayMode,
+        addingNewClient: false,
+        newClientName: '',
+        newClientWebsite: '',
+      }));
+      await runCheckout(draft.id);
       return;
     }
 
@@ -1492,8 +1514,11 @@ function JobFormFields({
       );
       return;
     }
-    if (needsPublishing && selectedBilling) {
-      setCommittedCheckoutJobId(mode.jobId);
+    if (publishing && needsPublishing && selectedBilling) {
+      // Another retry must compare against what was just stored, or a cleared
+      // salary looks unchanged. The response reports an expired job as
+      // published, so keep the status that says it needs publishing.
+      setSavedDraft({ ...result.data, status: mode.status });
       await runCheckout(mode.jobId);
       return;
     }
@@ -1964,20 +1989,28 @@ function JobFormFields({
         : null,
   );
 
+  // Saving without publishing only differs from the main action when that
+  // action publishes.
+  const offersDraft =
+    mode.kind === 'create' || (needsPublishing && selectedBilling !== null);
+  const savingLabel =
+    mode.kind === 'create'
+      ? m.postJob_submittingLabel()
+      : m.employerEditJob_savingLabel();
   const submitLabel =
-    status === 'saving'
-      ? mode.kind === 'create'
-        ? m.postJob_submittingLabel()
-        : m.employerEditJob_savingLabel()
+    status === 'saving' && submitIntent === 'publish'
+      ? savingLabel
       : mode.kind === 'create'
         ? m.postJob_submitButtonLabel()
         : needsPublishing && selectedBilling
           ? m.employerEditJob_publishSaveLabel()
           : m.employerEditJob_saveLabel();
   const draftLabel =
-    status === 'saving'
-      ? m.postJob_submittingLabel()
-      : m.employerCompany_createDraftLabel();
+    status === 'saving' && submitIntent === 'draft'
+      ? savingLabel
+      : mode.kind === 'create'
+        ? m.employerCompany_createDraftLabel()
+        : m.employerEditJob_saveLabel();
   const actionsBusy =
     uploading ||
     status === 'saving' ||
@@ -2119,7 +2152,8 @@ function JobFormFields({
                 </div>
               ) : null}
 
-              {isAnyClientAgency ? (
+              {/* The board creates a client only with a new job. */}
+              {isAnyClientAgency && mode.kind === 'create' ? (
                 <div className="space-y-3">
                   <Button
                     type="button"
@@ -2449,12 +2483,10 @@ function JobFormFields({
       {/* In-page form: primary action left-aligned, Cancel a ghost beside it —
           a single inline row, not a stacked pair. */}
       <div className="flex flex-wrap items-center gap-3">
-        {mode.kind === 'create' ? (
-          <Button type="submit" disabled={actionsBusy}>
-            {submitLabel}
-          </Button>
-        ) : null}
-        {mode.kind === 'create' ? (
+        <Button type="submit" disabled={actionsBusy}>
+          {submitLabel}
+        </Button>
+        {offersDraft ? (
           <Button
             type="button"
             variant="outline"
@@ -2463,11 +2495,7 @@ function JobFormFields({
           >
             {draftLabel}
           </Button>
-        ) : (
-          <Button type="submit" disabled={actionsBusy}>
-            {submitLabel}
-          </Button>
-        )}
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -2476,23 +2504,14 @@ function JobFormFields({
             void router.navigate({
               to: '/employers/companies/$slug',
               params: { slug },
+              // The cached list was read before this draft was saved.
+              reloadDocument: savedDraft !== null,
             })
           }
         >
           {m.employerOnboarding_cancelLabel()}
         </Button>
-        {status === 'error' || (status === 'committed' && message) ? (
-          <FieldError>{message}</FieldError>
-        ) : null}
-        {status === 'committed' && committedCheckoutJobId && message ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void runCheckout(committedCheckoutJobId)}
-          >
-            {m.postJob_checkoutButtonLabel()}
-          </Button>
-        ) : null}
+        {status === 'error' ? <FieldError>{message}</FieldError> : null}
         {notice ? (
           <p role="status" className="text-sm">
             {notice}
