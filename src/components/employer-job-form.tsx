@@ -1216,7 +1216,12 @@ function JobFormFields({
           newHiringCompany.website = `https://${trimmedWebsite}`;
         }
         body.newHiringCompany = newHiringCompany;
-      } else {
+      } else if (
+        mode.kind === 'create' ||
+        form.hiringCompanyId !== (job?.hiringCompany?.id ?? null)
+      ) {
+        // An edit sends the client only when it changed: the board refuses
+        // the field on a job the agency posted for itself.
         body.hiringCompanyId = form.hiringCompanyId;
       }
     }
@@ -1460,6 +1465,7 @@ function JobFormFields({
       setForm((prev) => ({
         ...prev,
         hiringCompanyId: draft.hiringCompany?.id ?? prev.hiringCompanyId,
+        confidentialDisplayMode: draft.confidentialDisplayMode,
         addingNewClient: false,
         newClientName: '',
         newClientWebsite: '',
@@ -1509,6 +1515,10 @@ function JobFormFields({
       return;
     }
     if (publishing && needsPublishing && selectedBilling) {
+      // Another retry must compare against what was just stored, or a cleared
+      // salary looks unchanged. The response reports an expired job as
+      // published, so keep the status that says it needs publishing.
+      setSavedDraft({ ...result.data, status: mode.status });
       await runCheckout(mode.jobId);
       return;
     }
@@ -2142,7 +2152,8 @@ function JobFormFields({
                 </div>
               ) : null}
 
-              {isAnyClientAgency ? (
+              {/* The board creates a client only with a new job. */}
+              {isAnyClientAgency && mode.kind === 'create' ? (
                 <div className="space-y-3">
                   <Button
                     type="button"
@@ -2493,6 +2504,8 @@ function JobFormFields({
             void router.navigate({
               to: '/employers/companies/$slug',
               params: { slug },
+              // The cached list was read before this draft was saved.
+              reloadDocument: savedDraft !== null,
             })
           }
         >

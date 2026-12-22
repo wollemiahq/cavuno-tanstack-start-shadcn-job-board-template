@@ -373,6 +373,114 @@ describe('EmployerJobForm', () => {
     expect(mocks.checkoutJob.mock.calls[1]?.[0].data.id).toBe('job-9');
   });
 
+  it('retries a job an agency posts for itself without sending the client', async () => {
+    const agency = {
+      id: 'agency-1',
+      name: 'Hire Co',
+      accountType: 'recruitment_agency',
+      agencyClientPolicy: 'any_client',
+    } as const;
+    mocks.createJob.mockResolvedValue({
+      ok: true,
+      data: {
+        ...draftJob,
+        remoteOption: 'remote',
+        hiringCompany: {
+          id: 'agency-1',
+          name: 'Hire Co',
+          slug: 'hire-co',
+          logoUrl: null,
+        },
+      },
+    });
+    mocks.updateJob.mockResolvedValue({ ok: true, data: draftJob });
+    mocks.checkoutJob
+      .mockResolvedValueOnce({ ok: false, code: 'employer_checkout_failed' })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { status: 'published', checkoutUrl: null },
+      });
+
+    const { container } = await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="hire-co"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        company={agency}
+        mode={{ kind: 'create' }}
+        initialHiringCompanyId="agency-1"
+        job={{ ...draftJob, remoteOption: 'remote' }}
+      />,
+    );
+
+    const addClient = { name: m.postJob_hiringOrgAddNewToggle() };
+    expect(screen.getByRole('button', addClient)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Growth/ }));
+    fireEvent.submit(container.querySelector('form')!);
+    await screen.findByText(m.boardError_checkoutFailedText());
+    // A client can only be created together with a new job.
+    expect(screen.queryByRole('button', addClient)).not.toBeInTheDocument();
+    fireEvent.submit(container.querySelector('form')!);
+
+    await waitFor(() => expect(mocks.checkoutJob).toHaveBeenCalledTimes(2));
+    expect(mocks.updateJob.mock.calls[0]?.[0].data.body).not.toHaveProperty(
+      'hiringCompanyId',
+    );
+  });
+
+  it('withdraws a salary that an earlier failed retry had stored', async () => {
+    const noSalary = {
+      ...draftJob,
+      salaryMin: null,
+      salaryMax: null,
+      salaryCurrency: null,
+      salaryTimeframe: null,
+    };
+    mocks.updateJob.mockResolvedValue({ ok: true, data: draftJob });
+    mocks.checkoutJob.mockResolvedValue({
+      ok: false,
+      code: 'employer_checkout_failed',
+    });
+    const { container } = await renderWithRouter(
+      <EmployerJobForm
+        dependencies={dependencies}
+        slug="acme"
+        locale="en-AU"
+        remotePermits={null}
+        plans={[plan]}
+        billingOptions={[]}
+        officeLocationSuggestions={suggestions}
+        mode={{ kind: 'edit', jobId: 'job-1', status: 'draft' }}
+        job={noSalary}
+      />,
+    );
+    const setSalary = (min: string, max: string) => {
+      fireEvent.change(container.querySelector('#job-salary-min')!, {
+        target: { value: min },
+      });
+      fireEvent.change(container.querySelector('#job-salary-max')!, {
+        target: { value: max },
+      });
+    };
+
+    fireEvent.click(screen.getByRole('radio', { name: /Growth/ }));
+    setSalary('100000', '140000');
+    fireEvent.submit(container.querySelector('form')!);
+    await screen.findByText(m.boardError_checkoutFailedText());
+
+    setSalary('', '');
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(mocks.updateJob).toHaveBeenCalledTimes(2));
+    expect(mocks.updateJob.mock.calls[1]?.[0].data.body).toMatchObject({
+      salaryMin: null,
+      salaryMax: null,
+    });
+  });
+
   it('saves a draft edit without publishing it', async () => {
     mocks.updateJob.mockResolvedValue({ ok: true, data: { id: 'job-1' } });
     await renderWithRouter(
