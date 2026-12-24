@@ -13,3 +13,10 @@ declare module 'virtual:url-words-previous' {
   >;
   export default previous;
 }
+
+/** The client build's chunk import map as a `<script type="importmap">` tag,
+ * or '' in dev and tests (scripts/chunk-import-map-plugin.mjs). */
+declare module 'virtual:chunk-import-map' {
+  const tag: string;
+  export default tag;
+}
