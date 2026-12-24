@@ -5,6 +5,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+import { chunkImportMapPlugin } from './scripts/chunk-import-map-plugin.mjs';
 import { paraglideBoundedFs } from './scripts/paraglide-bounded-fs.mjs';
 import {
   PARAGLIDE_VITE_IS_SERVER,
@@ -535,7 +536,18 @@ function viteConfig(command: ConfigEnv['command']) {
     environments: {
       client: {
         optimizeDeps: { entries: uiKitEntries },
-        build: { rolldownOptions: { output: { codeSplitting: shellChunk } } },
+        build: {
+          // Experimental. Chunks import each other through an import map
+          // (scripts/chunk-import-map-plugin.mjs puts it in every document),
+          // so an edit re-hashes only the chunks it changed: a one-line edit
+          // to a shared utility changed 4 of 282 JS files instead of 275, and
+          // a revisit to /jobs fetched 14 KiB gzip of JS instead of 292 KiB,
+          // for 6.6 KiB more gzip HTML per document (2026-12-24). A page
+          // without the map loads no chunk; scripts/check-import-map.mjs
+          // fails CI when served pages lose it.
+          chunkImportMap: true,
+          rolldownOptions: { output: { codeSplitting: shellChunk } },
+        },
       },
       ssr: {
         optimizeDeps: { entries: uiKitEntries },
@@ -573,6 +585,8 @@ function viteConfig(command: ConfigEnv['command']) {
       paraglide,
       // Localized URL words for the compiled locales only.
       urlWordsPlugin(),
+      // The client build's chunk import map, for the server entry's documents.
+      chunkImportMapPlugin(),
       devtoolsPlugins(),
       cloudflare({ viteEnvironment: { name: 'ssr' } }),
       // Drops classes only unused UI kit files use; runs before Tailwind.

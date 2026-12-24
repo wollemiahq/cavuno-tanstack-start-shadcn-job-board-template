@@ -45,6 +45,7 @@ import {
 } from '@tanstack/react-start/server';
 
 import { captureAuthFlow } from './lib/auth-flow';
+import { withChunkImportMap } from './lib/chunk-import-map';
 import { matchClientErrorIngest } from './lib/client-error-ingest';
 import { CLIENT_ERROR_PATH } from './lib/client-error-report';
 import { applyEarlyHintsLinkHeader } from './lib/early-hints';
@@ -145,7 +146,7 @@ async function serve(
     responseHeaders.delete('set-cookie');
     responseHeaders.set('Cache-Control', 'private, no-store');
     applyBaselineSecurityHeaders(responseHeaders, url.pathname);
-    return new Response(result.body, {
+    return new Response(withChunkImportMap(result.body, responseHeaders), {
       status: result.status,
       statusText: result.statusText,
       headers: responseHeaders,
@@ -212,7 +213,7 @@ async function serve(
     rendered.status,
     cacheablePublic,
   );
-  const response = new Response(rendered.body, {
+  const response = new Response(withChunkImportMap(rendered.body, headers), {
     status: rendered.status,
     statusText: rendered.statusText,
     headers,

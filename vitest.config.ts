@@ -1,12 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
+import { chunkImportMapPlugin } from './scripts/chunk-import-map-plugin.mjs';
 import { urlWordsPlugin } from './scripts/url-words-plugin.mjs';
 
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   // The same filtered word lists the app compiles.
-  plugins: [urlWordsPlugin()],
+  plugins: [urlWordsPlugin(), chunkImportMapPlugin()],
   resolve: {
     tsconfigPaths: true,
     alias: {
