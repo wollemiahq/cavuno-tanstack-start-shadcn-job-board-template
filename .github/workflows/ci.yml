@@ -116,6 +116,12 @@ jobs:
           echo 'preview server never became ready' >&2
           exit 1
 
+      # Chunks resolve through the import map the server entry puts in every
+      # document; a page without it never becomes interactive. Fails when a
+      # TanStack Start or React upgrade stops the map being added.
+      - name: Chunk import map in served pages
+        run: node scripts/check-import-map.mjs http://localhost:4173
+
       - name: Doctor (all three tiers)
         # @cavuno/board 1.44.0 scans every JS file under src/ and mistakes
         # Paraglide's generated browser cookie helper for an app-owned,
