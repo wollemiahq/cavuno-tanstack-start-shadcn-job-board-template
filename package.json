@@ -123,7 +123,7 @@
   "devDependencies": {
     "@inlang/paraglide-js": "2.25.4",
     "@inlang/plugin-message-format": "4.4.4",
-    "@oxlint/plugins": "1.98.0",
+    "@oxlint/plugins": "1.99.0",
     "@tanstack/devtools-vite": "0.8.5",
     "@tanstack/intent": "0.4.0",
     "@tanstack/react-devtools": "0.10.13",
@@ -137,10 +137,10 @@
     "@vitejs/plugin-react": "6.1.1",
     "jsdom": "30.1.1",
     "lighthouse": "13.6.0",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "typescript": "7.1.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
-    "vite-plus": "1.11.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0",
     "vitest": "5.1.2",
     "wrangler": "4.144.0"
   },
